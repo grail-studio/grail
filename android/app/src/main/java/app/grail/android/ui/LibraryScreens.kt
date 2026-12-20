@@ -1,0 +1,426 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package app.grail.android.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.grail.android.GrailApp
+import app.grail.android.core.Track
+import kotlinx.coroutines.launch
+
+/** How the screens move between each other. */
+class Nav(
+    val album: (String) -> Unit,
+    val artist: (String) -> Unit,
+    val playlist: (Int) -> Unit,
+    val back: () -> Unit,
+) {
+    @androidx.compose.runtime.Composable
+    fun actions(onAddToPlaylist: (Track) -> Unit, removeFrom: Int? = null): TrackActions {
+        val g = GrailApp.graph
+        val scope = rememberCoroutineScope()
+        return TrackActions(
+            playNext = g.player::playNext,
+            enqueue = { g.player.enqueue(listOf(it)) },
+            addToPlaylist = onAddToPlaylist,
+            removeFromPlaylist = removeFrom?.let { id ->
+                { t: Track ->
+                    scope.launch { runCatching { g.playlists.remove(t.id, id) }.onFailure { g.player.say(it.message ?: "Couldn't change the playlist") } }
+                    Unit
+                }
+            },
+            openAlbum = { album(it.albumKey) },
+            openArtist = { artist(it.displayAlbumArtist) },
+        )
+    }
+}
+
+@Composable
+fun SearchField(value: String, onChange: (String) -> Unit, hint: String) {
+    OutlinedTextField(
+        value, onChange,
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        placeholder = { Text(hint) },
+        leadingIcon = { Icon(Icons.Filled.Search, null) },
+        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, "Clear") } },
+        singleLine = true,
+        shape = MaterialTheme.shapes.large,
+    )
+}
+
+@Composable
+fun ScreenTitle(text: String, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        trailing?.invoke()
+    }
+}
+
+/** Play and shuffle, side by side, for a list of tracks. */
+@Composable
+fun PlayButtons(tracks: List<Track>, save: Boolean = true) {
+    val g = GrailApp.graph
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = { g.player.play(tracks) }, Modifier.weight(1f)) {
+            Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Play")
+        }
+        OutlinedButton(onClick = { g.player.play(tracks, shuffle = true) }, Modifier.weight(1f)) {
+            Icon(Icons.Filled.Shuffle, null); Spacer(Modifier.width(4.dp)); Text("Shuffle")
+        }
+        if (save) {
+            IconButton(onClick = { g.saves.save(tracks); g.player.say("Saving ${tracks.size} tracks on this phone") }) {
+                Icon(Icons.Filled.Download, "Save on phone")
+            }
+        }
+    }
+}
+
+// ── Tracks ─────────────────────────────────────────────────────────────────
+
+@Composable
+fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> Unit, onSettings: @Composable () -> Unit) {
+    val g = GrailApp.graph
+    val snap by g.library.snapshot.collectAsState()
+    val loaded by g.library.loaded.collectAsState()
+    val player by g.player.state.collectAsState()
+    var q by rememberSaveable { mutableStateOf("") }
+    var likedOnly by rememberSaveable { mutableStateOf(false) }
+    val list = remember(snap, q, likedOnly) { snap.search(q).let { l -> if (likedOnly) l.filter { it.id in snap.liked } else l } }
+    val actions = nav.actions(onAddToPlaylist)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        item { ScreenTitle("Tracks") { onSettings() } }
+        item { SearchField(q, { q = it }, "Search your library") }
+        item {
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilterChip(likedOnly, { likedOnly = !likedOnly }, label = { Text("Liked") })
+                Text("${list.size} tracks", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (list.isNotEmpty()) item { PlayButtons(list, save = false) }
+        if (loaded && snap.tracks.isEmpty()) item { Empty("No music yet", "Find some in Discover, or add your own files in Settings → Add music.") }
+        itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+            TrackRow(t, player.current?.id == t.id, actions) { g.player.play(list, i) }
+        }
+    }
+}
+
+// ── Albums ─────────────────────────────────────────────────────────────────
+
+@Composable
+fun AlbumsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () -> Unit) {
+    val g = GrailApp.graph
+    val snap by g.library.snapshot.collectAsState()
+    var q by rememberSaveable { mutableStateOf("") }
+    val list = remember(snap, q) { snap.searchAlbums(q) }
+    LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = padding) {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            Column { ScreenTitle("Albums") { onSettings() }; SearchField(q, { q = it }, "Search albums") }
+        }
+        items(list, key = { it.id }) { a ->
+            Column(Modifier.clickable { nav.album(a.id) }.padding(10.dp)) {
+                Cover(coverOf(a.tracks.firstOrNull()), 150.dp, Modifier.fillMaxWidth(), corner = 8.dp)
+                Text(a.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                Text(
+                    listOfNotNull(a.artist, a.year?.toString()).joinToString(" · "),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AlbumScreen(key: String, nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> Unit) {
+    val g = GrailApp.graph
+    val snap by g.library.snapshot.collectAsState()
+    val player by g.player.state.collectAsState()
+    val album = remember(snap, key) { snap.album(key) }
+    val actions = nav.actions(onAddToPlaylist)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        if (album == null) {
+            item { Empty("Not in the library", "This album isn't here any more.") }
+            return@LazyColumn
+        }
+        item {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Cover(coverOf(album.tracks.firstOrNull()), 220.dp, corner = 10.dp)
+                Spacer(Modifier.height(12.dp))
+                Text(album.title, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    album.artist, color = Grail.Pink,
+                    modifier = Modifier.clickable { nav.artist(album.artist) },
+                )
+                album.year?.let { Text("$it", style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        item { PlayButtons(album.tracks) }
+        itemsIndexed(album.tracks, key = { _, t -> t.id }) { i, t ->
+            TrackRow(t, player.current?.id == t.id, actions, showCover = false, number = t.realTrack ?: (i + 1)) {
+                g.player.play(album.tracks, i)
+            }
+        }
+    }
+}
+
+// ── Artists ────────────────────────────────────────────────────────────────
+
+@Composable
+fun ArtistsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () -> Unit) {
+    val g = GrailApp.graph
+    val snap by g.library.snapshot.collectAsState()
+    var q by rememberSaveable { mutableStateOf("") }
+    val list = remember(snap, q) { snap.searchArtists(q) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        item { ScreenTitle("Artists") { onSettings() } }
+        item { SearchField(q, { q = it }, "Search artists") }
+        items(list, key = { it.name.lowercase() }) { a ->
+            Row(
+                Modifier.fillMaxWidth().clickable { nav.artist(a.name) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Cover(coverOf(a.tracks.firstOrNull()), 48.dp, corner = 24.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${a.albumCount} album${if (a.albumCount == 1) "" else "s"} · ${a.tracks.size} tracks",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ArtistScreen(name: String, nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> Unit) {
+    val g = GrailApp.graph
+    val snap by g.library.snapshot.collectAsState()
+    val player by g.player.state.collectAsState()
+    val artist = remember(snap, name) { snap.artist(name) }
+    val albums = remember(snap, name) { snap.albums.filter { it.artist.equals(name, ignoreCase = true) } }
+    val actions = nav.actions(onAddToPlaylist)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        item { ScreenTitle(name) }
+        if (artist == null) {
+            item { Empty("Not in the library", "Nothing by $name here any more.") }
+            return@LazyColumn
+        }
+        item { PlayButtons(artist.tracks) }
+        if (albums.isNotEmpty()) {
+            item { Text("Albums", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+            item {
+                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    items(albums, key = { it.id }) { a ->
+                        Column(Modifier.width(140.dp).clickable { nav.album(a.id) }.padding(4.dp)) {
+                            Cover(coverOf(a.tracks.firstOrNull()), 132.dp, corner = 8.dp)
+                            Text(a.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        item { Text("Tracks", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+        itemsIndexed(artist.tracks, key = { _, t -> t.id }) { i, t ->
+            TrackRow(t, player.current?.id == t.id, actions) { g.player.play(artist.tracks, i) }
+        }
+    }
+}
+
+// ── Playlists ──────────────────────────────────────────────────────────────
+
+@Composable
+fun PlaylistsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () -> Unit) {
+    val g = GrailApp.graph
+    val lists by g.playlists.playlists.collectAsState()
+    val snap by g.library.snapshot.collectAsState()
+    val scope = rememberCoroutineScope()
+    var creating by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        item {
+            ScreenTitle("Playlists") {
+                IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "New playlist") }
+                onSettings()
+            }
+        }
+        if (lists.isEmpty()) item { Empty("No playlists", "Make one with +, or add tracks from their menu.") }
+        items(lists, key = { it.id }) { p ->
+            Row(
+                Modifier.fillMaxWidth().clickable { nav.playlist(p.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Cassette(false, 0f, Modifier.width(72.dp), blank = true)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${p.trackIds.count { it in snap.byId }} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    if (creating) {
+        NameDialog("New playlist", "", { creating = false }) { name ->
+            creating = false
+            scope.launch { runCatching { g.playlists.create(name) }.onFailure { g.player.say(it.message ?: "Couldn't make the playlist") } }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PlaylistScreen(id: Int, nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> Unit) {
+    val g = GrailApp.graph
+    val lists by g.playlists.playlists.collectAsState()
+    val snap by g.library.snapshot.collectAsState()
+    val player by g.player.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val playlist = lists.firstOrNull { it.id == id }
+    val tracks = remember(playlist, snap) { playlist?.trackIds?.mapNotNull { snap.byId[it] } ?: emptyList() }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val actions = nav.actions(onAddToPlaylist, removeFrom = id)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        if (playlist == null) {
+            item { Empty("Gone", "This playlist isn't here any more.") }
+            return@LazyColumn
+        }
+        item {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Cassette(false, 0f, Modifier.width(240.dp), blank = true)
+                Text(playlist.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+                Row {
+                    TextButton(onClick = { renaming = true }) { Text("Rename") }
+                    TextButton(onClick = { deleting = true }) { Text("Delete") }
+                }
+            }
+        }
+        if (tracks.isNotEmpty()) item { PlayButtons(tracks) }
+        else item { Empty("Empty", "Add tracks from their menu: Add to playlist…") }
+        itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
+            TrackRow(t, player.current?.id == t.id, actions) { g.player.play(tracks, i) }
+        }
+    }
+    if (renaming && playlist != null) {
+        NameDialog("Rename playlist", playlist.name, { renaming = false }) { name ->
+            renaming = false
+            scope.launch { runCatching { g.playlists.rename(id, name) }.onFailure { g.player.say(it.message ?: "Couldn't rename") } }
+        }
+    }
+    if (deleting && playlist != null) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text("Delete “${playlist.name}”?") },
+            text = { Text("The tracks stay in your library.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = false
+                    scope.launch {
+                        runCatching { g.playlists.delete(id) }.onSuccess { nav.back() }.onFailure { g.player.say(it.message ?: "Couldn't delete") }
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onDone(name.trim()) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Settings → which playlist gets this track. */
+@Composable
+fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
+    val g = GrailApp.graph
+    val lists by g.playlists.playlists.collectAsState()
+    val scope = rememberCoroutineScope()
+    var creating by remember { mutableStateOf(false) }
+    fun add(id: Int) {
+        onDismiss()
+        scope.launch {
+            runCatching { g.playlists.add(listOf(track.id), id) }
+                .onSuccess { g.player.say("Added to ${g.playlists.playlist(id)?.name ?: "the playlist"}") }
+                .onFailure { g.player.say(it.message ?: "Playlists need the server") }
+        }
+    }
+    if (creating) {
+        NameDialog("New playlist", "", onDismiss) { name ->
+            scope.launch {
+                runCatching { g.playlists.create(name) }.onSuccess { add(it) }.onFailure { onDismiss(); g.player.say(it.message ?: "Couldn't make the playlist") }
+            }
+        }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add to playlist") },
+        text = {
+            LazyColumn {
+                item {
+                    Row(Modifier.fillMaxWidth().clickable { creating = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("New playlist…")
+                    }
+                }
+                items(lists, key = { it.id }) { p ->
+                    Text(p.name, Modifier.fillMaxWidth().clickable { add(p.id) }.padding(vertical = 12.dp))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

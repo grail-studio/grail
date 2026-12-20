@@ -1,0 +1,337 @@
+package app.grail.android.core
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
+
+sealed class ApiException(message: String) : IOException(message) {
+    object NotConfigured : ApiException("Server address is not set")
+    object NotSignedIn : ApiException("Not signed in")
+    object WrongCredentials : ApiException("Wrong username or password")
+    /** The server answered, but it has no such endpoint: it is older than the app. */
+    class MissingEndpoint(path: String) : ApiException("Your server doesn't have this yet ($path). Update your server.")
+    class Http(val code: Int, message: String) : ApiException(message)
+    /** Not an answer from Grail at all (a login page of a proxy in front, a captive portal). */
+    object NotGrail : ApiException("That address doesn't answer like a Grail server")
+}
+
+val GrailJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    isLenient = true
+    explicitNulls = false
+}
+
+/**
+ * The Flask API. Every request has a short timeout: without the VPN (or off
+ * the home network) the server is simply unreachable, and the app must find
+ * that out fast instead of hanging — it then works on what is saved.
+ */
+class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
+
+    /** Shared by the API, the player (streams, covers) and downloads. */
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .cookieJar(cookies)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    /** For the player's live state (SSE): idles up to 25 s between keepalives. */
+    val streamHttp: OkHttpClient = http.newBuilder()
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    val base: HttpUrl? get() = settings.serverUrl?.toHttpUrlOrNull()
+
+    fun url(path: String): HttpUrl {
+        val b = base ?: throw ApiException.NotConfigured
+        return b.resolve(path.removePrefix("/").let { joinPath(b, it) }) ?: throw ApiException.NotConfigured
+    }
+
+    /** Keep a server living under a sub-path (https://host/grail) working. */
+    private fun joinPath(b: HttpUrl, rel: String): String {
+        val prefix = b.encodedPath.trimEnd('/')
+        return "$prefix/$rel"
+    }
+
+    fun streamUrl(id: Int): String = url("/api/stream/$id").toString()
+    fun coverUrl(t: Track): String? = runCatching { url(t.coverPath ?: "/api/cover/${t.id}").toString() }.getOrNull()
+
+    // ── Plumbing ────────────────────────────────────────────────────────────
+
+    suspend fun raw(
+        path: String,
+        method: String = "GET",
+        body: JsonElement? = null,
+        timeoutSec: Long = 10,
+    ): String = withContext(Dispatchers.IO) {
+        val req = Request.Builder()
+            .url(url(path))
+            .header("Accept", "application/json")
+            .method(method, body?.toString()?.toRequestBody(JSON) ?: if (method == "GET") null else "{}".toRequestBody(JSON))
+            .build()
+        val call = http.newBuilder().callTimeout(timeoutSec, TimeUnit.SECONDS).build().newCall(req)
+        call.await().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            when {
+                resp.code == 401 -> throw ApiException.NotSignedIn
+                resp.code == 404 && !looksLikeJson(text) -> throw ApiException.MissingEndpoint(path.substringBefore('?'))
+                !resp.isSuccessful -> throw ApiException.Http(resp.code, errorMessage(text) ?: "Server error ${resp.code}")
+            }
+            if (!looksLikeJson(text)) throw ApiException.NotGrail
+            text
+        }
+    }
+
+    suspend fun json(path: String, method: String = "GET", body: JsonElement? = null, timeoutSec: Long = 10): JsonElement =
+        GrailJson.parseToJsonElement(raw(path, method, body, timeoutSec))
+
+    suspend fun <T> get(path: String, serializer: KSerializer<T>, timeoutSec: Long = 10): T =
+        GrailJson.decodeFromString(serializer, raw(path, timeoutSec = timeoutSec))
+
+    private fun looksLikeJson(text: String): Boolean {
+        val t = text.trimStart()
+        return t.startsWith("{") || t.startsWith("[")
+    }
+
+    private fun errorMessage(text: String): String? = runCatching {
+        (GrailJson.parseToJsonElement(text).jsonObject["error"] as? JsonPrimitive)?.content
+    }.getOrNull()
+
+    /** Library tracks, one by one: a track that doesn't decode is skipped, not the page. */
+    fun decodeTracks(el: JsonElement): List<Track> =
+        (el as? JsonArray ?: return emptyList()).mapNotNull(::decodeTrack)
+
+    fun decodeTrack(el: JsonElement): Track? = runCatching { GrailJson.decodeFromJsonElement(Track.serializer(), el) }.getOrNull()
+
+    // ── Reachability & account ─────────────────────────────────────────────
+
+    sealed interface Probe {
+        object Unreachable : Probe
+        object SignedOut : Probe
+        data class SignedIn(val user: User) : Probe
+    }
+
+    /**
+     * One quick request that answers "is the server there?" and "am I signed
+     * in?". Anything that isn't a clean answer counts as unreachable.
+     */
+    suspend fun probe(): Probe = try {
+        Probe.SignedIn(GrailJson.decodeFromString(User.serializer(), raw("/api/auth/me", timeoutSec = 4)))
+    } catch (e: ApiException.NotSignedIn) {
+        Probe.SignedOut
+    } catch (e: Exception) {
+        Probe.Unreachable
+    }
+
+    /** /api/health: there on every server that speaks protocol v2. */
+    suspend fun health(timeoutSec: Long = 4): Boolean = runCatching {
+        json("/api/health", timeoutSec = timeoutSec).jsonObject["ok"] != null
+    }.getOrDefault(false)
+
+    /** Null when the server is older than /api/server/info. */
+    suspend fun serverInfo(): ServerInfo? = try {
+        ServerInfo.parse(json("/api/server/info", timeoutSec = 5).jsonObject)
+    } catch (e: ApiException.MissingEndpoint) {
+        null
+    }
+
+    suspend fun login(username: String, password: String): User = try {
+        GrailJson.decodeFromString(
+            User.serializer(),
+            raw("/api/auth/login", "POST", buildJsonObject { put("username", username); put("password", password) }),
+        )
+    } catch (e: ApiException.NotSignedIn) {
+        throw ApiException.WrongCredentials
+    }
+
+    suspend fun logout() {
+        runCatching { raw("/api/auth/logout", "POST", timeoutSec = 3) }
+        cookies.clear()
+    }
+
+    // ── Library ─────────────────────────────────────────────────────────────
+
+    suspend fun allSongs(): List<Track> {
+        val all = mutableListOf<Track>()
+        val page = 500
+        var offset = 0
+        while (true) {
+            val arr = json("/api/beets/songs/all?count=$page&offset=$offset", timeoutSec = 40)
+            val size = (arr as? JsonArray)?.size ?: 0
+            all += decodeTracks(arr)
+            if (size < page) break
+            offset += page
+        }
+        return all
+    }
+
+    suspend fun likedIds(): List<Int> = get("/api/library/liked/ids", ListSerializer(Int.serializer()))
+
+    suspend fun toggleLike(id: Int): Boolean =
+        json("/api/library/liked/$id/toggle", "POST").jsonObject["liked"]?.jsonPrimitive?.content == "true"
+
+    // ── Playlists ───────────────────────────────────────────────────────────
+
+    suspend fun playlists(): List<PlaylistSummary> = get("/api/library/playlists", ListSerializer(PlaylistSummary.serializer()))
+
+    /** In playlist order; tracks gone from the library are already left out. */
+    suspend fun playlistTracks(id: Int): List<Track> = decodeTracks(json("/api/library/playlist/$id/songs", timeoutSec = 20))
+
+    suspend fun createPlaylist(name: String): Int =
+        json("/api/library/playlists", "POST", buildJsonObject { put("name", name) }).jsonObject["id"]!!.jsonPrimitive.int
+
+    suspend fun renamePlaylist(id: Int, name: String) {
+        raw("/api/library/playlists/$id", "PUT", buildJsonObject { put("name", name) })
+    }
+
+    suspend fun deletePlaylist(id: Int) {
+        raw("/api/library/playlists/$id", "DELETE")
+    }
+
+    suspend fun addToPlaylist(id: Int, trackIds: List<Int>) {
+        raw("/api/library/playlists/$id/tracks", "POST", buildJsonObject { put("song_ids", ints(trackIds)) })
+    }
+
+    suspend fun removeFromPlaylist(id: Int, trackId: Int) {
+        raw("/api/library/playlists/$id/tracks/$trackId", "DELETE")
+    }
+
+    suspend fun reorderPlaylist(id: Int, trackIds: List<Int>) {
+        raw("/api/library/playlists/$id/order", "PUT", buildJsonObject { put("beets_ids", ints(trackIds)) })
+    }
+
+    // ── Player (protocol v2) ───────────────────────────────────────────────
+
+    /**
+     * One command to this person's player. Every command carries this
+     * phone's id and a fresh cmd_id, so a retry is never applied twice (V4).
+     */
+    suspend fun playerCommand(cmd: String, args: Map<String, JsonElement> = emptyMap(), room: String = "me"): PlayerSnapshot {
+        val body = JsonObject(
+            args + mapOf(
+                "cmd" to JsonPrimitive(cmd),
+                "room" to JsonPrimitive(room),
+                "cmd_id" to JsonPrimitive(UUID.randomUUID().toString()),
+            ) + (if (room == "me") mapOf("device_id" to JsonPrimitive(settings.deviceId)) else emptyMap()),
+        )
+        val state = json("/api/player/command", "POST", body).jsonObject["state"] ?: JsonNull
+        return PlayerSnapshot.parse(state, ::decodeTrack)
+    }
+
+    suspend fun playerState(room: String = "me"): PlayerSnapshot =
+        PlayerSnapshot.parse(json("/api/player/state?room=$room", timeoutSec = 5), ::decodeTrack)
+
+    suspend fun speakers(): List<Speaker> = get("/api/player/shared?room=me", ListSerializer(Speaker.serializer()), 5)
+
+    suspend fun devices(): List<PlayerDevice> = get("/api/player/devices", ListSerializer(PlayerDevice.serializer()), 5)
+
+    /** "Play here" on a speaker. Someone else listening on it: refused (423) unless [take]. */
+    suspend fun speakerPlayHere(id: String, take: Boolean = false): PlayerSnapshot {
+        val body = buildJsonObject { put("room", "me"); put("take", take) }
+        val state = json("/api/player/speakers/${pathPart(id)}/play", "POST", body).jsonObject["state"] ?: JsonNull
+        return PlayerSnapshot.parse(state, ::decodeTrack)
+    }
+
+    /** V8: listens made on the phone. Answers the ids the server now has. */
+    suspend fun syncPlays(plays: List<JsonObject>): List<String> {
+        val answer = json("/api/sync", "POST", buildJsonObject { put("plays", JsonArray(plays)) }, timeoutSec = 30)
+        return answer.jsonObject["accepted"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
+    }
+
+    // ── Discover & Get ──────────────────────────────────────────────────────
+
+    suspend fun catalogTracks(q: String, limit: Int = 40): List<CatalogTrack> =
+        get("/api/search/catalog?type=tracks&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogTrack.serializer()), 20).items
+
+    suspend fun catalogAlbums(q: String, limit: Int = 40): List<CatalogAlbum> =
+        get("/api/search/catalog?type=albums&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogAlbum.serializer()), 20).items
+
+    suspend fun catalogArtists(q: String, limit: Int = 30): List<CatalogArtist> =
+        get("/api/search/catalog?type=artists&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogArtist.serializer()), 20).items
+
+    /** Start a one-tap download on the server; the answer is a job to poll. */
+    suspend fun getBest(body: JsonObject): GetJob =
+        GrailJson.decodeFromString(GetJob.serializer(), raw("/api/get", "POST", body, timeoutSec = 15))
+
+    suspend fun getJob(id: String): GetJob = get("/api/get/${pathPart(id)}", GetJob.serializer(), 5)
+
+    suspend fun downloadQueue(): List<DownloadItem> = get("/api/queue", ListSerializer(DownloadItem.serializer()))
+
+    /** 30-second preview from the catalog; null when there is none. */
+    suspend fun previewUrl(artist: String, title: String): String? =
+        (json("/api/preview?artist=${query(artist)}&title=${query(title)}", timeoutSec = 12)
+            .jsonObject["preview_url"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    // ── Helpers ─────────────────────────────────────────────────────────────
+
+    private fun ints(ids: List<Int>) = JsonArray(ids.map { JsonPrimitive(it) })
+
+    fun query(s: String): String = URLEncoder.encode(s, "UTF-8")
+    private fun pathPart(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    companion object {
+        private val JSON = "application/json".toMediaType()
+
+        /** Retry a request that dies with the connection (phone locked, network change). */
+        suspend fun <T> patiently(times: Int = 3, work: suspend () -> T): T {
+            var attempt = 0
+            while (true) {
+                try {
+                    return work()
+                } catch (e: ApiException) {
+                    throw e
+                } catch (e: IOException) {
+                    if (++attempt > times) throw e
+                    delay(attempt * 3000L)
+                }
+            }
+        }
+    }
+}
+
+/** OkHttp call as a cancellable suspend function. */
+suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+    enqueue(object : Callback {
+        override fun onResponse(call: Call, response: Response) {
+            cont.resume(response) { _ -> response.close() }
+        }
+
+        override fun onFailure(call: Call, e: IOException) {
+            if (!cont.isCancelled) cont.resumeWithException(e)
+        }
+    })
+    cont.invokeOnCancellation { runCatching { cancel() } }
+}

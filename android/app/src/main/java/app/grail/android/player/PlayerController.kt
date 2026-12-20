@@ -1,0 +1,358 @@
+package app.grail.android.player
+
+import android.content.ComponentName
+import android.content.Context
+import androidx.core.content.ContextCompat
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import app.grail.android.core.Api
+import app.grail.android.core.Connectivity
+import app.grail.android.core.LibraryStore
+import app.grail.android.core.MediaStorage
+import app.grail.android.core.SaveStore
+import app.grail.android.core.Speaker
+import app.grail.android.core.Track
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * What the screens talk to. Locally it drives the [PlaybackService] through a
+ * MediaController; while a speaker plays this person's music it is the
+ * remote for it instead ([RemoteSession]), with the same queue / play /
+ * pause / next on screen.
+ */
+@UnstableApi
+class PlayerController(
+    private val context: Context,
+    private val api: Api,
+    private val library: LibraryStore,
+    private val saves: SaveStore,
+    private val storage: MediaStorage,
+    private val connectivity: Connectivity,
+    private val scope: CoroutineScope,
+) {
+    data class State(
+        val queue: List<Track> = emptyList(),
+        val index: Int = -1,
+        val isPlaying: Boolean = false,
+        val buffering: Boolean = false,
+        val shuffle: Boolean = false,
+        /** Player.REPEAT_MODE_* */
+        val repeat: Int = Player.REPEAT_MODE_OFF,
+        /** The speaker being remote-controlled, if any. */
+        val remote: String? = null,
+        val volume: Double = 1.0,
+    ) {
+        val current: Track? get() = queue.getOrNull(index)
+        val upNext: List<Track> get() = if (index + 1 < queue.size) queue.subList(index + 1, queue.size) else emptyList()
+    }
+
+    data class Clock(val position: Double = 0.0, val duration: Double = 0.0)
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val _clock = MutableStateFlow(Clock())
+    val clock: StateFlow<Clock> = _clock.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private var future: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+    private val pending = mutableListOf<(MediaController) -> Unit>()
+    private var remote: RemoteSession? = null
+    private var remoteWatch: Job? = null
+
+    init {
+        scope.launch {
+            while (isActive) {
+                tick()
+                delay(500)
+            }
+        }
+    }
+
+    // ── Connection to the service ──────────────────────────────────────────
+
+    fun connect() {
+        if (future != null) return
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val f = MediaController.Builder(context, token).buildAsync()
+        future = f
+        f.addListener({
+            val c = runCatching { f.get() }.getOrNull()
+            if (c == null) {
+                future = null
+                return@addListener
+            }
+            controller = c
+            c.addListener(listener)
+            publish()
+            pending.toList().forEach { it(c) }
+            pending.clear()
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun withController(block: (MediaController) -> Unit) {
+        val c = controller
+        if (c != null) block(c) else {
+            pending += block
+            connect()
+        }
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = publish()
+    }
+
+    private fun publish() {
+        if (remote != null) return
+        val c = controller ?: return
+        val queue = (0 until c.mediaItemCount).mapNotNull { Items.track(c.getMediaItemAt(it), library::track) }
+        _state.value = State(
+            queue = queue,
+            index = if (queue.isEmpty()) -1 else c.currentMediaItemIndex,
+            isPlaying = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING),
+            buffering = c.playbackState == Player.STATE_BUFFERING,
+            shuffle = c.shuffleModeEnabled,
+            repeat = c.repeatMode,
+        )
+        tick()
+    }
+
+    private fun tick() {
+        val r = remote
+        if (r != null) {
+            _clock.value = Clock(r.position(), r.snapshot.value.current?.duration ?: 0.0)
+            return
+        }
+        val c = controller ?: return
+        val dur = c.duration.takeIf { it > 0 }?.div(1000.0) ?: (_state.value.current?.duration ?: 0.0)
+        _clock.value = Clock(c.currentPosition.coerceAtLeast(0) / 1000.0, dur)
+    }
+
+    // ── What can play ──────────────────────────────────────────────────────
+
+    /** Saved, already in the stream cache, or the server is there to stream it. */
+    fun canPlay(t: Track): Boolean {
+        if (t.blocked) return false
+        if (remote != null) return connectivity.isOnline
+        return saves.isSaved(t.id) || (connectivity.isOnline && t.isPlayableOnDevice) ||
+            storage.isComplete(storage.streamCache, t.id)
+    }
+
+    // ── Commands ───────────────────────────────────────────────────────────
+
+    /** Play [tracks] from [startAt]. What can't play right now is left out. */
+    fun play(tracks: List<Track>, startAt: Int = 0, shuffle: Boolean = false) {
+        val playable = tracks.withIndex().filter { canPlay(it.value) }
+        if (playable.isEmpty()) {
+            _message.value = if (connectivity.isOnline) "Nothing here can play" else "Not saved on this phone, and the server isn't reachable"
+            return
+        }
+        val first = if (shuffle) playable.indices.random() else playable.indexOfFirst { it.index >= startAt }.coerceAtLeast(0)
+        val list = playable.map { it.value }
+        remote?.let { r ->
+            r.send("load", mapOf(
+                "track_ids" to JsonArray(list.map { JsonPrimitive(it.id) }),
+                "index" to JsonPrimitive(first),
+                "position" to JsonPrimitive(0),
+                "play" to JsonPrimitive(true),
+            ))
+            if (shuffle) r.send("shuffle")
+            return
+        }
+        withController { c ->
+            c.shuffleModeEnabled = shuffle
+            c.setMediaItems(list.map { Items.of(it, api) }, first, 0L)
+            c.prepare()
+            c.play()
+        }
+    }
+
+    fun toggle() {
+        remote?.let { it.send("toggle"); return }
+        withController { c ->
+            if (c.isPlaying) c.pause() else {
+                if (c.playbackState == Player.STATE_IDLE || c.playbackState == Player.STATE_ENDED) c.prepare()
+                if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
+                c.play()
+            }
+        }
+    }
+
+    fun next() {
+        remote?.let { r -> r.send("next", r.snapshot.value.current?.let { mapOf("track_id" to JsonPrimitive(it.id)) } ?: emptyMap()); return }
+        withController { if (it.hasNextMediaItem()) it.seekToNextMediaItem() }
+    }
+
+    fun previous() {
+        remote?.let { it.send("prev"); return }
+        withController { it.seekToPrevious() }
+    }
+
+    fun seek(seconds: Double) {
+        remote?.let { it.send("seek", mapOf("position" to JsonPrimitive(seconds))); return }
+        withController { it.seekTo((seconds * 1000).toLong()) }
+        _clock.value = _clock.value.copy(position = seconds)
+    }
+
+    fun jump(index: Int) {
+        remote?.let { it.send("jump", mapOf("idx" to JsonPrimitive(index))); return }
+        withController { c ->
+            if (index in 0 until c.mediaItemCount) {
+                c.seekToDefaultPosition(index)
+                c.prepare()
+                c.play()
+            }
+        }
+    }
+
+    fun playNext(t: Track) {
+        if (!canPlay(t)) { _message.value = "Can't play that offline"; return }
+        remote?.let { it.send("play_next", mapOf("track_id" to JsonPrimitive(t.id))); return }
+        withController { c ->
+            if (c.mediaItemCount == 0) play(listOf(t)) else c.addMediaItem(c.currentMediaItemIndex + 1, Items.of(t, api))
+        }
+        _message.value = "Plays next: ${t.displayTitle}"
+    }
+
+    fun enqueue(tracks: List<Track>) {
+        val list = tracks.filter(::canPlay)
+        if (list.isEmpty()) return
+        remote?.let { it.send("enqueue", mapOf("track_ids" to JsonArray(list.map { t -> JsonPrimitive(t.id) }))); return }
+        withController { c ->
+            if (c.mediaItemCount == 0) play(list) else c.addMediaItems(list.map { Items.of(it, api) })
+        }
+        _message.value = if (list.size == 1) "Added to the queue" else "Added ${list.size} tracks to the queue"
+    }
+
+    fun removeAt(index: Int) {
+        remote?.let { it.send("remove", mapOf("idx" to JsonPrimitive(index))); return }
+        withController { if (index in 0 until it.mediaItemCount) it.removeMediaItem(index) }
+    }
+
+    fun toggleShuffle() {
+        remote?.let { it.send("shuffle"); return }
+        withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    }
+
+    fun cycleRepeat() {
+        if (remote != null) return          // the server's player has no repeat
+        withController {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    fun say(text: String) {
+        _message.value = text
+    }
+
+    // ── Speakers (remote mode) ─────────────────────────────────────────────
+
+    /**
+     * "Play on <speaker>": the phone's queue and place go to the server, the
+     * speaker starts playing them, the phone goes quiet and becomes the
+     * remote. [take]: even if someone else is listening on it.
+     */
+    suspend fun playOn(speaker: Speaker, take: Boolean = false) {
+        if (!connectivity.isOnline) { _message.value = "Speakers need the server"; return }
+        try {
+            val st = _state.value
+            val c = controller
+            if (remote == null && st.current != null) {
+                api.playerCommand("load", mapOf(
+                    "track_ids" to JsonArray(st.queue.map { JsonPrimitive(it.id) }),
+                    "index" to JsonPrimitive(st.index.coerceAtLeast(0)),
+                    "position" to JsonPrimitive(_clock.value.position),
+                ))
+            }
+            val snap = api.speakerPlayHere(speaker.id, take)
+            c?.pause()
+            remote?.stop()
+            val session = RemoteSession(speaker, snap, api, scope) { reason -> endRemote(reason) }
+            remote = session
+            session.start()
+            watchRemote(session)
+            _message.value = "Playing on ${speaker.name}"
+        } catch (e: Exception) {
+            _message.value = e.message ?: "Couldn't reach the speaker"
+        }
+    }
+
+    /** "This phone": take the music back from the speaker and play it here. */
+    suspend fun playHere() {
+        val r = remote ?: return
+        val snap = r.snapshot.value
+        val position = r.position()
+        r.sendNow("pause")
+        r.sendNow("set_active", mapOf("target_device_id" to JsonNull))
+        endRemote(null)
+        val tracks = snap.queue.map { library.track(it.id) ?: it }
+        if (tracks.isEmpty()) return
+        withController { c ->
+            c.setMediaItems(tracks.map { Items.of(it, api) }, snap.currentIdx.coerceIn(0, tracks.size - 1), (position * 1000).toLong())
+            c.prepare()
+            c.play()
+        }
+    }
+
+    fun endRemote(reason: String?) {
+        remote?.stop()
+        remote = null
+        remoteWatch?.cancel()
+        remoteWatch = null
+        publish()
+        if (reason != null) _message.value = reason
+    }
+
+    val isRemote: Boolean get() = remote != null
+
+    fun setRemoteVolume(level: Double) {
+        remote?.send("volume", mapOf("level" to JsonPrimitive(level)))
+    }
+
+    private fun watchRemote(session: RemoteSession) {
+        remoteWatch?.cancel()
+        remoteWatch = scope.launch {
+            session.snapshot.collectLatest { snap ->
+                val queue = snap.queue.map { library.track(it.id) ?: it }
+                _state.value = State(
+                    queue = queue,
+                    index = if (queue.isEmpty()) -1 else snap.currentIdx.coerceIn(0, queue.size - 1),
+                    isPlaying = snap.isPlaying,
+                    shuffle = false,
+                    remote = session.name,
+                    volume = snap.volume,
+                )
+            }
+        }
+    }
+
+    /** Server gone: a remote has nothing to control. */
+    fun onOffline() {
+        if (remote != null) endRemote("The server isn't reachable: back to this phone")
+    }
+}

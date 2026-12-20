@@ -1,0 +1,175 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package app.grail.android.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.grail.android.GrailApp
+import app.grail.android.core.CatalogAlbum
+import app.grail.android.core.CatalogTrack
+import app.grail.android.core.GetJob
+
+/**
+ * Discover: the whole catalog, not only the library. "Get" asks the server
+ * to find the best copy and download it into the library.
+ */
+@Composable
+fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () -> Unit) {
+    val g = GrailApp.graph
+    val results by g.discover.results.collectAsState()
+    val jobs by g.discover.jobs.collectAsState()
+    val queue by g.discover.queue.collectAsState()
+    val snap by g.library.snapshot.collectAsState()
+    var q by rememberSaveable { mutableStateOf(results.query) }
+    LaunchedEffect(Unit) { g.discover.refreshQueue() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        item { ScreenTitle("Discover") { onSettings() } }
+        item { SearchField(q, { q = it; g.discover.search(it) }, "Artists, albums, songs") }
+        if (results.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
+        results.error?.let { e -> item { Empty("Can't search", e) } }
+
+        if (results.query.length < 2) {
+            val active = queue.filter { it.isActive }
+            if (active.isNotEmpty()) {
+                item { Section("Getting") }
+                items(active, key = { "q${it.id}" }) { d ->
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Text(listOfNotNull(d.artist, d.title).joinToString(" — "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        LinearProgressIndicator(
+                            progress = { ((d.progress ?: 0.0) / 100).toFloat() },
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+            val recent = snap.tracks.sortedByDescending { it.added ?: 0.0 }.take(12)
+            if (recent.isNotEmpty()) {
+                item { Section("Recently added") }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        items(recent, key = { it.id }) { t ->
+                            Column(Modifier.width(132.dp).clickable { g.player.play(recent, recent.indexOf(t)) }.padding(4.dp)) {
+                                Cover(coverOf(t), 124.dp, corner = 8.dp)
+                                Text(t.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                Text(t.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            item { Empty("Find anything", "Search the whole catalog. Tap ↓ and Grail gets the best copy into your library.") }
+            return@LazyColumn
+        }
+
+        if (results.artists.isNotEmpty()) {
+            item { Section("Artists") }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    items(results.artists, key = { "ar${it.name}" }) { a ->
+                        Column(
+                            Modifier.width(96.dp).clickable { q = a.name; g.discover.search(a.name) }.padding(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Cover(a.imageUrl, 80.dp, corner = 40.dp)
+                            Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        if (results.albums.isNotEmpty()) {
+            item { Section("Albums") }
+            items(results.albums, key = { it.key }) { a -> CatalogAlbumRow(a, jobs[a.key]) }
+        }
+        if (results.tracks.isNotEmpty()) {
+            item { Section("Songs") }
+            items(results.tracks, key = { it.key }) { t -> CatalogTrackRow(t, jobs[t.key]) }
+        }
+    }
+}
+
+@Composable
+private fun Section(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 14.dp, 16.dp, 4.dp))
+}
+
+@Composable
+private fun CatalogTrackRow(t: CatalogTrack, job: GetJob?) {
+    val g = GrailApp.graph
+    val have = g.discover.inLibrary(t)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(t.coverUrl, 48.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(t.artist, t.album).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        when {
+            have != null -> IconButton(onClick = { g.player.play(listOf(have)) }) { Icon(Icons.Filled.PlayArrow, "Play") }
+            else -> GetButton(job) { g.discover.get(t) }
+        }
+    }
+}
+
+@Composable
+private fun CatalogAlbumRow(a: CatalogAlbum, job: GetJob?) {
+    val g = GrailApp.graph
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(a.imageUrl, 56.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(a.artist, a.releaseDate?.take(4), a.trackCount?.let { "$it tracks" }).joinToString(" · "),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        GetButton(job) { g.discover.get(a) }
+    }
+}
+
+@Composable
+private fun GetButton(job: GetJob?, onGet: () -> Unit) {
+    when {
+        job == null || job.status in setOf("not_found", "failed", "blocked") ->
+            IconButton(onClick = onGet) { Icon(Icons.Filled.Download, "Get") }
+        !job.isDone -> CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
+        else -> Icon(Icons.Filled.Check, "Getting", tint = Grail.Pink, modifier = Modifier.padding(12.dp))
+    }
+}

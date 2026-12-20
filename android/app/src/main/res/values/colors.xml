@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The cassette palette, as in ios/Grail/UI/Theme.swift -->
+    <color name="grail_ink">#FF00435E</color>
+    <color name="grail_shell">#FF2D678B</color>
+    <color name="grail_pink">#FFE46A87</color>
+    <color name="grail_yellow">#FFF6F276</color>
+    <color name="grail_paper">#FFFDF6E3</color>
+</resources>

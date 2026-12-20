@@ -1,0 +1,249 @@
+package app.grail.android.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.Locale
+
+/**
+ * One library track, as /api/beets/songs/all returns it
+ * (beets_library._item_to_dict). Decoded leniently, one element at a time
+ * (see [Api.decodeTracks]): an odd track is left out, never the whole library.
+ */
+@Serializable
+data class Track(
+    val id: Int,
+    val title: String = "",
+    val artist: String = "",
+    @SerialName("albumartist") val albumArtist: String = "",
+    val album: String = "",
+    val year: Int? = null,
+    @SerialName("track") val trackNumber: Int? = null,
+    val disc: Int? = null,
+    val duration: Double = 0.0,
+    val format: String = "",
+    val path: String = "",
+    @SerialName("cover_url") val coverPath: String? = null,
+    val added: Double? = null,
+    /** By an artist from a blocked country: shown with a sign, never played. */
+    val blocked: Boolean = false,
+) {
+    val displayTitle: String get() = title.ifEmpty { path.substringAfterLast('/') }
+    val displayAlbumArtist: String get() = albumArtist.ifEmpty { artist }
+    val albumKey: String get() = "${displayAlbumArtist.lowercase()}\u001F${album.lowercase()}"
+    /** beets stores "unknown" as 0. */
+    val realYear: Int? get() = year?.takeIf { it > 0 }
+    val realTrack: Int? get() = trackNumber?.takeIf { it > 0 }
+    val realDisc: Int? get() = disc?.takeIf { it > 0 }
+
+    /** Formats ExoPlayer plays without help. */
+    val isPlayableOnDevice: Boolean
+        get() = !blocked && format.uppercase(Locale.ROOT) in PLAYABLE
+
+    companion object {
+        private val PLAYABLE = setOf("FLAC", "MP3", "AAC", "ALAC", "WAVE", "WAV", "AIFF", "OPUS", "OGG", "VORBIS", "M4A")
+
+        /** Library order: artist, then year/album, then disc/track. */
+        val libraryOrder: Comparator<Track> = compareBy<Track>(
+            { it.displayAlbumArtist.lowercase() },
+            { it.realYear ?: 0 },
+            { it.album.lowercase() },
+        ).then(albumOrder())
+
+        fun albumOrder(): Comparator<Track> = compareBy(
+            { it.realDisc ?: 0 },
+            { it.realTrack ?: 0 },
+            { it.displayTitle.lowercase() },
+        )
+    }
+}
+
+data class Album(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val year: Int?,
+    val tracks: List<Track>,
+) {
+    val cover: Track? get() = tracks.firstOrNull()
+}
+
+data class Artist(val name: String, val tracks: List<Track>) {
+    val albumCount: Int get() = tracks.map { it.album.lowercase() }.distinct().size
+}
+
+@Serializable
+data class User(
+    val id: Int,
+    val username: String = "",
+    @SerialName("is_admin") val isAdmin: Boolean = false,
+)
+
+@Serializable
+data class PlaylistSummary(
+    val id: Int,
+    val name: String,
+    val songCount: Int = 0,
+)
+
+/** A playlist as kept on the phone: its tracks by id, in order. */
+@Serializable
+data class Playlist(
+    val id: Int,
+    val name: String,
+    val trackIds: List<Int> = emptyList(),
+)
+
+// ── Player (protocol v2, docs/player-protocol.md) ───────────────────────────
+
+/** The server's player state (player/state.py, `_snapshot`). */
+data class PlayerSnapshot(
+    val queue: List<Track>,
+    val currentIdx: Int,
+    val status: String,
+    val position: Double,
+    val volume: Double,
+    val activeDeviceId: String?,
+    val rev: Long,
+    val room: String?,
+    val radioMode: Boolean,
+) {
+    val current: Track? get() = queue.getOrNull(currentIdx)
+    val isPlaying: Boolean get() = status == "playing"
+
+    companion object {
+        fun parse(el: JsonElement, decodeTrack: (JsonElement) -> Track?): PlayerSnapshot {
+            val o = el.jsonObject
+            fun prim(k: String): JsonPrimitive? = (o[k] as? JsonPrimitive)
+            return PlayerSnapshot(
+                queue = (o["queue"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: emptyList())
+                    .mapNotNull(decodeTrack),
+                currentIdx = prim("current_idx")?.intOrNull ?: -1,
+                status = prim("status")?.takeIf { it.isString }?.content ?: "stopped",
+                position = prim("position")?.doubleOrNull ?: 0.0,
+                volume = prim("volume")?.doubleOrNull ?: 1.0,
+                activeDeviceId = prim("active_device_id")?.takeIf { it.isString }?.content,
+                rev = prim("rev")?.content?.toLongOrNull() ?: 0L,
+                room = prim("room")?.takeIf { it.isString }?.content,
+                radioMode = prim("radio_mode")?.booleanOrNull ?: false,
+            )
+        }
+    }
+}
+
+/** A speaker this person may use (/api/player/shared). */
+@Serializable
+data class Speaker(
+    val id: String,
+    val name: String = "",
+    val online: Boolean = false,
+    @SerialName("playing_for") val playingFor: String? = null,
+    val here: Boolean? = null,
+    @SerialName("busy_with") val busyWith: String? = null,
+)
+
+/** Another of this person's devices (a browser, a speaker playing for them). */
+@Serializable
+data class PlayerDevice(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("device_name") val name: String = "",
+    @SerialName("is_cast_client") val isCastClient: Boolean = false,
+    @SerialName("is_active") val isActive: Boolean = false,
+    @SerialName("shared_id") val sharedId: String? = null,
+)
+
+// ── Discover (the catalog behind /api/search/catalog) ───────────────────────
+
+@Serializable
+data class CatalogTrack(
+    val title: String = "",
+    val artist: String = "",
+    val album: String? = null,
+    @SerialName("album_id") val albumId: Long? = null,
+    val duration: Double? = null,
+    @SerialName("cover_url") val coverUrl: String? = null,
+    val reason: String? = null,
+) {
+    val key: String get() = "t|${artist.lowercase()}|${title.lowercase()}"
+}
+
+@Serializable
+data class CatalogAlbum(
+    val name: String = "",
+    val artist: String = "",
+    @SerialName("deezer_id") val deezerId: Long? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("record_type") val recordType: String? = null,
+    @SerialName("track_count") val trackCount: Int? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+) {
+    val key: String get() = "a|${artist.lowercase()}|${name.lowercase()}"
+}
+
+@Serializable
+data class CatalogArtist(
+    val name: String = "",
+    @SerialName("image_url") val imageUrl: String? = null,
+    val fans: Int? = null,
+    @SerialName("in_library") val inLibrary: Boolean? = null,
+)
+
+@Serializable
+data class CatalogPage<T>(val items: List<T> = emptyList(), val total: Int? = null)
+
+/** A one-tap download (/api/get): the server searches and takes the best copy. */
+@Serializable
+data class GetJob(
+    val id: String,
+    /** searching | queued | already | not_found | blocked | failed */
+    val status: String,
+    val message: String? = null,
+) {
+    val isDone: Boolean get() = status != "searching"
+}
+
+/** One entry of the server's download queue (/api/queue). */
+@Serializable
+data class DownloadItem(
+    val id: Int,
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val status: String = "",
+    @SerialName("progress_pct") val progress: Double? = null,
+    @SerialName("error_message") val error: String? = null,
+) {
+    val isActive: Boolean get() = status in setOf("queued", "downloading", "processing", "importing", "pending")
+}
+
+/** /api/server/info, when the server has it (newer servers). */
+data class ServerInfo(val version: String?, val features: Set<String>) {
+    companion object {
+        fun parse(o: JsonObject): ServerInfo = ServerInfo(
+            version = (o["version"] as? JsonPrimitive)?.content,
+            features = (o["features"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: emptyList())
+                .mapNotNull { runCatching { it.jsonPrimitive.content }.getOrNull() }.toSet(),
+        )
+    }
+}
+
+fun formatTime(seconds: Double): String {
+    if (!seconds.isFinite() || seconds < 0) return "0:00"
+    val s = seconds.toInt()
+    return if (s >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    else String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
+}
+
+/** Case- and accent-insensitive key for search ("Ё" = "Е", "é" = "e"). */
+fun foldName(s: String): String {
+    val n = java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+    return n.replace(Regex("\\p{Mn}+"), "").replace('ё', 'е').replace('ї', 'і')
+}

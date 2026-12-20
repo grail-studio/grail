@@ -1,0 +1,214 @@
+package app.grail.android
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.util.UnstableApi
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import app.grail.android.core.Connectivity
+import app.grail.android.core.Track
+import app.grail.android.core.Updates
+import app.grail.android.ui.AddToPlaylistDialog
+import app.grail.android.ui.AlbumScreen
+import app.grail.android.ui.AlbumsScreen
+import app.grail.android.ui.ArtistScreen
+import app.grail.android.ui.ArtistsScreen
+import app.grail.android.ui.DiscoverScreen
+import app.grail.android.ui.Grail
+import app.grail.android.ui.GrailTheme
+import app.grail.android.ui.LocalGrail
+import app.grail.android.ui.MiniPlayer
+import app.grail.android.ui.Nav
+import app.grail.android.ui.NowPlayingSheet
+import app.grail.android.ui.PlaylistScreen
+import app.grail.android.ui.PlaylistsScreen
+import app.grail.android.ui.SettingsScreen
+import app.grail.android.ui.TracksScreen
+import app.grail.android.ui.WelcomeScreen
+
+@UnstableApi
+class MainActivity : ComponentActivity() {
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val g = GrailApp.graph
+        g.player.connect()
+        // The player and saving show notifications; Android 13+ asks first.
+        if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        setContent {
+            var theme by remember { mutableStateOf(g.settings.theme) }
+            GrailTheme(theme) {
+                Box(Modifier.fillMaxSize().background(LocalGrail.current.paper)) {
+                    Root(theme) { theme = it; g.settings.theme = it }
+                }
+            }
+        }
+    }
+}
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab("discover", "Discover", Icons.Filled.Explore),
+    Tab("tracks", "Tracks", Icons.Filled.MusicNote),
+    Tab("playlists", "Playlists", Icons.AutoMirrored.Filled.QueueMusic),
+    Tab("albums", "Albums", Icons.Filled.Album),
+    Tab("artists", "Artists", Icons.Filled.Mic),
+)
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun Root(theme: String, onTheme: (String) -> Unit) {
+    val g = GrailApp.graph
+    val state by g.connectivity.state.collectAsState()
+    if (state == Connectivity.State.NotConfigured || state == Connectivity.State.SignedOut) {
+        WelcomeScreen(state)
+        return
+    }
+
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val snackbar = remember { SnackbarHostState() }
+    val playerMessage by g.player.message.collectAsState()
+    val discoverMessage by g.discover.message.collectAsState()
+    val update by g.updates.state.collectAsState()
+    var nowPlaying by rememberSaveable { mutableStateOf(false) }
+    var addTo by remember { mutableStateOf<Track?>(null) }
+
+    LaunchedEffect(playerMessage) { playerMessage?.let { snackbar.showSnackbar(it); g.player.clearMessage() } }
+    LaunchedEffect(discoverMessage) { discoverMessage?.let { snackbar.showSnackbar(it); g.discover.clearMessage() } }
+    LaunchedEffect(update) {
+        (update as? Updates.State.Available)?.let { u ->
+            val r = snackbar.showSnackbar("Grail ${u.release.version} is out", actionLabel = "Settings", withDismissAction = true)
+            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) nav.navigate("settings")
+        }
+    }
+
+    val navs = Nav(
+        album = { nav.navigate("album/${Uri.encode(it)}") },
+        artist = { nav.navigate("artist/${Uri.encode(it)}") },
+        playlist = { nav.navigate("playlist/$it") },
+        back = { nav.popBackStack() },
+    )
+    val settingsButton: @Composable () -> Unit = {
+        IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, "Settings") }
+    }
+    val isTab = tabs.any { it.route == route }
+
+    Scaffold(
+        containerColor = LocalGrail.current.paper,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            Column(Modifier.statusBarsPadding()) {
+                if (state == Connectivity.State.Offline) {
+                    Text(
+                        "Offline: playing what's saved on this phone",
+                        Modifier.fillMaxWidth().background(Grail.Yellow).padding(horizontal = 16.dp, vertical = 4.dp),
+                        color = Grail.Ink, style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                if (!isTab && route != null) {
+                    IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                }
+            }
+        },
+        bottomBar = {
+            Column {
+                MiniPlayer { nowPlaying = true }
+                NavigationBar(containerColor = LocalGrail.current.card) {
+                    tabs.forEach { t ->
+                        NavigationBarItem(
+                            selected = route == t.route,
+                            onClick = {
+                                nav.navigate(t.route) {
+                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(t.icon, null) },
+                            label = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
+                            colors = NavigationBarItemDefaults.colors(indicatorColor = Grail.Pink.copy(alpha = 0.35f)),
+                        )
+                    }
+                }
+            }
+        },
+    ) { inner ->
+        val pad = PaddingValues(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding())
+        NavHost(nav, startDestination = "tracks", modifier = Modifier.fillMaxSize()) {
+            composable("discover") { DiscoverScreen(navs, pad, settingsButton) }
+            composable("tracks") { TracksScreen(navs, pad, { addTo = it }, settingsButton) }
+            composable("playlists") { PlaylistsScreen(navs, pad, settingsButton) }
+            composable("albums") { AlbumsScreen(navs, pad, settingsButton) }
+            composable("artists") { ArtistsScreen(navs, pad, settingsButton) }
+            composable("settings") { SettingsScreen(pad, theme, onTheme) }
+            composable("album/{key}", listOf(navArgument("key") { type = NavType.StringType })) { e ->
+                AlbumScreen(e.arguments?.getString("key").orEmpty(), navs, pad) { addTo = it }
+            }
+            composable("artist/{name}", listOf(navArgument("name") { type = NavType.StringType })) { e ->
+                ArtistScreen(e.arguments?.getString("name").orEmpty(), navs, pad) { addTo = it }
+            }
+            composable("playlist/{id}", listOf(navArgument("id") { type = NavType.IntType })) { e ->
+                PlaylistScreen(e.arguments?.getInt("id") ?: 0, navs, pad) { addTo = it }
+            }
+        }
+    }
+
+    if (nowPlaying) NowPlayingSheet(navs) { nowPlaying = false }
+    addTo?.let { t -> AddToPlaylistDialog(t) { addTo = null } }
+}

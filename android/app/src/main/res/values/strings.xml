@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Grail</string>
+    <string name="downloads_channel">Saving music</string>
+    <string name="downloads_channel_description">Music being saved on this phone for offline listening</string>
+</resources>

@@ -1,8 +1,8 @@
 # Grail
 
 A self-hosted music server: find music and download it in good quality from
-Soulseek, keep a tidy library, and listen in the browser, on your iPhone, or
-on speakers around the house.
+Soulseek, keep a tidy library, and listen in the browser, on your iPhone or
+Android phone, or on speakers around the house.
 
 - **Discover:** new releases from your artists, a mix of what fits your taste,
   artists like the ones you play, artist pages, a search of the whole catalog
@@ -12,9 +12,10 @@ on speakers around the house.
   you choose it.
 - **Library:** files are tagged (MusicBrainz, AcoustID), get cover art and
   lyrics, and are filed as `Artist/Year - Album/NN - Title`.
-- **Listen:** web player with queue, radio, synced lyrics; an
-  [iPhone app](ios/README.md) that works offline; speakers (any Linux box with
-  a sound card, a Raspberry Pi say) that several people can play to.
+- **Listen:** web player with queue, radio, synced lyrics;
+  [iPhone](ios/README.md) and [Android](android/README.md) apps that work
+  offline; speakers (any Linux box with a sound card, a Raspberry Pi say) that
+  several people can play to.
 - **Similar tracks:** heard, not guessed: each track's sound and mood are
   analysed once on the server, so a list or the radio keeps the mood.
 - **People:** accounts with their own likes, playlists and history.
@@ -152,6 +153,14 @@ No Mac needed: each release has a ready `Grail.ipa` that
 With a Mac you can build it yourself in Xcode. Both are in
 [ios/README.md](ios/README.md).
 
+## The Android app
+
+Each release has a ready `Grail.apk`: open
+`https://github.com/grail-studio/grail/releases/latest` on the phone, download
+it and open it (Android asks once to allow installs from your browser). The app
+then tells you about new versions and installs them itself. Android 8 or newer.
+Building it yourself and the signing key: [android/README.md](android/README.md).
+
 ## Speakers
 
 ```sh
@@ -250,6 +259,7 @@ settings, set its visibility to Public, so `install.sh` can download it.
 | `server/lyrics/` | lyrics from files, Soulseek and LRCLIB |
 | `server/tests/` | tests |
 | `ios/` | the iPhone app |
+| `android/` | the Android app |
 | `docs/player-protocol.md` | how players, speakers and the server talk |
 
 ## License
@@ -258,8 +268,8 @@ Grail is free software under the [GNU Affero General Public License v3.0](LICENS
 you may use, change and share it. If you run a changed version as a service
 for other people, you must offer them its source code too.
 
-The Pangolin font in the iPhone app is under the SIL Open Font License
-([ios/Grail/Fonts](ios/Grail/Fonts)).
+The Pangolin font in the apps is under the SIL Open Font License
+([ios/Grail/Fonts](ios/Grail/Fonts), [android/OFL-Pangolin.txt](android/OFL-Pangolin.txt)).
 
 "Similar tracks" and the radio listen to each track with
 [Essentia](https://essentia.upf.edu/models.html)'s Discogs-EffNet models
