@@ -140,9 +140,28 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Plays waiting to sync", value: "\(PlayJournal.shared.unsentCount)")
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
                 } footer: {
-                    Text("Plays made on the phone, online or not, reach the server (Last.fm, radio) whenever it is reachable.")
+                    Text("Plays made on the phone, online or not, reach the server (for the radio) whenever it is reachable.")
+                }
+
+                Section {
+                    LabeledContent("Version", value: About.version)
+                    LabeledContent("Made by", value: About.developer)
+                    Link(destination: About.email) {
+                        Label("Write to us", systemImage: "envelope")
+                    }
+                    if let coffee = About.coffee {
+                        Link(destination: coffee) {
+                            Label("Buy me a coffee", systemImage: "cup.and.saucer")
+                        }
+                    }
+                    Link(destination: About.source) {
+                        Label("Source code", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text("Grail is free and open source (AGPL-3.0). Ideas, bugs and questions are welcome by email or on GitHub.")
                 }
                 }
                 // Cards in the app's colours, light or dark, instead of system ones.
@@ -199,5 +218,21 @@ struct SettingsView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+/// Who makes Grail and where to reach them (Settings → About).
+enum About {
+    static let developer = "Grail Studio"
+    static let email = URL(string: "mailto:grailstudio.dev@gmail.com?subject=Grail")!
+    /// Buy Me a Coffee page; nil hides the row.
+    static let coffee: URL? = URL(string: "https://buymeacoffee.com/grailstudio")
+    static let source = URL(string: "https://github.com/grail-studio/grail")!
+
+    static var version: String {
+        let info = Bundle.main.infoDictionary
+        let v = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = info?["CFBundleVersion"] as? String
+        return b.map { "\(v) (\($0))" } ?? v
     }
 }
