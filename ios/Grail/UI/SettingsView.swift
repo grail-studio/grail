@@ -196,6 +196,17 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Version", value: About.version)
                     LabeledContent("Made by", value: About.developer)
+                    NavigationLink {
+                        ScrollView {
+                            Text(About.why)
+                                .font(.body)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                        }
+                        .navigationTitle("Why “Grail”?")
+                    } label: {
+                        Label("Why “Grail”?", systemImage: "sparkles")
+                    }
                     Link(destination: About.email) {
                         Label("Write to us", systemImage: "envelope")
                     }
@@ -289,6 +300,7 @@ enum About {
     /// Buy Me a Coffee page; nil hides the row.
     static let coffee: URL? = URL(string: "https://buymeacoffee.com/grailstudio")
     static let source = URL(string: "https://github.com/grail-studio/grail")!
+    static let why = "Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found."
 
     static var version: String {
         let info = Bundle.main.infoDictionary

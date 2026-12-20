@@ -59,6 +59,7 @@ object About {
     const val DEVELOPER = "Grail Studio"
     const val EMAIL = "grailstudio.dev@gmail.com"
     const val COFFEE = "https://buymeacoffee.com/grailstudio"
+    const val WHY = "Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found."
     val source: String get() = "https://github.com/${BuildConfig.GRAIL_REPO}"
 }
 
@@ -240,6 +241,7 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
 
         Group("About") {
             Line("Made by ${About.DEVELOPER}", "Grail is free and open source.")
+            Line("Why “Grail”?", About.WHY)
             Link("Write to us", About.EMAIL) {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${About.EMAIL}?subject=Grail")))

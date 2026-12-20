@@ -20,6 +20,14 @@ Android phone, or on speakers around the house.
   analysed once on the server, so a list or the radio keeps the mood.
 - **People:** accounts with their own likes, playlists and history.
 
+### Why "Grail"?
+
+Record collectors call the release they hunt for longest, the rare pressing or
+the one perfect copy, their *grail*. Grail is built around that hunt: it
+searches Soulseek for the best copy of a record, lossless when there is one,
+and adds it to a library that is yours and lives on your own machine. Every
+album you keep is a small grail you found.
+
 ## Install
 
 You need a Linux machine (a Raspberry Pi 4/5 is enough) with Docker. No
