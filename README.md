@@ -1,6 +1,4 @@
-<p align="center"><img src="docs/logo.png" width="128" alt=""></p>
-
-# Grail
+<p align="center"><img src="docs/banner.png" alt="Grail: your self-hosted music, on your phone and speakers"></p>
 
 A self-hosted music server: find music and download it in good quality from
 Soulseek, keep a tidy library, and listen in the browser, on your iPhone or
