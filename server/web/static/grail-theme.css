@@ -389,7 +389,7 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
 /* The id rule above (yellow radio icon, for the dark bar) would make it
    yellow on yellow here, where the key itself goes yellow. */
 #sheet-radio-btn.active { color: var(--ink); }
-.player-btn-mobile-radio.active { background: var(--stripe); color: var(--ink); }
+#player-mobile-radio.active { background: var(--stripe); color: var(--ink); }
 .player-sheet-heart.is-liked { color: var(--pink); }
 .player-sheet-drag, .qp-drag, .dp-drag { background: rgba(var(--fg-rgb),.25); }
 .player-sheet-topbar-label { font-family: var(--hand); font-size: 15px; color: var(--text-muted); }
