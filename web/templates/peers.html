@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}Peers — Grail{% endblock %}
+{% block body_class %}page-peers{% endblock %}
+
+{% block content %}
+
+{% set online_peers = [] %}
+{% set offline_peers = [] %}
+{% for p in peers %}
+  {% if p.last_speed_kbps and p.last_speed_kbps > 0 %}
+    {% if online_peers.append(p) %}{% endif %}
+  {% else %}
+    {% if offline_peers.append(p) %}{% endif %}
+  {% endif %}
+{% endfor %}
+
+<div class="pr-page">
+
+  <!-- Page head: title + filter -->
+  <div class="pr-head">
+    <div>
+      <h1 class="pr-title">Peers</h1>
+      <div class="pr-subtitle">
+        <span>{{ online_peers|length }} online</span>
+        <span class="pr-sub-dot">·</span>
+        <span>{{ offline_peers|length }} offline</span>
+      </div>
+    </div>
+    <div class="pr-filter-wrap">
+      <svg class="pr-filter-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input class="pr-filter" id="prFilter" type="text" placeholder="Filter peers…" oninput="filterPeers()" autocomplete="off">
+    </div>
+  </div>
+
+  {% if not peers %}
+  <p class="pr-empty">No peer history yet — download some tracks via Soulseek first.</p>
+  {% else %}
+
+  <!-- ONLINE -->
+  {% if online_peers %}
+  <div class="pr-section-lbl">ONLINE</div>
+  <div class="pr-list" id="prOnlineList">
+    {% for p in online_peers %}
+    <a href="/peers/{{ p.username | urlencode }}" class="pr-row" data-username="{{ p.username | lower }}">
+      <div class="pr-av" data-username="{{ p.username }}">{{ p.username[0] | upper }}</div>
+      <div class="pr-info">
+        <div class="pr-name-row">
+          <span class="pr-name">{{ p.username }}</span>
+          <span class="pr-badge online">● Online</span>
+        </div>
+        <div class="pr-sub">
+          {% if p.last_seen_at %}<span data-ts="{{ p.last_seen_at }}" data-prefix="connected"></span>{% endif %}
+        </div>
+      </div>
+      <div class="pr-stats">
+        {% if p.avg_speed_kbps and p.avg_speed_kbps > 0 %}
+        <div class="pr-stat">
+          <div class="pr-stat-val pr-speed">
+            {% if p.avg_speed_kbps >= 1024 %}
+              {{ "%.1f"|format(p.avg_speed_kbps/1024) }}<small>&nbsp;MB/s</small>
+            {% else %}
+              {{ "%.1f"|format(p.avg_speed_kbps) }}<small>&nbsp;kB/s</small>
+            {% endif %}
+          </div>
+          <div class="pr-stat-lbl">avg speed</div>
+        </div>
+        {% endif %}
+        <div class="pr-stat">
+          <div class="pr-stat-val">{{ p.total_downloads }}</div>
+          <div class="pr-stat-lbl">downloads</div>
+        </div>
+      </div>
+      <svg class="pr-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- OFFLINE -->
+  {% if offline_peers %}
+  <div class="pr-section-lbl{% if online_peers %} pr-section-lbl-gap{% endif %}">OFFLINE</div>
+  <div class="pr-list" id="prOfflineList">
+    {% for p in offline_peers %}
+    <a href="/peers/{{ p.username | urlencode }}" class="pr-row pr-row-offline" data-username="{{ p.username | lower }}">
+      <div class="pr-av pr-av-offline" data-username="{{ p.username }}">{{ p.username[0] | upper }}</div>
+      <div class="pr-info">
+        <div class="pr-name-row">
+          <span class="pr-name pr-name-offline">{{ p.username }}</span>
+          <span class="pr-badge offline">Offline</span>
+        </div>
+        <div class="pr-sub">
+          {% if p.last_seen_at %}<span data-ts="{{ p.last_seen_at }}" data-prefix="last seen"></span>{% endif %}
+        </div>
+      </div>
+      <div class="pr-stats pr-stats-offline">
+        {% if p.avg_speed_kbps and p.avg_speed_kbps > 0 %}
+        <div class="pr-stat">
+          <div class="pr-stat-val">
+            {% if p.avg_speed_kbps >= 1024 %}
+              {{ "%.1f"|format(p.avg_speed_kbps/1024) }}<small>&nbsp;MB/s</small>
+            {% else %}
+              {{ "%.1f"|format(p.avg_speed_kbps) }}<small>&nbsp;kB/s</small>
+            {% endif %}
+          </div>
+          <div class="pr-stat-lbl">avg speed</div>
+        </div>
+        {% endif %}
+        <div class="pr-stat">
+          <div class="pr-stat-val">{{ p.total_downloads }}</div>
+          <div class="pr-stat-lbl">downloads</div>
+        </div>
+      </div>
+      <svg class="pr-chevron pr-chevron-offline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% endif %}
+</div>
+
+<style>
+body.page-peers .content { overflow-y: auto; }
+
+.pr-page { padding: 0 0 120px; }
+
+/* Head */
+.pr-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 16px; margin-bottom: 28px; flex-wrap: wrap;
+}
+.pr-title { margin: 0 0 4px; font-size: 32px; font-weight: 700; }
+.pr-subtitle { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
+.pr-sub-dot { color: var(--text-dim); }
+
+.pr-filter-wrap { position: relative; display: flex; align-items: center; margin-top: 6px; }
+.pr-filter-icon { position: absolute; left: 10px; pointer-events: none; color: var(--text-muted); }
+.pr-filter {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px 14px 8px 32px; color: var(--text); font-size: 13px;
+  width: 220px; outline: none; transition: border-color .15s, width .2s;
+}
+.pr-filter:focus { border-color: var(--accent); width: 260px; }
+.pr-filter::placeholder { color: var(--text-dim); }
+
+.pr-empty { color: var(--text-muted); }
+
+/* Section labels */
+.pr-section-lbl {
+  font-size: 11px; font-weight: 700; letter-spacing: .8px;
+  color: var(--text-dim); text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.pr-section-lbl-gap { margin-top: 28px; }
+
+/* Peer rows */
+.pr-list { display: flex; flex-direction: column; gap: 6px; }
+
+.pr-row {
+  display: flex; align-items: center; gap: 16px;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 14px; padding: 14px 18px;
+  text-decoration: none; color: inherit;
+  transition: border-color .15s, background .15s;
+}
+.pr-row:hover { border-color: var(--accent); background: var(--bg3); }
+.pr-row-offline:hover { border-color: var(--border); }
+
+/* Avatar */
+.pr-av {
+  width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 700; color: #fff; font-family: monospace;
+  text-transform: uppercase;
+}
+.pr-av-offline { opacity: .4; }
+
+/* Info */
+.pr-info { flex: 1; min-width: 0; }
+.pr-name-row { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
+.pr-name { font-size: 16px; font-weight: 700; font-family: monospace; }
+.pr-name-offline { color: var(--text-muted); font-weight: 600; }
+
+.pr-badge {
+  font-size: 11px; font-weight: 600; padding: 2px 8px;
+  border-radius: 20px; flex-shrink: 0;
+}
+.pr-badge.online { color: #2ecc71; background: #2ecc7118; border: 1px solid #2ecc7133; }
+.pr-badge.offline { color: var(--text-dim); background: var(--bg3); border: 1px solid var(--border); }
+
+.pr-sub { font-size: 12px; color: var(--text-muted); }
+
+/* Stats */
+.pr-stats {
+  display: flex; align-items: center; gap: 28px; flex-shrink: 0;
+}
+.pr-stats-offline { opacity: .5; }
+
+.pr-stat { text-align: right; }
+.pr-stat-val {
+  font-size: 22px; font-weight: 700; line-height: 1.1; white-space: nowrap;
+}
+.pr-stat-val small { font-size: 11px; font-weight: 400; }
+.pr-stat-lbl { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.pr-speed { color: #e8c44a; }
+
+/* Chevron */
+.pr-chevron { flex-shrink: 0; color: var(--text-dim); margin-left: 4px; }
+.pr-chevron-offline { opacity: .4; }
+
+/* Mobile — 768px to match MOBILE_BREAKPOINT in app.js / the bottom-nav block
+   in style.css, so this page switches shape at the same width as the shell
+   around it (600px left tablets with the bottom tab bar but desktop rows). */
+@media (max-width: 768px) {
+  .pr-page { padding: 0 0 120px; }
+  .pr-row { padding: 12px 14px; gap: 12px; }
+  .pr-av { width: 40px; height: 40px; font-size: 17px; border-radius: 10px; }
+  .pr-name { font-size: 14px; }
+  .pr-stats { gap: 16px; }
+  .pr-stat-val { font-size: 18px; }
+  .pr-filter { width: 160px; }
+  .pr-filter:focus { width: 190px; }
+}
+</style>
+
+<script>
+(function() {
+const _PR_PALETTE = ['#4e8ef7','#e8a838','#e55353','#2ecc71','#a855f7','#06b6d4','#f97316','#ec4899','#64748b','#10b981'];
+function _prColor(username) {
+  let h = 0;
+  for (let i = 0; i < username.length; i++) h = (h * 31 + username.charCodeAt(i)) >>> 0;
+  return _PR_PALETTE[h % _PR_PALETTE.length];
+}
+
+function _prReltime(ts, prefix) {
+  if (!ts) return '';
+  const diff = Date.now() - new Date(ts).getTime();
+  const mins = Math.floor(diff / 60000);
+  let rel;
+  if (mins < 2) rel = 'just now';
+  else if (mins < 60) rel = mins + 'm ago';
+  else {
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) rel = hrs + 'h ago';
+    else rel = Math.floor(hrs / 24) + 'd ago';
+  }
+  return prefix + ' ' + rel;
+}
+
+function filterPeers() {
+  const q = document.getElementById('prFilter').value.toLowerCase().trim();
+  document.querySelectorAll('.pr-row').forEach(el => {
+    const match = !q || (el.dataset.username || '').includes(q);
+    el.style.display = match ? '' : 'none';
+  });
+}
+window.filterPeers = filterPeers;
+
+function _prInit() {
+  document.querySelectorAll('.pr-av[data-username]').forEach(el => {
+    el.style.background = _prColor(el.dataset.username);
+  });
+  document.querySelectorAll('[data-ts]').forEach(el => {
+    el.textContent = _prReltime(el.dataset.ts, el.dataset.prefix || '');
+  });
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', _prInit, {once: true});
+} else {
+  _prInit();
+}
+})();
+</script>
+
+{% endblock %}

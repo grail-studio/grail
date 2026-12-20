@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Grail — Sign in</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}" />
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}" />
+  <style>
+    .login-wrap { margin: auto; width: min(360px, 92vw); padding: 32px 0; }
+    .login-logo { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 22px; font-size: 22px; font-weight: 600; }
+    .login-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+    .login-card h1 { font-size: 16px; font-weight: 600; }
+    .login-card p { color: var(--text-muted); font-size: 13px; }
+    .login-card input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--header); color: var(--text); font: inherit; }
+    .login-err { color: var(--red); font-size: 13px; min-height: 18px; }
+  </style>
+</head>
+<body class="dark">
+<div class="login-wrap">
+  <div class="login-logo">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#bd7a73" stroke-width="1.6">
+      <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r="0.6" fill="#bd7a73" stroke="none"/>
+    </svg>Grail
+  </div>
+  <form class="login-card" onsubmit="return submitLogin(event)">
+    {% if setup %}
+      <h1>Create the admin account</h1>
+      <p>Welcome to Grail. This first account is the admin: it sets up music sources, adds other people and shared speakers.</p>
+    {% else %}
+      <h1>Sign in</h1>
+    {% endif %}
+    <input id="lg-user" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" required autofocus />
+    <input id="lg-pass" type="password" placeholder="Password" autocomplete="{{ 'new-password' if setup else 'current-password' }}" required />
+    <div class="login-err" id="lg-err"></div>
+    <button class="btn btn-primary" type="submit">{{ 'Create account' if setup else 'Sign in' }}</button>
+  </form>
+</div>
+<script>
+async function submitLogin(e) {
+  e.preventDefault();
+  const err = document.getElementById('lg-err');
+  err.textContent = '';
+  try {
+    const r = await fetch('{{ "/api/auth/setup" if setup else "/api/auth/login" }}', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username: document.getElementById('lg-user').value, password: document.getElementById('lg-pass').value}),
+    });
+    const d = await r.json();
+    if (!r.ok) { err.textContent = d.error || 'Failed'; return false; }
+    location.href = '{{ "/setup" if setup else "/" }}';
+  } catch { err.textContent = 'Network error'; }
+  return false;
+}
+</script>
+</body>
+</html>

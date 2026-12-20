@@ -1,0 +1,8 @@
+// Your own signing settings. Copy to Local.xcconfig (same folder) and fill in.
+
+// Your Apple team ID: in Xcode, Settings → Accounts → your Apple ID → the
+// team's ID (10 characters). A free Apple ID ("Personal Team") works.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// A bundle identifier nobody else has registered, e.g. with your name in it.
+GRAIL_BUNDLE_ID = app.grail.player.yourname

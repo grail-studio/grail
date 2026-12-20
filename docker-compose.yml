@@ -1,0 +1,76 @@
+# Grail: the app plus slskd (the Soulseek client it drives).
+#
+#   ./install.sh               # or: cp .env.example .env && docker compose up -d
+#
+# GRAIL_IMAGE in .env names a ready-made image (install.sh sets it from where
+# this copy was cloned); without one, Grail is built here.
+#
+# Then open http://<this machine>:8080 and follow the setup. Logins and keys
+# are entered there (or in data/settings.yml); nothing secret goes in this file.
+
+services:
+  grail:
+    build: .
+    image: ${GRAIL_IMAGE:-grail:latest}
+    restart: unless-stopped
+    ports:
+      - "${GRAIL_PORT:-8080}:8080"
+    environment:
+      SLSKD_URL: http://slskd:5030
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${MUSIC_DIR:-./music}:/music      # your library: downloads land here, existing music is read from here
+      - ${DATA_DIR:-./data}:/data          # database, settings.yml, caches
+      - downloads:/downloads               # slskd's downloads, before they are tagged and filed
+      - shared:/shared                     # what you choose to share on Soulseek (hardlinks)
+      - finder:/finder                     # a key shared with the speaker finder below
+    depends_on:
+      - slskd
+
+  slskd:
+    image: slskd/slskd:0.25.1
+    restart: unless-stopped
+    environment:
+      # Grail writes the Soulseek login into slskd's config through its API.
+      SLSKD_REMOTE_CONFIGURATION: "true"
+      # slskd's web API has no port published below: only Grail, on this
+      # compose network, can reach it, so it needs no password of its own.
+      SLSKD_NO_AUTH: "true"
+      SLSKD_DOWNLOADS_DIR: /downloads
+      SLSKD_SHARED_DIR: /shared
+      SLSKD_SLSK_LISTEN_PORT: ${SOULSEEK_PORT:-50300}
+    ports:
+      # Peers connect here to send search results and files. Forwarding this
+      # port on your router gets noticeably more results (optional).
+      - "${SOULSEEK_PORT:-50300}:${SOULSEEK_PORT:-50300}"
+    volumes:
+      - slskd-data:/app
+      - downloads:/downloads
+      - shared:/shared:ro
+
+  # Optional: speakers. Finds the ones on your network (UPnP/DLNA) and this
+  # machine's own sound outputs; add them in Grail (Users & speakers → Search
+  # for speakers). Start it with:  docker compose --profile speaker up -d
+  # It needs the machine's own network: a container's private one has no speakers.
+  speaker:
+    profiles: ["speaker"]
+    image: ${GRAIL_IMAGE:-grail:latest}
+    restart: unless-stopped
+    network_mode: host
+    command: ["python", "-m", "player.finder", "--server", "http://localhost:${GRAIL_PORT:-8080}"]
+    devices:
+      - /dev/snd:/dev/snd                  # no sound card? remove this line and "devices:"
+    group_add:
+      - audio
+    volumes:
+      - finder:/finder
+      - /run/dbus:/run/dbus                # Bluetooth speakers, through this machine's Bluetooth
+    cap_add: [NET_RAW, NET_ADMIN]
+    depends_on:
+      - grail
+
+volumes:
+  slskd-data:
+  downloads:
+  shared:
+  finder:

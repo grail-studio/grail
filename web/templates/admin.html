@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Users & speakers — Grail{% endblock %}
+
+{% block content %}
+<div class="admin-page">
+  <h1>Users &amp; speakers</h1>
+
+  <div class="admin-section">
+    <h2>People</h2>
+    <div id="admin-users"></div>
+    <form class="admin-form" onsubmit="return adminAddUser(event)">
+      <input id="au-name" placeholder="Username" autocomplete="off" required>
+      <input id="au-pass" type="password" placeholder="Password (min 6)" autocomplete="new-password" required>
+      <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="au-admin" style="flex:none"> admin</label>
+      <button class="btn btn-primary btn-sm" type="submit">Add person</button>
+    </form>
+  </div>
+
+  <div class="admin-section">
+    <h2>Shared speakers</h2>
+    <p style="color:var(--text-muted);font-size:13px;margin-bottom:10px">
+      A speaker (like the Raspberry Pi) shows up in everyone's device list: "Play here" sends your music to it.
+      Tick who may use each one.
+    </p>
+    <div id="admin-found" style="margin-bottom:14px">
+      <button class="btn btn-primary btn-sm" id="af-search" onclick="admFind()">Search for speakers</button>
+      <div id="admin-found-list" style="margin-top:8px"></div>
+    </div>
+    <p style="color:var(--text-muted);font-size:13px;margin-bottom:10px">
+      <strong>A speaker on another computer:</strong> start the cast client on the machine with just the server address —
+      it waits with a 4-digit code, and "New speaker wants to connect" appears in the device list (speaker icon). Tap Add.
+    </p>
+    <div class="admin-code">python -m player.cast_client --server <span class="adm-origin"></span></div>
+    <div id="admin-devices"></div>
+    <form class="admin-form" onsubmit="return adminAddDevice(event)">
+      <input id="ad-name" placeholder="Speaker name, e.g. Kitchen Pi" autocomplete="off" required>
+      <button class="btn btn-primary btn-sm" type="submit">Add speaker</button>
+    </form>
+  </div>
+
+  <div class="admin-section">
+    <h2>Blocked artists in the library</h2>
+    <p style="color:var(--text-muted);font-size:13px;margin-bottom:10px">
+      New downloads by artists from a blocked country are refused. This finds what got into the
+      library before (or through a mislabelled file) and deletes it from the server for good.
+    </p>
+    <button class="btn btn-primary btn-sm" id="ab-check" onclick="admBlockedScan()">Check the library</button>
+    <div id="admin-blocked" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<script>
+let _admUsers = [], _admDevices = [], _admLive = {};
+
+// Blocked artists already in the library: scan (unknown artists are looked
+// up on MusicBrainz in the background, so it asks again until all are
+// checked), then delete the ticked ones.
+let _admBlocked = [];
+async function admBlockedScan() {
+  const box = document.getElementById('admin-blocked');
+  const btn = document.getElementById('ab-check');
+  btn.disabled = true;
+  try {
+    for (;;) {
+      const d = await admApi('/api/admin/blocked-tracks');
+      _admBlocked = d.artists;
+      admBlockedRender(d);
+      if (!d.unchecked) break;
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  } catch { box.textContent = 'Check failed'; }
+  btn.disabled = false;
+}
+function admBlockedRender(d) {
+  const box = document.getElementById('admin-blocked');
+  const progress = d.unchecked
+    ? `<p style="font-size:13px;color:var(--text-muted)">Checking artists… ${d.checked} of ${d.total}</p>` : '';
+  if (!_admBlocked.length) {
+    box.innerHTML = progress || '<p style="font-size:13px">Nothing found: the library is clean.</p>';
+    return;
+  }
+  const n = _admBlocked.reduce((s, a) => s + a.tracks.length, 0);
+  box.innerHTML = progress + _admBlocked.map((a, i) => `
+    <details style="margin:4px 0">
+      <summary><label><input type="checkbox" class="ab-artist" data-i="${i}" checked style="flex:none">
+        <strong>${escHtml(a.name)}</strong> — ${a.tracks.length} track${a.tracks.length === 1 ? '' : 's'}</label></summary>
+      <div style="font-size:12px;color:var(--text-muted);padding-left:22px">
+        ${a.tracks.map(t => `${escHtml(t.artist || '')} — ${escHtml(t.title || '')}${t.album ? ' · ' + escHtml(t.album) : ''}`).join('<br>')}
+      </div>
+    </details>`).join('') + (d.unchecked ? '' :
+    `<button class="btn btn-sm" style="margin-top:8px;background:var(--danger,#c0392b);color:#fff" onclick="admBlockedDelete()">Delete ticked (${n} tracks max)</button>`);
+}
+async function admBlockedDelete() {
+  const ids = [...new Set([...document.querySelectorAll('.ab-artist:checked')]
+    .flatMap(el => _admBlocked[+el.dataset.i].tracks.map(t => t.id)))];
+  if (!ids.length) return;
+  if (!confirm(`Delete ${ids.length} tracks from the server for good? Files are removed from disk.`)) return;
+  const r = await admApi('/api/library/delete', 'POST', {ids});
+  showToast(`Deleted ${r.deleted.length} tracks` + (r.errors.length ? `, ${r.errors.length} failed` : ''),
+            r.errors.length ? 'error' : 'success');
+  admBlockedScan();
+}
+
+async function admApi(url, method = 'GET', body = null) {
+  const r = await fetch(url, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { showToast(d.error || 'Failed', 'error'); throw new Error(d.error); }
+  return d;
+}
+
+document.querySelectorAll(".adm-origin").forEach(el => el.textContent = location.origin);
+async function admLoad() {
+  [_admUsers, _admDevices] = await Promise.all([admApi('/api/admin/users'), admApi('/api/admin/devices')]);
+  await admLoadLive();
+  admRender();
+}
+
+// Speakers on the network and sound outputs of the server (player/finder.py).
+function admShowFound(res, done) {
+  const el = document.getElementById('admin-found-list');
+  if (!el) return;
+  if (!res.finder) {
+    el.innerHTML = '<div class="disc-msg">The speaker finder isn\'t running on the server.</div>';
+    return;
+  }
+  const fresh = res.speakers.filter(s => !s.added);
+  el.innerHTML = fresh.map(s => `
+    <div class="admin-row">
+      <div class="grow"><strong>${escHtml(s.name)}</strong>
+        <div style="color:var(--text-muted);font-size:12px">${{wired: 'Plugged into the server', bluetooth: 'Bluetooth'}[s.kind] || 'On the network'} · ${escHtml(s.detail)}</div></div>
+      <button class="btn btn-primary btn-sm" onclick="admAddFound(${escAttr(JSON.stringify(s.uid))}, ${escAttr(JSON.stringify(s.name))})">Add</button>
+    </div>`).join('') || (done ? '<div class="disc-msg">Nothing new found. The speaker has to be on and in the same network; a Bluetooth one in pairing mode and near the server.</div>' : '');
+}
+
+async function admFind() {
+  const btn = document.getElementById('af-search');
+  btn.disabled = true; btn.textContent = 'Searching…';
+  try {
+    let res = await admApi('/api/speakers/found/scan', 'POST');
+    admShowFound(res, false);
+    for (let i = 0; i < 18 && res.finder; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      res = await admApi('/api/speakers/found');
+      admShowFound(res, i === 17);
+    }
+  } catch {} finally { btn.disabled = false; btn.textContent = 'Search for speakers'; }
+}
+
+async function admAddFound(uid, found) {
+  const name = prompt('Name in the app', found);
+  if (name === null) return;
+  const res = await admApi('/api/speakers/found/add', 'POST', {uid, name});
+  showToast(`${res.speaker.name} added. It connects in a few seconds`, 'success');
+  admShowFound(await admApi('/api/speakers/found'), true);
+  admLoad();
+}
+
+// Which speakers are connected right now, and what they are playing.
+async function admLoadLive() {
+  try { _admLive = Object.fromEntries((await fetch('/api/player/shared').then(r => r.json())).map(d => [d.id, d])); }
+  catch { _admLive = {}; }
+}
+setInterval(async () => {
+  if (!document.getElementById('admin-devices')) return;
+  await admLoadLive(); admRender();
+}, 10000);
+
+function admRender() {
+  document.getElementById('admin-users').innerHTML = _admUsers.map(u => `
+    <div class="admin-row">
+      <div class="grow"><strong>${escHtml(u.username)}</strong> ${u.is_admin ? '<span class="chip">admin</span>' : ''}</div>
+      <button class="btn btn-ghost btn-sm" onclick="admResetPassword(${u.id}, ${escAttr(JSON.stringify(u.username))})">Reset password</button>
+      <button class="btn btn-ghost btn-sm" onclick="admToggleAdmin(${u.id}, ${!u.is_admin})">${u.is_admin ? 'Remove admin' : 'Make admin'}</button>
+      <button class="btn btn-ghost btn-sm" onclick="admDeleteUser(${u.id}, ${escAttr(JSON.stringify(u.username))})">Delete</button>
+    </div>`).join('');
+
+  document.getElementById('admin-devices').innerHTML = _admDevices.length ? _admDevices.map(d => `
+    <div class="admin-row">
+      <div class="grow">
+        <strong>${escHtml(d.name)}</strong> <span class="disc-count">${escHtml(d.id)}</span>
+        ${(() => { const l = _admLive[d.id] || {};
+          return `<div class="storage-dim">
+            <span style="color:${l.online ? 'var(--green)' : 'var(--text-dim)'}">● ${l.online ? 'online' : 'offline'}</span>
+            ${l.current_track ? ' · ' + (l.status === 'playing' ? '▶ ' : '⏸ ') + escHtml(l.current_track.title || '') + ' — ' + escHtml(l.current_track.artist || '') : ' · idle'}
+            · ${d.members.length} with access</div>`; })()}
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="admRotate(${escAttr(JSON.stringify(d.id))})">New token</button>
+      <button class="btn btn-ghost btn-sm" onclick="admDeleteDevice(${escAttr(JSON.stringify(d.id))}, ${escAttr(JSON.stringify(d.name))})">Delete</button>
+      <div class="admin-members">
+        ${_admUsers.map(u => `<label><input type="checkbox" ${d.members.includes(u.id) || u.is_admin ? 'checked' : ''} ${u.is_admin ? 'disabled title="Admins always have access"' : ''}
+            onchange="admMember(${escAttr(JSON.stringify(d.id))}, ${u.id}, this.checked)"> ${escHtml(u.username)}</label>`).join('')}
+      </div>
+      <details class="storage-dim"><summary>Token (for a speaker set up by hand)</summary>
+        <div class="admin-code">python -m player.cast_client --server ${escHtml(location.origin)} --name ${escHtml(JSON.stringify(d.name))} --token ${escHtml(d.token)}</div>
+      </details>
+    </div>`).join('') : '<div class="disc-msg">No shared speakers yet</div>';
+}
+
+async function adminAddUser(e) {
+  e.preventDefault();
+  await admApi('/api/admin/users', 'POST', {
+    username: document.getElementById('au-name').value,
+    password: document.getElementById('au-pass').value,
+    is_admin: document.getElementById('au-admin').checked,
+  });
+  e.target.reset();
+  admLoad();
+  return false;
+}
+async function admResetPassword(id, name) {
+  const pw = prompt(`New password for ${name}:`);
+  if (!pw) return;
+  await admApi(`/api/admin/users/${id}`, 'PUT', {password: pw});
+  showToast('Password changed', 'success');
+}
+async function admToggleAdmin(id, on) { await admApi(`/api/admin/users/${id}`, 'PUT', {is_admin: on}); admLoad(); }
+async function admDeleteUser(id, name) {
+  if (!confirm(`Delete ${name}? Their playlists and likes are removed; tracks they downloaded stay in the library.`)) return;
+  await admApi(`/api/admin/users/${id}`, 'DELETE'); admLoad();
+}
+async function adminAddDevice(e) {
+  e.preventDefault();
+  await admApi('/api/admin/devices', 'POST', {name: document.getElementById('ad-name').value});
+  e.target.reset(); admLoad(); return false;
+}
+async function admMember(devId, userId, on) {
+  const dev = _admDevices.find(d => d.id === devId);
+  const set = new Set(dev.members);
+  on ? set.add(userId) : set.delete(userId);
+  dev.members = [...set];
+  await admApi(`/api/admin/devices/${encodeURIComponent(devId)}`, 'PUT', {members: dev.members});
+}
+async function admRotate(devId) {
+  if (!confirm('Issue a new token? The speaker stops working until you update it with the new one.')) return;
+  await admApi(`/api/admin/devices/${encodeURIComponent(devId)}`, 'PUT', {rotate_token: true}); admLoad();
+}
+async function admDeleteDevice(devId, name) {
+  if (!confirm(`Remove speaker ${name}?`)) return;
+  await admApi(`/api/admin/devices/${encodeURIComponent(devId)}`, 'DELETE'); admLoad();
+}
+// Under the SPA navigation DOMContentLoaded has already fired.
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', admLoad);
+else admLoad();
+</script>
+{% endblock %}

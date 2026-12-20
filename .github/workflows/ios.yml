@@ -1,0 +1,109 @@
+# Builds the iPhone app on GitHub's Macs, so nobody needs a Mac of their own.
+#
+# - Every push to main that touches ios/: a test build; the .ipa is kept as a
+#   workflow artifact for 30 days.
+# - A tag like v1.2.0: a release with Grail.ipa and apps.json, a source for
+#   SideStore / AltStore. Add
+#     https://github.com/<owner>/<repo>/releases/latest/download/apps.json
+#   as a source there and the app updates itself with each release.
+#
+# The .ipa is unsigned: SideStore or AltStore signs it on the phone with the
+# person's own Apple ID. No Apple account or secret is needed here.
+name: iOS app
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+    tags: ["v*"]
+  pull_request:
+    paths: ["ios/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to create the release
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            v="${GITHUB_REF_NAME#v}"
+          else
+            v="0.0.$GITHUB_RUN_NUMBER"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "build=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Build unsigned .ipa
+        working-directory: ios
+        run: |
+          ./build-ipa.sh MARKETING_VERSION="${{ steps.version.outputs.version }}" \
+                         CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build }}"
+
+      - name: Show build errors
+        if: failure()
+        run: grep -E "error:" ios/build/xcodebuild.log | head -60 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Grail-ipa
+          path: ios/build/Grail.ipa
+          retention-days: 30
+
+      - name: SideStore / AltStore source
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+          repo, tag = os.environ["REPO"], os.environ["TAG"]
+          ipa = "ios/build/Grail.ipa"
+          app = {
+              "name": "Grail",
+              "bundleIdentifier": "app.grail.player",
+              "developerName": "Grail Studio" if repo.lower() == "grail-studio/grail" else repo.split("/")[0],
+              "subtitle": "Your self-hosted music, on your phone",
+              "localizedDescription": "The iPhone app for a Grail server: your library offline, "
+                                      "discover and get new music, play to speakers.",
+              "iconURL": f"https://raw.githubusercontent.com/{repo}/{tag}/ios/Grail/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+              "tintColor": "#E46A87",
+              "category": "entertainment",
+              "versions": [{
+                  "version": os.environ["VERSION"],
+                  "buildVersion": os.environ["BUILD"],
+                  "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "size": os.path.getsize(ipa),
+                  "downloadURL": f"https://github.com/{repo}/releases/download/{tag}/Grail.ipa",
+                  "minOSVersion": "17.0",
+              }],
+              "appPermissions": {"entitlements": [], "privacy": {}},
+          }
+          source = {"name": "Grail", "identifier": f"io.github.{repo.replace('/', '.').lower()}",
+                    "website": f"https://github.com/{repo}", "apps": [app], "news": []}
+          json.dump(source, open("ios/build/apps.json", "w"), indent=2)
+          PY
+
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: |
+            ios/build/Grail.ipa
+            ios/build/apps.json
+          generate_release_notes: true

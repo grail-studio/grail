@@ -1,0 +1,9 @@
+// Build settings for Grail. Don't change this file for your own build:
+// copy Local.xcconfig.example to Local.xcconfig (it is not committed) and set
+// your Apple team and a bundle identifier of your own there. They then stay
+// set after every `xcodegen generate`.
+
+GRAIL_BUNDLE_ID = app.grail.player
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

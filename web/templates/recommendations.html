@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block body_class %}page-discover{% endblock %}
+{% block title %}Discover — Music Manager{% endblock %}
+
+{% block content %}
+<div class="discover-page">
+
+  <!-- ── Search (always visible) ──────────────────────────────── -->
+  <div class="discover-top">
+    <div class="discover-search-wrap" id="discover-search-wrap">
+      <svg class="discover-search-icon" width="18" height="18" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input id="discover-search-input" class="discover-search-input" type="text"
+             placeholder="Artist, album or track…" autocomplete="off"
+             oninput="_discoverInput(event)"
+             onkeydown="if(event.key==='Enter')_discoverEnter();if(event.key==='Escape')_discoverCloseSuggest()">
+      <div id="discover-suggest" class="discover-suggest hidden"></div>
+    </div>
+  </div>
+
+  <!-- ── Main content (changes on search/navigation) ─────────── -->
+  <div id="discover-content" class="discover-content">
+
+    <!-- Home: personal recommendations (loadDiscoverFeed() in recommendations.js) -->
+    <div id="view-home" class="discover-view disc-home">
+      <div class="disc-home-head">
+        <div id="disc-scope" class="disc-scope"></div>
+        <button class="disc-refresh-btn" onclick="discoverHomeRefresh()" title="Pick different artists to base recommendations on">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
+          <span>New picks</span>
+        </button>
+      </div>
+      <div id="disc-home-basis" class="disc-home-basis"></div>
+      <div id="discover-feed"></div>
+    </div>
+
+    <!-- Info view: artist / album / track / similar -->
+    <div id="view-info" class="discover-view hidden">
+      <div class="disc-nav-row">
+        <button class="disc-back-btn" onclick="discoverBack()">← Back</button>
+      </div>
+      <div id="view-info-body" class="view-info-body"></div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

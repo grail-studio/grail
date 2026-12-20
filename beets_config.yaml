@@ -1,0 +1,44 @@
+directory: /music
+library: /data/beets_library.db
+
+import:
+  move: yes
+  copy: no
+  write: yes
+  log: /data/beets_import.log
+  timid: no
+  quiet: yes
+  incremental: yes
+  singletons: yes
+
+plugins: chroma fetchart embedart lastgenre
+
+paths:
+  default: $albumartist/$year - $album/$track - $title
+  singleton: $artist/$artist - $title
+  comp: Compilations/$album/$track - $title
+
+chroma:
+  auto: yes
+
+fetchart:
+  auto: yes
+  cautious: no
+  sources: coverart itunes amazon albumart
+  maxwidth: 1200
+
+embedart:
+  auto: yes
+  maxwidth: 1200
+
+lastgenre:
+  auto: yes
+  force: no
+  canonicalize: yes
+
+match:
+  strong_rec_thresh: 0.04
+  medium_rec_thresh: 0.25
+
+ui:
+  color: no

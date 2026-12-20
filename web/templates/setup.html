@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Grail — Setup</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}" />
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}" />
+  <style>
+    .setup-wrap { margin: auto; width: min(520px, 94vw); padding: 32px 0 48px; }
+    .setup-logo { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 8px; font-size: 22px; font-weight: 600; }
+    .setup-steps { display: flex; justify-content: center; gap: 6px; margin-bottom: 20px; }
+    .setup-steps span { width: 28px; height: 4px; border-radius: 2px; background: var(--border); }
+    .setup-steps span.on { background: var(--accent, #bd7a73); }
+    .setup-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; display: none; flex-direction: column; gap: 12px; }
+    .setup-card.on { display: flex; }
+    .setup-card h1 { font-size: 17px; font-weight: 600; }
+    .setup-card p, .setup-card li { color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+    .setup-card ul { padding-left: 18px; }
+    .setup-card label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+    .setup-card input[type=text], .setup-card input[type=password] { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--header); color: var(--text); font: inherit; }
+    .setup-card .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+    .setup-card .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+    .setup-card .check input { margin-top: 3px; flex: none; }
+    .setup-msg { font-size: 13px; min-height: 18px; }
+    .setup-msg.ok { color: var(--green, #6fbf73); }
+    .setup-msg.err { color: var(--red); }
+    .setup-card details summary { cursor: pointer; font-size: 14px; }
+    .setup-card details[open] summary { margin-bottom: 10px; }
+    .setup-card details .f { margin-bottom: 8px; }
+    .setup-card code { background: var(--header); padding: 2px 6px; border-radius: 5px; font-size: 12px; }
+  </style>
+</head>
+<body class="dark">
+<div class="setup-wrap">
+  <div class="setup-logo">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#bd7a73" stroke-width="1.6">
+      <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r="0.6" fill="#bd7a73" stroke="none"/>
+    </svg>Grail
+  </div>
+  <div class="setup-steps"><span></span><span></span><span></span><span></span></div>
+
+  <!-- 1. Soulseek -->
+  <form class="setup-card" data-step="0" onsubmit="return connectSoulseek(event)">
+    <h1>Where music comes from</h1>
+    <p>Grail finds and downloads music on <b>Soulseek</b>, a free file-sharing network
+       with lossless copies of almost everything. Enter your Soulseek account.
+       Don't have one? Pick any free name and a password: the account is created on first login.</p>
+    <label class="f">Soulseek username<input type="text" id="sl-user" autocomplete="off" autocapitalize="none" required></label>
+    <label class="f">Password<input type="password" id="sl-pass" autocomplete="new-password"></label>
+    <div class="setup-msg" id="sl-msg"></div>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" onclick="go(1)">Skip for now</button>
+      <button type="submit" class="btn btn-primary" id="sl-btn">Connect</button>
+    </div>
+  </form>
+
+  <!-- 2. YouTube -->
+  <div class="setup-card" data-step="1">
+    <h1>YouTube as a fallback</h1>
+    <p>When Soulseek has nothing, a track can be taken from YouTube instead. The quality is lower
+       (AAC around 128 kbps, the sound of the video), so Grail never does this on its own: you choose it per track.</p>
+    <label class="check"><input type="checkbox" id="yt-on" checked> Offer YouTube as a source</label>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" onclick="go(0)">Back</button>
+      <button type="button" class="btn btn-primary" onclick="saveYoutube()">Continue</button>
+    </div>
+  </div>
+
+  <!-- 3. Extras -->
+  <form class="setup-card" data-step="2" onsubmit="return saveExtras(event)">
+    <h1>Optional extras</h1>
+    <p>All of this can be left empty and set later in <b>Settings</b>.</p>
+    <details>
+      <summary>Hide artists from more countries</summary>
+      <p>Russian artists are always hidden.</p>
+      <label class="f">More country codes, comma separated (e.g. <code>XX, YY</code>)<input type="text" data-k="blocked_countries" autocomplete="off"></label>
+      <label class="f">Message on their pages<input type="text" data-k="blocked_message" autocomplete="off" placeholder="Тут не слухають ру лайно"></label>
+    </details>
+    <div class="setup-msg" id="ex-msg"></div>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" onclick="go(1)">Back</button>
+      <button type="submit" class="btn btn-primary">Continue</button>
+    </div>
+  </form>
+
+  <!-- 4. Done -->
+  <div class="setup-card" data-step="3">
+    <h1>All set</h1>
+    <ul>
+      <li><b>Find music:</b> search in Discover, then <b>Get</b> on a track or an album.</li>
+      <li><b>Music you already have:</b> copy it into the music folder you gave Grail; it is picked up on the next scan.</li>
+      <li><b>More people:</b> your name (top right) → <b>Users &amp; speakers</b>.</li>
+      <li><b>iPhone:</b> in the Grail app, enter this server's address: <code id="origin"></code></li>
+      <li><b>Change any of this later:</b> your name → <b>Settings</b>.</li>
+    </ul>
+    <div class="row">
+      <a class="btn btn-primary" href="/">Open Grail</a>
+    </div>
+  </div>
+</div>
+
+<script>
+let step = 0;
+function go(n) {
+  step = n;
+  document.querySelectorAll('.setup-card').forEach(c => c.classList.toggle('on', +c.dataset.step === n));
+  document.querySelectorAll('.setup-steps span').forEach((s, i) => s.classList.toggle('on', i <= n));
+}
+async function api(method, url, body) {
+  const r = await fetch(url, {method, headers: {'Content-Type': 'application/json'},
+                              body: body ? JSON.stringify(body) : undefined});
+  let d = {};
+  try { d = await r.json(); } catch {}
+  return {ok: r.ok, d};
+}
+function msg(id, text, cls) {
+  const el = document.getElementById(id);
+  el.textContent = text; el.className = 'setup-msg ' + (cls || '');
+}
+
+async function connectSoulseek(e) {
+  e.preventDefault();
+  const btn = document.getElementById('sl-btn');
+  btn.disabled = true;
+  msg('sl-msg', 'Connecting to Soulseek…');
+  try {
+    const {ok, d} = await api('POST', '/api/settings/soulseek', {
+      username: document.getElementById('sl-user').value.trim(),
+      password: document.getElementById('sl-pass').value});
+    if (ok) { msg('sl-msg', '✓ Connected as ' + (d.username || 'you'), 'ok'); setTimeout(() => go(1), 700); }
+    else msg('sl-msg', d.error || 'Could not connect', 'err');
+  } catch { msg('sl-msg', 'Network error', 'err'); }
+  btn.disabled = false;
+  return false;
+}
+
+async function saveYoutube() {
+  await api('PUT', '/api/settings', {values: {youtube_enabled: document.getElementById('yt-on').checked ? 'true' : 'false'}});
+  go(2);
+}
+
+async function saveExtras(e) {
+  e.preventDefault();
+  const values = {};
+  document.querySelectorAll('[data-k]').forEach(i => { if (i.value.trim()) values[i.dataset.k] = i.value.trim(); });
+  const {ok, d} = await api('PUT', '/api/settings', {values, setup_done: true});
+  if (!ok) { msg('ex-msg', d.error || 'Not saved', 'err'); return false; }
+  go(3);
+  return false;
+}
+
+(async () => {
+  document.getElementById('origin').textContent = location.origin;
+  const {ok, d} = await api('GET', '/api/settings');
+  if (!ok) return go(0);
+  const sl = d.soulseek || {};
+  const byKey = Object.fromEntries(d.settings.map(s => [s.key, s]));
+  if (byKey.soulseek_username.value) document.getElementById('sl-user').value = byKey.soulseek_username.value;
+  if (sl.logged_in) msg('sl-msg', '✓ Already connected as ' + sl.username + '. Change it, or skip.', 'ok');
+  else if (!sl.reachable) msg('sl-msg', 'slskd (the Soulseek client) is not reachable: ' + (sl.error || ''), 'err');
+  document.getElementById('yt-on').checked = byKey.youtube_enabled.value !== 'false';
+  document.querySelectorAll('[data-k]').forEach(i => {
+    const s = byKey[i.dataset.k];
+    if (s && !s.secret && s.value && s.value !== (i.placeholder || '')) i.value = s.value;
+    if (s && s.secret && s.is_set) i.placeholder = '•••••• (saved)';
+  });
+  go(0);
+})();
+</script>
+</body>
+</html>

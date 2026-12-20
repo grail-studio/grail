@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Library — Music Manager{% endblock %}
+
+{% block content %}
+<div class="page-library">
+
+  <div class="lib-topbar">
+    <h1>Library</h1>
+    <div class="lib-topbar-row">
+      <div class="lib-tabs">
+        <button class="lib-tab active" onclick="libTab('tracks', this)">All Tracks</button>
+        <button class="lib-tab" onclick="libTab('albums', this)">Albums</button>
+        <button class="lib-tab" onclick="libTab('artists', this)">Artists</button>
+        <button class="lib-tab" onclick="libTab('playlists', this)">Playlists</button>
+      </div>
+      <div class="lib-topbar-actions">
+        <input id="lib-search" type="text" class="search-input search-input-sm"
+               placeholder="Search library…" oninput="libSearch(this.value)" />
+      </div>
+    </div>
+  </div>
+
+  <!-- All Tracks -->
+  <div id="tab-tracks" class="lib-tab-content">
+    <div class="lib-albums-toolbar lib-tracks-toolbar">
+      <div class="lib-tracks-actions">
+        <button class="btn btn-sm btn-primary" onclick="playShownTracks(false)">▶ Play</button>
+        <button class="btn btn-sm btn-ghost" onclick="playShownTracks(true)">⇄ Shuffle</button>
+        <button class="btn btn-sm btn-ghost" id="lib-offline-only" onclick="toggleOfflineOnly(this)" title="Show only tracks saved on this device">⤓ Saved only</button>
+        <span class="lib-albums-count" id="lib-tracks-count"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted)">
+        <select id="lib-added-by" class="select-sm" onchange="setTracksAddedBy(this.value)">
+          <option value="">Added by: everyone</option>
+        </select>
+        Sort
+        <select class="select-sm" onchange="setTracksSort(this.value)" style="margin-left:4px">
+          <option value="artist">Artist</option>
+          <option value="newest">Recently added</option>
+        </select>
+      </div>
+    </div>
+    <div id="lib-tracks" class="lib-track-list"></div>
+  </div>
+
+  <!-- Albums -->
+  <div id="tab-albums" class="lib-tab-content hidden">
+    <div class="lib-albums-toolbar">
+      <span class="lib-albums-count" id="lib-albums-count"></span>
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted)">
+        Sort
+        <select class="select-sm" onchange="loadAlbums(this.value)" style="margin-left:4px">
+          <option value="alphabeticalByName">A–Z</option>
+          <option value="newest">Recently added</option>
+          <option value="byYear">By year</option>
+        </select>
+      </div>
+    </div>
+    <div id="lib-albums" class="lib-albums-grid"></div>
+  </div>
+
+  <!-- Artists -->
+  <div id="tab-artists" class="lib-tab-content hidden">
+    <div id="lib-artists" class="lib-artists-grid"></div>
+  </div>
+
+  <!-- Playlists — desktop: side-by-side; mobile: master/detail (see .pl-detail-open) -->
+  <div id="tab-playlists" class="lib-tab-content hidden">
+    <div class="lib-playlists-layout" id="lib-playlists-layout">
+      <aside class="lib-playlists-sidebar">
+        <div class="lib-sidebar-header">
+          <span>Playlists</span>
+          <button class="btn-icon" onclick="promptCreatePlaylist()" title="New playlist">+</button>
+        </div>
+        <ul class="playlist-list">
+          <li class="playlist-item" id="liked-playlist-item" onclick="selectLikedTracks()">
+            <span>♥ Liked</span>
+          </li>
+        </ul>
+        <ul id="playlist-list" class="playlist-list"></ul>
+
+        <!-- Soulseek sharing — only the "Shared" playlist is ever exposed -->
+        <div class="lib-sharing" id="lib-sharing">
+          <div class="lib-sidebar-header"><span>Sharing</span></div>
+          <label class="lib-sharing-row">
+            <input type="checkbox" id="sharing-toggle" onchange="toggleSharing(this.checked)">
+            <span>Share on Soulseek</span>
+          </label>
+          <div class="lib-sharing-status" id="sharing-status">—</div>
+          <button class="btn btn-ghost btn-sm lib-sharing-sync hidden"
+                  id="sharing-sync-btn" onclick="syncSharing()">Sync now</button>
+          <div class="lib-sharing-note">
+            Only tracks in the <strong>Shared</strong> playlist become
+            downloadable by other Soulseek users. Turning this off removes
+            all of them immediately.
+          </div>
+        </div>
+      </aside>
+      <div id="lib-playlist-tracks" class="lib-track-list lib-playlist-main">
+        <div class="placeholder-msg">Select a playlist</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

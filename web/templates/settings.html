@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Settings — Grail{% endblock %}
+
+{% block content %}
+<style>
+  .st-row { display: grid; grid-template-columns: 220px 1fr; gap: 6px 16px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border); }
+  .st-row:first-of-type { border-top: none; }
+  .st-row label { font-size: 14px; padding-top: 8px; }
+  .st-row .st-help { grid-column: 2; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+  .st-row input[type=text], .st-row input[type=password], .st-row select, .st-raw {
+    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--header); color: var(--text); font: inherit; }
+  .st-row input:disabled { opacity: .6; }
+  .st-env { font-size: 12px; color: var(--text-muted); }
+  .st-status { font-size: 13px; margin: 4px 0 10px; }
+  .st-status.ok { color: var(--green, #6fbf73); }
+  .st-status.err { color: var(--red); }
+  .st-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  .st-raw { min-height: 260px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .st-msg { font-size: 13px; margin-right: auto; }
+  @media (max-width: 640px) { .st-row { grid-template-columns: 1fr; } .st-row .st-help { grid-column: 1; } }
+</style>
+
+<div class="admin-page">
+  <h1>Settings</h1>
+
+  <div class="admin-section">
+    <h2>Soulseek</h2>
+    <div class="st-status" id="sl-status">…</div>
+    <form onsubmit="return slSave(event)">
+      <div class="st-row"><label for="sl-user">Username</label>
+        <input type="text" id="sl-user" autocomplete="off" autocapitalize="none">
+        <div class="st-help">Your Soulseek account. A name nobody has yet creates a new account on first login.</div></div>
+      <div class="st-row"><label for="sl-pass">Password</label>
+        <input type="password" id="sl-pass" autocomplete="new-password" placeholder="">
+      </div>
+      <div class="st-actions"><span class="st-msg" id="sl-msg"></span>
+        <button class="btn btn-primary btn-sm" type="submit" id="sl-btn">Save and connect</button></div>
+    </form>
+  </div>
+
+  <form id="st-form" onsubmit="return stSave(event)"></form>
+
+  <div class="admin-section">
+    <h2>Library</h2>
+    <p style="color:var(--text-muted);font-size:13px">Music copied into the library folder by hand is added on a scan.
+      Files already in the library are left alone; nothing is moved or renamed.</p>
+    <div class="st-actions"><span class="st-msg" id="scan-msg"></span>
+      <button class="btn btn-sm" type="button" onclick="scanLibrary()">Scan music folder</button></div>
+  </div>
+
+  <div class="admin-section">
+    <h2>Settings file</h2>
+    <p style="color:var(--text-muted);font-size:13px">Everything above is kept in <code id="st-file"></code>.
+      It can be edited here or by hand on the server; an environment variable of the same setting wins over the file.</p>
+    <textarea class="st-raw" id="st-raw" spellcheck="false"></textarea>
+    <div class="st-actions"><span class="st-msg" id="raw-msg"></span>
+      <button class="btn btn-sm" type="button" onclick="rawSave()">Save file</button></div>
+  </div>
+</div>
+
+<script>
+let _st = null;
+
+async function stApi(method, url, body) {
+  const r = await fetch(url, {method, headers: {'Content-Type': 'application/json'},
+                              body: body ? JSON.stringify(body) : undefined});
+  let d = {};
+  try { d = await r.json(); } catch {}
+  return {ok: r.ok, d};
+}
+function stMsg(id, text, cls) {
+  const el = document.getElementById(id);
+  el.textContent = text || '';
+  el.style.color = cls === 'err' ? 'var(--red)' : cls === 'ok' ? 'var(--green, #6fbf73)' : '';
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]); }
+
+function stRender(d) {
+  _st = d;
+  // Soulseek
+  const sl = d.soulseek || {};
+  const byKey = Object.fromEntries(d.settings.map(s => [s.key, s]));
+  const st = document.getElementById('sl-status');
+  if (!sl.reachable) { st.textContent = '✕ slskd is not reachable. ' + (sl.error || ''); st.className = 'st-status err'; }
+  else if (sl.logged_in) { st.textContent = '✓ Connected as ' + sl.username; st.className = 'st-status ok'; }
+  else if (sl.connecting) { st.textContent = 'Connecting…'; st.className = 'st-status'; }
+  else { st.textContent = sl.error || 'Not connected'; st.className = 'st-status err'; }
+  const u = byKey.soulseek_username, p = byKey.soulseek_password;
+  document.getElementById('sl-user').value = u.value || sl.username || '';
+  document.getElementById('sl-pass').placeholder = p.is_set ? '•••••• (saved; leave empty to keep)' : '';
+  const envLocked = u.from_env;
+  document.getElementById('sl-user').disabled = envLocked;
+  document.getElementById('sl-pass').disabled = envLocked;
+  document.getElementById('sl-btn').disabled = envLocked;
+  if (envLocked) stMsg('sl-msg', 'Set by the environment (' + u.env + ')');
+
+  // Other groups
+  const form = document.getElementById('st-form');
+  const groups = {};
+  d.settings.filter(s => s.group !== 'soulseek').forEach(s => (groups[s.group] ||= []).push(s));
+  form.innerHTML = Object.entries(groups).map(([g, list]) => `
+    <div class="admin-section"><h2>${esc(d.groups[g])}</h2>
+      ${list.map(s => {
+        const dis = s.from_env ? 'disabled' : '';
+        let input;
+        if (s.kind === 'bool') input = `<label class="st-env" style="display:flex;gap:8px;align-items:center;padding-top:8px">
+              <input type="checkbox" data-k="${s.key}" ${s.value === 'true' ? 'checked' : ''} ${dis}> on</label>`;
+        else if (s.kind === 'choice') input = `<select data-k="${s.key}" ${dis}>${s.choices.map(c =>
+              `<option ${c === s.value ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
+        else input = `<input type="${s.secret ? 'password' : 'text'}" data-k="${s.key}" autocomplete="off"
+              value="${s.secret ? '' : esc(s.value)}" ${dis}
+              placeholder="${s.secret && s.is_set ? '•••••• (saved; leave empty to keep)' : ''}">`;
+        const clear = s.secret && s.is_set && !s.from_env
+          ? ` <a href="#" onclick="return stClear('${s.key}')" style="font-size:12px">remove</a>` : '';
+        const env = s.from_env ? `<div class="st-help">Set by the environment (${esc(s.env)})</div>` : '';
+        return `<div class="st-row"><label>${esc(s.label)}${clear}</label>${input}
+                  ${s.help ? `<div class="st-help">${esc(s.help)}</div>` : ''}${env}</div>`;
+      }).join('')}
+    </div>`).join('') + `
+    <div class="st-actions" style="margin:-8px 0 20px"><span class="st-msg" id="st-msg"></span>
+      <button class="btn btn-primary btn-sm" type="submit">Save settings</button></div>`;
+
+  document.getElementById('st-file').textContent = d.file;
+  document.getElementById('st-raw').value = d.raw || '# (empty: every setting is at its default)\n';
+}
+
+async function stLoad() {
+  const {ok, d} = await stApi('GET', '/api/settings');
+  if (ok) stRender(d);
+}
+
+async function stSave(e) {
+  e.preventDefault();
+  const values = {};
+  document.querySelectorAll('#st-form [data-k]').forEach(i => {
+    if (i.disabled) return;
+    values[i.dataset.k] = i.type === 'checkbox' ? (i.checked ? 'true' : 'false') : i.value.trim();
+  });
+  const {ok, d} = await stApi('PUT', '/api/settings', {values});
+  if (!ok) return stMsg('st-msg', d.error || 'Not saved', 'err'), false;
+  stRender(d);
+  stMsg('st-msg', 'Saved', 'ok');
+  return false;
+}
+
+async function stClear(key) {
+  const {ok, d} = await stApi('PUT', '/api/settings', {values: {}, clear: [key]});
+  if (ok) { stRender(d); stMsg('st-msg', 'Removed', 'ok'); }
+  return false;
+}
+
+async function slSave(e) {
+  e.preventDefault();
+  const btn = document.getElementById('sl-btn');
+  btn.disabled = true;
+  stMsg('sl-msg', 'Connecting to Soulseek…');
+  const {ok, d} = await stApi('POST', '/api/settings/soulseek', {
+    username: document.getElementById('sl-user').value.trim(),
+    password: document.getElementById('sl-pass').value});
+  btn.disabled = false;
+  if (!ok) { stMsg('sl-msg', d.error || 'Could not connect', 'err'); return false; }
+  document.getElementById('sl-pass').value = '';
+  stMsg('sl-msg', '✓ Connected', 'ok');
+  stLoad();
+  return false;
+}
+
+async function rawSave() {
+  const {ok, d} = await stApi('PUT', '/api/settings/raw', {text: document.getElementById('st-raw').value});
+  if (!ok) return stMsg('raw-msg', d.error || 'Not saved', 'err');
+  stRender(d);
+  stMsg('raw-msg', 'Saved', 'ok');
+}
+
+async function scanLibrary() {
+  stMsg('scan-msg', 'Scanning…');
+  await stApi('POST', '/api/library/scan');
+  for (let i = 0; i < 600; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    const {d} = await stApi('GET', '/api/library/scan');
+    if (!d.running) {
+      return stMsg('scan-msg', d.added == null ? 'Scan failed (see the server log)'
+                                               : d.added ? `Added ${d.added} tracks` : 'Nothing new', d.added == null ? 'err' : 'ok');
+    }
+  }
+}
+
+stLoad();
+</script>
+{% endblock %}

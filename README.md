@@ -1,0 +1,211 @@
+# Grail
+
+A self-hosted music server: find music and download it in good quality from
+Soulseek, keep a tidy library, and listen in the browser, on your iPhone, or
+on speakers around the house.
+
+- **Discover:** new releases from your artists, a mix of what fits your taste,
+  artists like the ones you play, artist pages, a search of the whole catalog
+  with 30-second previews (Deezer, with similar artists from ListenBrainz).
+- **Get:** one tap downloads the best copy found on Soulseek (lossless when
+  there is one), or pick a copy yourself. YouTube as a fallback, only when
+  you choose it.
+- **Library:** files are tagged (MusicBrainz, AcoustID), get cover art and
+  lyrics, and are filed as `Artist/Year - Album/NN - Title`.
+- **Listen:** web player with queue, radio, synced lyrics; an
+  [iPhone app](ios/README.md) that works offline; speakers (any Linux box with
+  a sound card, a Raspberry Pi say) that several people can play to.
+- **Similar tracks:** heard, not guessed: each track's sound and mood are
+  analysed once on the server, so a list or the radio keeps the mood.
+- **People:** accounts with their own likes, playlists and history.
+
+## Install
+
+You need a Linux machine (a Raspberry Pi 4/5 is enough) with
+[Docker](https://docs.docker.com/engine/install/) and its Compose plugin.
+
+```sh
+git clone https://github.com/grail-studio/grail.git
+cd grail
+./install.sh
+```
+
+The script asks where your music folder is (default `./music`), downloads the
+ready-made image (for PCs and for 64-bit Raspberry Pi OS), starts Grail and
+prints its address. Without the script:
+
+```sh
+cp .env.example .env       # set GRAIL_IMAGE=ghcr.io/grail-studio/grail:latest in it
+docker compose pull
+docker compose up -d
+```
+
+With `GRAIL_IMAGE` left empty, Grail is built on your machine instead
+(`docker compose up -d --build`; 10–20 minutes on a Raspberry Pi).
+
+## First start
+
+Open `http://<this machine>:8080`:
+
+1. **Create the admin account.** That account can add other people later.
+2. **Soulseek.** Enter your Soulseek username and password. If you have no
+   account, make up a name and a password: a name nobody uses yet becomes a
+   new account on first login. Grail logs slskd in and shows whether it worked.
+3. **YouTube** as a fallback source, on or off.
+4. **Optional extras:** more countries whose artists to hide (Russian ones
+   always are). It can wait.
+
+Music already in your music folder is added on the first start. Later, copy
+more in and press **Settings → Library → Scan music folder**.
+
+## Settings
+
+Everything you entered lives in **`data/settings.yml`**. Change it in the web
+UI (your name, top right → **Settings**), or edit the file by hand (it
+belongs to root, as it holds passwords: `sudo nano data/settings.yml`). A
+hand edit applies at once, no restart needed.
+
+| Setting | What for |
+|---|---|
+| `soulseek_username`, `soulseek_password` | the Soulseek account (set through the UI, which also logs slskd in) |
+| `youtube_enabled`, `youtube_audio` | YouTube as a fallback source; `m4a` or `opus` |
+| `acoustid_api_key` | identifying untagged files by their sound ([free key](https://acoustid.org/login)) |
+| `theaudiodb_api_key` | artist biographies (works without one) |
+| `musicbrainz_contact` | an email or URL MusicBrainz may contact you at (optional) |
+| `blocked_countries`, `blocked_message` | Russian artists are always hidden (built in); add more countries (two-letter codes) here, and the message shown on a hidden artist's page |
+
+Each setting can also come from an environment variable in
+`docker-compose.yml` (e.g. `ACOUSTID_API_KEY`); one set there wins over the file
+and is shown as locked in the UI.
+
+`.env` holds only what Docker needs before Grail starts:
+
+| | Default | |
+|---|---|---|
+| `MUSIC_DIR` | `./music` | your music folder |
+| `DATA_DIR` | `./data` | database, settings, caches |
+| `GRAIL_PORT` | `8080` | the web UI |
+| `SOULSEEK_PORT` | `50300` | Soulseek peers connect here; **forward it on your router (TCP)** for many more search results |
+| `TZ` | `UTC` | time zone |
+
+## The iPhone app
+
+No Mac needed: each release has a ready `Grail.ipa` that
+[SideStore](https://sidestore.io) installs and signs with your own Apple ID
+(add the release's `apps.json` as a source and updates come by themselves).
+With a Mac you can build it yourself in Xcode. Both are in
+[ios/README.md](ios/README.md).
+
+## Speakers
+
+```sh
+docker compose --profile speaker up -d
+```
+
+Then, as an admin, open **Users & speakers → Search for speakers** (in the
+iPhone app: Settings → Server admin → Speakers) and tap **Add**. It finds:
+
+- **Speakers on your network** that support UPnP/DLNA: many network speakers,
+  amplifiers and streamers. They have to be on and in the same network. AirPlay
+  or Chromecast alone isn't enough.
+- **This machine's own sound outputs**: a USB DAC, the headphone jack, HDMI.
+  Without a sound card, remove the `devices:` lines of `speaker` in
+  `docker-compose.yml`.
+
+- **Bluetooth speakers** near this machine, if it has Bluetooth. Allow it once,
+  then put the speaker in pairing mode and search:
+
+  ```sh
+  sudo install -m 644 docker/bluealsa.conf /etc/dbus-1/system.d/
+  sudo systemctl reload dbus
+  docker compose --profile speaker up -d --force-recreate speaker
+  ```
+
+With a firewall on the Grail machine, let your home network in (example for
+`ufw` and a 192.168.1.x network):
+
+```sh
+sudo ufw allow from 192.168.1.0/24 to any port 8770 proto tcp   # speakers fetch the music
+sudo ufw allow from 192.168.1.0/24 to any port 8771 proto udp   # speakers answer the search
+```
+
+**A speaker plugged into another Linux computer:** with Python 3, `mpv` and
+`aiohttp` installed there and a copy of this repository:
+
+```sh
+sudo apt install mpv python3-aiohttp      # Debian / Raspberry Pi OS
+python3 -m player.cast_client --server http://<grail machine>:8080 --name "Kitchen"
+```
+
+It shows a 4-digit code and appears in Grail's device list (speaker icon) as a
+new speaker; an admin adds it there.
+
+Who may play to each speaker is set in **Users & speakers**.
+
+## Reaching it from outside your home
+
+Grail has its own accounts but is meant for your own network. To listen away
+from home, connect to your network with a VPN (WireGuard, Tailscale), or put
+Grail behind a reverse proxy with HTTPS (Caddy, Traefik, nginx) pointing at
+port 8080. Server-Sent Events are used for live updates, so the proxy must not
+buffer responses (Caddy and Traefik don't by default; for nginx set
+`proxy_buffering off`).
+
+## Updating
+
+```sh
+git pull
+./install.sh               # or: docker compose pull && docker compose up -d
+```
+
+Your music, `data/` and the Soulseek login survive updates.
+
+## Publishing your fork's image
+
+Pushing to `main` (or a tag `v1.2.3`) makes GitHub Actions build the image for
+amd64 and arm64 and publish it as `ghcr.io/<you>/<repo>`. GitHub makes a new
+package private: once, under your profile → Packages → the package → Package
+settings, set its visibility to Public, so `install.sh` can download it.
+
+## Troubleshooting
+
+- **Logs:** `docker compose logs -f grail` and `docker compose logs -f slskd`.
+- **Soulseek won't connect:** "wrong password" means the name belongs to
+  someone else, or the password differs; pick another name. One Soulseek
+  account can be logged in at one place at a time: using the same account in
+  another client logs Grail out.
+- **Searches find little:** forward `SOULSEEK_PORT` (TCP) on your router to
+  this machine.
+- **Forgot the admin password:**
+  `docker compose exec grail python -c "import accounts; accounts.set_password(1, 'new-password')"`.
+
+## Layout
+
+| | |
+|---|---|
+| `web/` | Flask app: routes, templates, static files |
+| `settings.py` | the settings above (`data/settings.yml`) |
+| `player/` | playback state, speakers, the speaker client |
+| `search/` | catalog (Deezer), Soulseek and YouTube search, MusicBrainz, recommendations |
+| `downloader/` | downloads through slskd and yt-dlp, the Soulseek login |
+| `metadata/` | tagging and filing |
+| `lyrics/` | lyrics from files, Soulseek and LRCLIB |
+| `ios/` | the iPhone app |
+| `docs/player-protocol.md` | how players, speakers and the server talk |
+
+## License
+
+Grail is free software under the [GNU Affero General Public License v3.0](LICENSE):
+you may use, change and share it. If you run a changed version as a service
+for other people, you must offer them its source code too.
+
+The Pangolin font in the iPhone app is under the SIL Open Font License
+([ios/Grail/Fonts](ios/Grail/Fonts)).
+
+"Similar tracks" and the radio listen to each track with
+[Essentia](https://essentia.upf.edu/models.html)'s Discogs-EffNet models
+(Music Technology Group, Universitat Pompeu Fabra). They are not part of
+Grail: each server fetches them on first start into its data folder. They are
+under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/),
+free for personal use but not for commercial use. To run without them, set
+`SOUND_ANALYSIS=0`; similar tracks then go by artists and genres only.
