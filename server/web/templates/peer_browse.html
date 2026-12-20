@@ -693,7 +693,7 @@ function _renderNode(node, depth) {
   if (hasKids) {
     const arrow = document.createElement('span');
     arrow.className = 'pb-tree-arrow' + (isOpen ? ' open' : '');
-    arrow.textContent = '▶';
+    arrow.textContent = '▶︎';
     row.appendChild(arrow);
   } else {
     const sp = document.createElement('span');

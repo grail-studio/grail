@@ -181,7 +181,7 @@ function admRender() {
         ${(() => { const l = _admLive[d.id] || {};
           return `<div class="storage-dim">
             <span style="color:${l.online ? 'var(--green)' : 'var(--text-dim)'}">● ${l.online ? 'online' : 'offline'}</span>
-            ${l.current_track ? ' · ' + (l.status === 'playing' ? '▶ ' : '⏸ ') + escHtml(l.current_track.title || '') + ' — ' + escHtml(l.current_track.artist || '') : ' · idle'}
+            ${l.current_track ? ' · ' + (l.status === 'playing' ? '▶︎ ' : '⏸︎ ') + escHtml(l.current_track.title || '') + ' — ' + escHtml(l.current_track.artist || '') : ' · idle'}
             · ${d.members.length} with access</div>`; })()}
       </div>
       <button class="btn btn-ghost btn-sm" onclick="admRotate(${escAttr(JSON.stringify(d.id))})">New token</button>

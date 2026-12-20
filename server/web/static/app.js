@@ -1712,7 +1712,7 @@ function openPlayerSheet() {
   // whatever's currently sitting in the DOM — #sheet-play-icon/
   // #player-time-cur-sheet are only ever written by native play/pause/
   // timeupdate events, which might not have fired since the template's
-  // hardcoded defaults (▶, "0:00") were last overwritten, or might be
+  // hardcoded defaults (▶︎, "0:00") were last overwritten, or might be
   // stale if this device has been active for a while without the sheet
   // being open to receive those updates live.
   const audio = _audio();
@@ -3068,7 +3068,7 @@ function _renderQueuePopover() {
 
   let html = '';
   if (!cur && !userQ.length && !nextUp.length) {
-    html = `<div class="qp-empty">Queue is empty — click ▶ or + on a track</div>`;
+    html = `<div class="qp-empty">Queue is empty — click ▶︎ or + on a track</div>`;
   }
   if (userQ.length) {
     html += `<div class="qp-next-header">
@@ -3555,7 +3555,7 @@ function _trackInfoHtml(t) {
     </div>
 
     <div class="ti-actions">
-      <button class="btn btn-primary" onclick="playerPlayById(${t.id});closeTrackInfoModal()">▶ Play now</button>
+      <button class="btn btn-primary" onclick="playerPlayById(${t.id});closeTrackInfoModal()">▶︎ Play now</button>
       <button class="btn btn-ghost" onclick="playerEnqueueById(${t.id});closeTrackInfoModal()">+ Add to queue</button>
     </div>`;
 }

@@ -276,7 +276,7 @@ async function showAlbumTracks(albumId, albumName) {
     <div class="lib-album-back">
       <button class="btn btn-ghost btn-sm" onclick="loadAlbums()">← Albums</button>
       <h3>${escHtml(albumName)}</h3>
-      <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">▶ Play all</button>
+      <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">▶︎ Play all</button>
       <button class="btn btn-sm btn-ghost" onclick="_playAlbum(${albumId}, true)">⇄ Shuffle</button>
       <button class="btn btn-sm btn-ghost" onclick="saveAlbumOffline(${albumId}, this)">⤓ Save offline</button>
     </div>
@@ -367,7 +367,7 @@ async function showArtistAlbums(name, mbid) {
     const back = `<div class="lib-album-back">
       <button class="btn btn-ghost btn-sm" onclick="loadArtists()">← Artists</button>
       <h3>${escHtml(name)}</h3>
-      <button class="btn btn-sm btn-primary" onclick="_playArtist(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, false)">▶ Play all</button>
+      <button class="btn btn-sm btn-primary" onclick="_playArtist(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, false)">▶︎ Play all</button>
       <button class="btn btn-sm btn-ghost" onclick="_playArtist(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, true)">⇄ Shuffle</button>
       <button class="btn btn-sm btn-ghost" onclick="saveArtistOffline(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, this)">⤓ Save offline</button>
     </div>`;
@@ -385,7 +385,7 @@ async function showArtistAlbumTracks(albumId, albumName, artistName, artistMbid)
     <div class="lib-album-back">
       <button class="btn btn-ghost btn-sm" onclick="showArtistAlbums(${escAttr(JSON.stringify(artistName))}, ${escAttr(JSON.stringify(artistMbid || ''))})">← ${escHtml(artistName)}</button>
       <h3>${escHtml(albumName)}</h3>
-      <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">▶ Play all</button>
+      <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">▶︎ Play all</button>
       <button class="btn btn-sm btn-ghost" onclick="_playAlbum(${albumId}, true)">⇄ Shuffle</button>
       <button class="btn btn-sm btn-ghost" onclick="saveAlbumOffline(${albumId}, this)">⤓ Save offline</button>
     </div>
@@ -476,7 +476,7 @@ async function selectLikedTracks() {
         ${_plBackBtnHtml()}
         <h3>♥ Liked</h3>
         <div class="lib-playlist-header-actions">
-          ${_likedSongs.length ? `<button class="btn btn-sm btn-primary" onclick="_playLikedTracks()">▶ Play all</button>
+          ${_likedSongs.length ? `<button class="btn btn-sm btn-primary" onclick="_playLikedTracks()">▶︎ Play all</button>
           <button class="btn btn-sm btn-ghost" onclick="_playLikedTracks(true)">⇄ Shuffle</button>
           <button class="btn btn-sm btn-ghost" onclick="saveLikedOffline(this)">⤓ Save offline</button>` : ''}
         </div>
@@ -522,7 +522,7 @@ function _renderActivePlaylist() {
       ${_plBackBtnHtml()}
       <h3>${escHtml(_activePlaylistName)}</h3>
       <div class="lib-playlist-header-actions">
-        ${_activePlaylistSongs.length ? `<button class="btn btn-sm btn-primary" onclick="_playActivePlaylist()">▶ Play all</button>
+        ${_activePlaylistSongs.length ? `<button class="btn btn-sm btn-primary" onclick="_playActivePlaylist()">▶︎ Play all</button>
         <button class="btn btn-sm btn-ghost" onclick="_playActivePlaylist(true)">⇄ Shuffle</button>` : ''}
         ${_activePlaylistSongs.length ? `<button class="btn btn-ghost btn-sm" id="pl-offline-btn" onclick="savePlaylistOffline()">⤓ Save offline</button>` : ''}
         <button class="btn btn-ghost btn-sm" onclick="promptRenamePlaylist(${idJ}, ${nameJ})">Rename</button>
@@ -546,7 +546,7 @@ function _playlistTrackRowHtml(t, idx) {
       rowOnclick: `playerPlayById(${t.id})`,
       menuId: t.id,
       extraBtns: [
-        {label: '▶', onclick: `playerPlayById(${t.id})`, title: 'Play now'},
+        {label: '▶︎', onclick: `playerPlayById(${t.id})`, title: 'Play now'},
         {label: '↑', onclick: `movePlaylistTrack(${idx}, -1)`, title: 'Move up'},
         {label: '↓', onclick: `movePlaylistTrack(${idx}, 1)`, title: 'Move down'},
         {label: '✕', onclick: `removeFromActivePlaylist(${t.id})`, title: 'Remove from playlist', danger: true},
@@ -636,7 +636,7 @@ function trackRowHtml(t) {
       rowOnclick: `playerPlayById(${id})`,
       menuId: id,
       extraBtns: [
-        {label: '▶', onclick: `playerPlayById(${id})`, title: 'Play now', cls: 'hide-touch'},
+        {label: '▶︎', onclick: `playerPlayById(${id})`, title: 'Play now', cls: 'hide-touch'},
         {label: '+', onclick: `playerEnqueueById(${id})`, title: 'Add to queue'},
       ],
     },

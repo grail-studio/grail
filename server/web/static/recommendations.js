@@ -230,7 +230,7 @@ function _homeSectionHtml(sec, si) {
     }).join('')}</div></div>`;
   }
   if (sec.kind === 'library') {
-    return `<div class="disc-home-sec">${head(`<button class="btn btn-ghost btn-sm" onclick="discoverHomePlayLibrary(${si})">▶ Play all</button>`)}
+    return `<div class="disc-home-sec">${head(`<button class="btn btn-ghost btn-sm" onclick="discoverHomePlayLibrary(${si})">▶︎ Play all</button>`)}
       <div class="info-track-list">${sec.items.map(t => trackCardHtml(
         {title: t.title, artist: t.artist, album: t.album, cover_url: `/api/cover/${t.id}`},
         {menuId: t.id, rowOnclick: `playerPlayById(${t.id})`,
@@ -1171,7 +1171,7 @@ async function _checkTracksChunk(rowIdPrefix, artist, tracks, offset) {
       const actions = card.querySelector('.track-card-actions');
       if (actions && !actions.querySelector('.lib-play-btn')) {
         actions.insertAdjacentHTML('afterbegin',
-          `<button class="btn btn-ghost btn-sm lib-play-btn" onclick="event.stopPropagation();playerPlayById(${song.id})" title="Play now">▶</button>` +
+          `<button class="btn btn-ghost btn-sm lib-play-btn" onclick="event.stopPropagation();playerPlayById(${song.id})" title="Play now">▶︎</button>` +
           `<button class="btn btn-ghost btn-sm lib-queue-btn" onclick="event.stopPropagation();playerEnqueueById(${song.id})" title="Add to queue">+</button>`
         );
       }
@@ -1192,7 +1192,7 @@ async function _loadArtistLibActions(name) {
     _artistLibTracks = tracks;
     el.innerHTML = `
       <button class="btn btn-ghost btn-sm" id="artist-lib-toggle" onclick="toggleArtistLibTracks()">${tracks.length} in library ▾</button>
-      <button class="btn btn-primary btn-sm" onclick="playerPlayTracks(_artistLibTracks)">▶ Play</button>
+      <button class="btn btn-primary btn-sm" onclick="playerPlayTracks(_artistLibTracks)">▶︎ Play</button>
       <button class="btn btn-ghost btn-sm" onclick="playerPlayTracks(_artistLibTracks, true)">⇄ Shuffle</button>
       <button class="btn btn-ghost btn-sm" onclick="saveTracksOffline(_artistLibTracks.map(t => t.id), this)">⤓ Save offline</button>`;
   } catch {}
