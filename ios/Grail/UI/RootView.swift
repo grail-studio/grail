@@ -46,7 +46,7 @@ struct RootView: View {
         // tab bar is hidden (GrailStack). It floats over the tabs; each tab
         // reserves its height (GrailStack), because a safe-area inset on the
         // TabView itself does not reach the lists inside the tabs.
-        .environment(\.deckHeight, deckHeight)
+        .environment(\.deckHeight, max(0, deckHeight - Self.sinkIntoHomeArea))
         .overlay(alignment: .bottom) {
             RecorderDeck(selection: selection)
                 .background(GeometryReader { g in
@@ -56,8 +56,10 @@ struct RootView: View {
                 })
                 // Lower into the home-indicator area, which is otherwise left
                 // as an empty strip of deck under the keys; the keys still end
-                // above the indicator. (No such area: nothing changes.)
-                .padding(.bottom, -Self.sinkIntoHomeArea)
+                // above the indicator. An offset, not padding: it moves the deck
+                // without changing its layout, so the height measured above
+                // can't feed back into it (padding here froze the tabs in 0.1.3).
+                .offset(y: Self.sinkIntoHomeArea)
         }
         .overlay(alignment: .top) {
             VStack(spacing: 6) { MessageBanner(); FoundBanner() }
