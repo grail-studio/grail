@@ -36,7 +36,8 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      # The runner already has the Android SDK (ANDROID_HOME); Gradle fetches
+      # any missing platform itself.
 
       - uses: gradle/actions/setup-gradle@v4
         with:
