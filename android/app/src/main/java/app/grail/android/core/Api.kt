@@ -132,7 +132,7 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
 
     /** Library tracks, one by one: a track that doesn't decode is skipped, not the page. */
     fun decodeTracks(el: JsonElement): List<Track> =
-        (el as? JsonArray ?: return emptyList()).mapNotNull(::decodeTrack)
+        (el as? JsonArray)?.mapNotNull(::decodeTrack) ?: emptyList()
 
     fun decodeTrack(el: JsonElement): Track? = runCatching { GrailJson.decodeFromJsonElement(Track.serializer(), el) }.getOrNull()
 
