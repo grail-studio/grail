@@ -71,7 +71,7 @@ mkdir -p "${MUSIC_DIR:-./music}" "${DATA_DIR:-./data}" "${INBOX_DIR:-./inbox}"
 # The ready-made image (a minute), else build here from the source.
 if [ -n "$GRAIL_IMAGE" ] && docker compose pull grail slskd; then
   docker compose up -d
-elif [ -f Dockerfile ]; then
+elif [ -f server/Dockerfile ]; then
   if [ -n "$GRAIL_IMAGE" ]; then
     echo "No ready-made image at $GRAIL_IMAGE: building it here (10–20 minutes on a Raspberry Pi)."
     # Forget it, so later commands (the speaker, updates) use the local build too.

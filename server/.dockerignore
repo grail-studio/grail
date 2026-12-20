@@ -6,7 +6,4 @@ __pycache__
 data/
 downloads/
 music/
-ios/
-*.ipa
-.github/
-android/
+inbox/

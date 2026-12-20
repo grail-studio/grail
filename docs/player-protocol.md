@@ -1,8 +1,8 @@
 # Протокол плеєра
 
-Контракт між сервером (`player/state.py`, `player/routes.py`, `player/devices.py`) і будь-яким клієнтом: веб-застосунком (`web/static/app.js`), cast-клієнтом (`player/cast_client.py`) і майбутнім iOS-додатком.
+Контракт між сервером (`server/player/state.py`, `server/player/routes.py`, `server/player/devices.py`) і будь-яким клієнтом: веб-застосунком (`server/web/static/app.js`), cast-клієнтом (`server/player/cast_client.py`) і майбутнім iOS-додатком.
 
-Правило одне: **уся логіка відтворення живе на сервері, а клієнт тільки відображає знімок стану й надсилає команди.** Кожне правило з цього документа перевіряється тестом у `tests/test_player_protocol.py`. Якщо змінюєш поведінку, спершу зміни тест.
+Правило одне: **уся логіка відтворення живе на сервері, а клієнт тільки відображає знімок стану й надсилає команди.** Кожне правило з цього документа перевіряється тестом у `server/tests/test_player_protocol.py`. Якщо змінюєш поведінку, спершу зміни тест.
 
 ```
 docker exec music-music-manager-1 python -m unittest discover -s tests -t . -v
@@ -37,7 +37,7 @@ docker exec music-music-manager-1 python -m unittest discover -s tests -t . -v
 | GET | `/api/speakers/found` | Адмін: що бачить пошук → `{finder, speakers: [{uid, kind: network/wired, name, detail, added}]}` |
 | POST | `/api/speakers/found/scan` | Адмін: шукати зараз (результат з'являється в `found` за кілька секунд) |
 | POST | `/api/speakers/found/add` | Адмін: `{uid, name?}` |
-| POST | `/api/finder/sync` | Лише для `player/finder.py`, з `X-Finder-Key` |
+| POST | `/api/finder/sync` | Лише для `server/player/finder.py`, з `X-Finder-Key` |
 | GET | `/api/health` | Публічний, без БД: `{ok, time}` |
 | GET | `/api/stream/<id>` | Аудіофайл із підтримкою Range, `immutable`-кеш |
 | GET/POST | `/api/jam*` | Запрошення до джему |
@@ -155,7 +155,7 @@ docker exec music-music-manager-1 python -m unittest discover -s tests -t . -v
 - Не стартує звук без дії людини після холодного запуску.
 - Не блокує інтерфейс на мережевих запитах.
 
-## 9. Колонки: «Play here» і додавання без токена (`player/speakers.py`)
+## 9. Колонки: «Play here» і додавання без токена (`server/player/speakers.py`)
 
 **Як Spotify Connect.** Колонка (cast-клієнт) — це просто ще один пристрій у списку. «Play here» на колонці (`POST /api/player/speakers/<id>/play`):
 - колонка стає `active_device_id` у **твоїй** кімнаті (`u:<id>`, або в кімнаті джему, де ти зараз), з твоєю чергою й позицією, і починає грати;
@@ -171,14 +171,14 @@ docker exec music-music-manager-1 python -m unittest discover -s tests -t . -v
 3. Add створює колонку (доступ для всіх наявних людей, у `/admin` можна звузити). Клієнт отримує токен і зберігає його в `--token-file`.
 4. Якщо колонку видалити в `/admin`, клієнт отримує 401 і знову просить код.
 
-**Пошук колонок.** `player/finder.py` працює поруч із сервером у мережі самої машини (`network_mode: host`) і знаходить: мережеві колонки з UPnP/DLNA (`player/dlna.py`) і звукові виходи цієї машини. Адмін натискає Search → Add, без коду й токена. Для кожної доданої колонки finder запускає звичайний cast-клієнт, тож для сервера й застосунків вона нічим не відрізняється.
+**Пошук колонок.** `server/player/finder.py` працює поруч із сервером у мережі самої машини (`network_mode: host`) і знаходить: мережеві колонки з UPnP/DLNA (`server/player/dlna.py`) і звукові виходи цієї машини. Адмін натискає Search → Add, без коду й токена. Для кожної доданої колонки finder запускає звичайний cast-клієнт, тож для сервера й застосунків вона нічим не відрізняється.
 - Сервер і finder мають спільну теку `/finder` з ключем, який створює сервер. Немає теки, немає й пошуку, решта працює.
 - Мережева колонка сама забирає музику з finder за випадковою адресою (TCP 8770), а на пошук відповідає на UDP 8771. Брандмауер має пускати туди домашню мережу.
 - Коли колонка перебирає музику, істинна її власна гучність, а не гучність попереднього пристрою.
 - Якщо колонку зайняв інший застосунок (Spotify, AirPlay), finder робить `release`: музика в Grail стає на паузу.
 - AirPlay і Chromecast без UPnP не підтримуються.
-- **Bluetooth** (`player/bluetooth.py`): Search шукає колонки в режимі з'єднання біля сервера, Add з'єднується з ними, а далі finder сам відновлює зв'язок. Потрібні `/run/dbus` у контейнері й файл `docker/bluealsa.conf` в `/etc/dbus-1/system.d` на машині.
+- **Bluetooth** (`server/player/bluetooth.py`): Search шукає колонки в режимі з'єднання біля сервера, Add з'єднується з ними, а далі finder сам відновлює зв'язок. Потрібні `/run/dbus` у контейнері й файл `docker/bluealsa.conf` в `/etc/dbus-1/system.d` на машині.
 
-**Raspberry як AirPlay-колонка** (`player/airplay.py`, окремий контейнер): видно в системному списку iPhone, грає будь-який застосунок, гучність міняють кнопки телефона. Музика йде з телефона, у стані плеєра її немає. На одному виході з cast-клієнтом вони чергуються: почався AirPlay, Grail на паузі; у Grail натиснули play, AirPlay завершується.
+**Raspberry як AirPlay-колонка** (`server/player/airplay.py`, окремий контейнер): видно в системному списку iPhone, грає будь-який застосунок, гучність міняють кнопки телефона. Музика йде з телефона, у стані плеєра її немає. На одному виході з cast-клієнтом вони чергуються: почався AirPlay, Grail на паузі; у Grail натиснули play, AirPlay завершується.
 
 Запити, що чекають, живуть 15 хвилин, їх не більше 8. Код показується і на колонці, і в застосунку, щоб звірити, та це колонка чи ні. Колонки зі старим `--token`/`GROOVE_DEVICE_TOKEN` працюють як раніше.

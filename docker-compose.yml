@@ -10,7 +10,7 @@
 
 services:
   grail:
-    build: .
+    build: ./server
     image: ${GRAIL_IMAGE:-grail:latest}
     restart: unless-stopped
     ports:

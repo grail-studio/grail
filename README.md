@@ -172,7 +172,7 @@ iPhone app: Settings → Server admin → Speakers) and tap **Add**. It finds:
   then put the speaker in pairing mode and search:
 
   ```sh
-  sudo install -m 644 docker/bluealsa.conf /etc/dbus-1/system.d/
+  sudo install -m 644 server/docker/bluealsa.conf /etc/dbus-1/system.d/
   sudo systemctl reload dbus
   docker compose --profile speaker up -d --force-recreate speaker
   ```
@@ -240,13 +240,15 @@ settings, set its visibility to Public, so `install.sh` can download it.
 
 | | |
 |---|---|
-| `web/` | Flask app: routes, templates, static files |
-| `settings.py` | the settings above (`data/settings.yml`) |
-| `player/` | playback state, speakers, the speaker client |
-| `search/` | catalog (Deezer), Soulseek and YouTube search, MusicBrainz, recommendations |
-| `downloader/` | downloads through slskd and yt-dlp, the Soulseek login |
-| `metadata/` | tagging and filing |
-| `lyrics/` | lyrics from files, Soulseek and LRCLIB |
+| `server/` | the server (the Docker image is built from this folder) |
+| `server/web/` | Flask app: routes, templates, static files |
+| `server/settings.py` | the settings above (`data/settings.yml`) |
+| `server/player/` | playback state, speakers, the speaker client |
+| `server/search/` | catalog (Deezer), Soulseek and YouTube search, MusicBrainz, recommendations |
+| `server/downloader/` | downloads through slskd and yt-dlp, the Soulseek login |
+| `server/metadata/` | tagging and filing |
+| `server/lyrics/` | lyrics from files, Soulseek and LRCLIB |
+| `server/tests/` | tests |
 | `ios/` | the iPhone app |
 | `docs/player-protocol.md` | how players, speakers and the server talk |
 
