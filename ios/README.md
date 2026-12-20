@@ -24,6 +24,8 @@ reachable the app syncs the library, streams, and gets new music.
 - **Speakers and browsers.** Send the music to a speaker or a browser and use
   the phone as the remote.
 - **Plays** are recorded offline too and sent to the server later.
+- **Add music** (Settings): music files or whole folders from Files on the
+  phone go to the server, which identifies, tags and files them.
 - **Admins** can delete tracks and albums from the server.
 
 ## Installing without a Mac

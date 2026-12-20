@@ -16,6 +16,8 @@ struct SettingsView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var confirmRemoveAll = false
+    @ObservedObject private var uploads = UploadStore.shared
+    @State private var pickingMusic = false
 
     var body: some View {
         NavigationStack {
@@ -98,6 +100,53 @@ struct SettingsView: View {
                     }
                 }
 
+                if connectivity.isOnline {
+                    Section {
+                        Button {
+                            pickingMusic = true
+                        } label: {
+                            Label("Choose files or a folder", systemImage: "square.and.arrow.up")
+                        }
+                        .disabled(uploads.sending)
+                        if uploads.sending {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ProgressView(value: uploads.fraction)
+                                    .tint(Color.grailPink)
+                                Text(uploads.progressText)
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                        if let m = uploads.message {
+                            Text(m).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let s = uploads.status {
+                            if let now = s.current {
+                                Text("Filing \((now as NSString).lastPathComponent)" + (s.waiting > 1 ? " · \(s.waiting - 1) more waiting" : ""))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            ForEach(s.log.prefix(6)) { e in
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text(e.label)
+                                        .font(.caption)
+                                        .foregroundStyle(uploadTint(e.status))
+                                        .frame(width: 74, alignment: .leading)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(e.name).lineLimit(1)
+                                        if let sub = e.status == "added" ? e.album : e.message, !sub.isEmpty {
+                                            Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Add music")
+                    } footer: {
+                        Text("Music from Files on this phone goes to the server, whole albums too. Grail identifies each track, tags it, adds the cover and files it into the library. Keep the app open while it sends.")
+                    }
+                    .task { await uploads.refresh() }
+                }
+
                 Section("Appearance") {
                     Picker("Theme", selection: $theme) {
                         ForEach(AppTheme.allCases) { Text($0.rawValue).tag($0) }
@@ -174,10 +223,22 @@ struct SettingsView: View {
                 Button { dismiss() } label: { Text("Done").font(.grailHand(17)).grailChip() }
                     .keyboardShortcut(.defaultAction)
             }
+            .fileImporter(isPresented: $pickingMusic, allowedContentTypes: UploadStore.pickerTypes,
+                          allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result { uploads.send(urls) }
+            }
             .confirmationDialog("Remove all \(downloads.saved.count) saved tracks from this phone?",
                                 isPresented: $confirmRemoveAll, titleVisibility: .visible) {
                 Button("Remove all", role: .destructive) { downloads.removeAll() }
             }
+        }
+    }
+
+    private func uploadTint(_ status: String) -> Color {
+        switch status {
+        case "added": return .green
+        case "duplicate": return .secondary
+        default: return .red
         }
     }
 
