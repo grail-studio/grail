@@ -1724,6 +1724,8 @@ function openPlayerSheet() {
 
 function closePlayerSheet() {
   document.getElementById('player-sheet')?.classList.add('hidden');
+  // Lyrics shown in the player go with it.
+  if (document.getElementById('lyrics-view')?.classList.contains('lyrics-inline')) closeLyrics();
 }
 
 // ── Drag-to-dismiss for bottom sheets (player sheet, queue & devices popovers) ──

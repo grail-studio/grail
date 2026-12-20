@@ -47,9 +47,32 @@ function _lyricsSeek(sec) {
   _sendPlayerCommand('seek', {position: sec});
 }
 
+// Opened from the full-screen player, the lyrics take the cassette's place in
+// it (the controls stay below); elsewhere they have a view of their own.
+let _lyrHome = null;      // where #lyrics-view lives when it isn't in the player
+
+function _lyricsInSheet(el) {
+  const sheet = document.getElementById('player-sheet');
+  const art = document.getElementById('sheet-art');
+  if (!sheet || !art || sheet.classList.contains('hidden')) return false;
+  if (!_lyrHome) _lyrHome = {parent: el.parentNode, next: el.nextSibling};
+  art.after(el);
+  el.classList.add('lyrics-inline');
+  sheet.classList.add('sheet-lyrics');
+  return true;
+}
+
+function _lyricsOutOfSheet(el) {
+  document.getElementById('player-sheet')?.classList.remove('sheet-lyrics');
+  if (!el.classList.contains('lyrics-inline')) return;
+  el.classList.remove('lyrics-inline');
+  if (_lyrHome) _lyrHome.parent.insertBefore(el, _lyrHome.next);
+}
+
 function openLyrics() {
   const el = document.getElementById('lyrics-view');
   if (!el) return;
+  if (!_lyricsInSheet(el)) _lyricsOutOfSheet(el);
   el.classList.remove('hidden');
   _lyrOpen = true;
   _lyrUserScrollUntil = 0;
@@ -58,7 +81,9 @@ function openLyrics() {
 }
 
 function closeLyrics() {
-  document.getElementById('lyrics-view')?.classList.add('hidden');
+  const el = document.getElementById('lyrics-view');
+  el?.classList.add('hidden');
+  if (el) _lyricsOutOfSheet(el);
   _lyrOpen = false;
   if (_lyrRaf) cancelAnimationFrame(_lyrRaf);
   _lyrRaf = null;

@@ -572,3 +572,20 @@ body.dark .pr-section-lbl, body.dark .lib-section-heading { font-family: var(--h
 .track-menu { z-index: 700; }
 .track-info-modal { z-index: 800; }
 .lyrics-view { z-index: 700; }
+
+/* Lyrics inside the full-screen player, where the cassette was. */
+.player-sheet.sheet-lyrics #sheet-art { display: none; }
+.lyrics-view.lyrics-inline {
+  position: relative; inset: auto; left: auto; right: auto; top: auto; bottom: auto;
+  z-index: auto; width: 100%; height: min(440px, 52vh); flex-shrink: 0;
+  background: none; padding: 0; animation: none;
+}
+.lyrics-view.lyrics-inline .lyrics-head { padding: 0 0 4px; }
+.lyrics-view.lyrics-inline .lyrics-head-info { visibility: hidden; }  /* the title is right below */
+.lyrics-view.lyrics-inline .lyrics-body { padding: 0 4px; }
+.lyrics-view.lyrics-inline .lyrics-pad-top { height: 6vh; }
+.lyrics-view.lyrics-inline .lyrics-pad-bottom { height: 22vh; }
+.lyrics-view.lyrics-inline .lyr-line { font-size: 24px; }
+.lyrics-view.lyrics-inline .lyr-line.plain,
+.lyrics-view.lyrics-inline .lyrics-body:not(.synced) .lyr-line { font-size: 18px; }
+.lyrics-view.lyrics-inline .lyrics-head-btn:first-child { visibility: hidden; }  /* the mic key above closes it */
