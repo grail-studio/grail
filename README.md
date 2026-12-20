@@ -43,6 +43,30 @@ docker compose up -d
 With `GRAIL_IMAGE` left empty, Grail is built on your machine instead
 (`docker compose up -d --build`; 10–20 minutes on a Raspberry Pi).
 
+### Without git: just the ready-made image
+
+Two files are enough; nothing is built on your machine:
+
+```sh
+mkdir grail && cd grail
+curl -fsSLO https://raw.githubusercontent.com/grail-studio/grail/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/grail-studio/grail/main/.env.example -o .env
+sed -i 's|^GRAIL_IMAGE=.*|GRAIL_IMAGE=ghcr.io/grail-studio/grail:latest|' .env
+nano .env                  # optional: MUSIC_DIR (your music folder), TZ
+docker compose pull
+docker compose up -d
+```
+
+Then open `http://<this machine>:8080`. To update later:
+`docker compose pull && docker compose up -d`.
+
+No Docker yet? On Raspberry Pi OS, Debian or Ubuntu:
+
+```sh
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER      # then log out and back in
+```
+
 ## First start
 
 Open `http://<this machine>:8080`:
@@ -164,7 +188,7 @@ Your music, `data/` and the Soulseek login survive updates.
 
 Pushing to `main` (or a tag `v1.2.3`) makes GitHub Actions build the image for
 amd64 and arm64 and publish it as `ghcr.io/<you>/<repo>`. GitHub makes a new
-package private: once, under your profile → Packages → the package → Package
+package private: once, under your profile (or organization) → Packages → the package → Package
 settings, set its visibility to Public, so `install.sh` can download it.
 
 ## Troubleshooting
