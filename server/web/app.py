@@ -280,7 +280,7 @@ def _search_arg(name: str) -> str:
 # presents its device token and can reach only the player endpoints.
 
 _PUBLIC_PATHS = ("/login", "/api/auth/login", "/api/auth/setup", "/api/auth/status",
-                 "/sw.js", "/static/",
+                 "/sw.js", "/static/", "/favicon.ico",
                  # Protocol v2: "is the server there?" with no database work, and
                  # a new speaker asking to be linked (an admin still has to add it).
                  "/api/health", "/api/speakers/pair",
@@ -1586,6 +1586,15 @@ def api_reorder_playlist(playlist_id: int):
         return _err("beets_ids must be a list of integers")
     reorder_playlist(playlist_id, ordered_ids)
     return jsonify({"success": True})
+
+
+@app.route("/favicon.ico")
+def favicon():
+    """The cassette, where browsers look first (Safari keeps a site's icon for
+    a long time; without this it kept an old one)."""
+    resp = send_file(str(Path(app.static_folder) / "grail" / "icon-64.png"), mimetype="image/png")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 @app.route("/sw.js")

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}" />
   <script>(function () { try { var t = localStorage.getItem('grail_theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='grail-theme.css') }}?v={{ app_version }}" />
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='grail/icon-64.png') }}" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='grail/icon-64.png') }}?v=cassette" />
   <style>
     .setup-wrap { margin: auto; width: min(520px, 94vw); padding: 32px 0 48px; }
     .setup-logo { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 8px; font-size: 22px; font-weight: 600; }

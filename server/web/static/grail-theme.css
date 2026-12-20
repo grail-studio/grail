@@ -426,6 +426,10 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
   }
   .nav-link svg { stroke: var(--ink); width: 15px; height: 15px; flex-shrink: 0; }
   .nav-link .nav-badge { position: absolute; top: 2px; right: 6px; }
+  /* Every key fills its slot (Downloads' item is a flex box and its key
+     stretched lower than the others). */
+  .nav-links li:not(.nav-searches-item):not(.nav-addmusic-item) { display: flex; }
+  .nav-links li > .nav-link { flex: 1; }
   .nav-queue-item .nav-link { position: relative; }
   .nav-link span { font-size: 12px; line-height: 1.1; }
   .nav-link:hover { background: var(--window); color: var(--ink); }
@@ -562,3 +566,9 @@ body.dark .pr-section-lbl, body.dark .lib-section-heading { font-family: var(--h
   .player-sheet-handle { cursor: pointer; }
   #player-vinyl, .player-title { cursor: pointer; }
 }
+
+/* Opened from the full-screen player (z-index 600) too: above it, or they
+   open behind it. The track menu, track info, lyrics. */
+.track-menu { z-index: 700; }
+.track-info-modal { z-index: 800; }
+.lyrics-view { z-index: 700; }

@@ -3294,7 +3294,7 @@ function showTrackMenu(params, event) {
     { sep: true },
     ...goToArtistItems,
     album  ? { label: 'Go to album',   fn: () => navigateToDiscover('album', artist, album) } : null,
-    title  ? { label: 'Similar tracks',fn: () => navigateToDiscover('similar', artist, title) } : null,
+    title  ? { label: 'Similar tracks',fn: () => navigateToDiscover('similar', artist, title, id) } : null,
     { sep: true },
     id     ? { label: 'Add to playlist', fn: () => addToPlaylistPromptById(id) } : null,
     { sep: true },
@@ -3596,7 +3596,7 @@ function navigateToDiscover(type, ...args) {
     if (type === 'artist')  discoverShowArtist(args[0]);
     if (type === 'album')   discoverShowAlbum(args[0], args[1]);
     if (type === 'track')   discoverShowTrack(args[0], args[1]);
-    if (type === 'similar') discoverShowSimilar(args[0], args[1]);
+    if (type === 'similar') discoverShowSimilar(args[0], args[1], args[2]);
     if (type === 'search')  discoverShowSearch(args[0], args[1] || null);
     return;
   }
@@ -3604,7 +3604,7 @@ function navigateToDiscover(type, ...args) {
   // nav-link clicks use) with query params initDiscover() reads on load.
   const p = new URLSearchParams();
   if (type === 'artist')  p.set('artist', args[0]);
-  if (type === 'similar') { p.set('similar_artist', args[0]); p.set('similar_title', args[1]||''); }
+  if (type === 'similar') { p.set('similar_artist', args[0]); p.set('similar_title', args[1]||''); if (args[2]) p.set('similar_id', args[2]); }
   if (type === 'album')   { p.set('artist', args[0]); p.set('album', args[1]); }
   if (type === 'track')   { p.set('artist', args[0]); p.set('track', args[1]); }
   if (type === 'search')  { p.set('q', args[0]); if (args[1]) p.set('tab', args[1]); }

@@ -343,7 +343,7 @@ function _saveDiscoverView(entry) {
   try { localStorage.setItem('discover_view', JSON.stringify({
     type: entry.type, name: entry.name||'',
     artist: entry.artist||'', album: entry.album||'', title: entry.title||'',
-    q: entry.q||'', tab: entry.tab||'', dz: entry.deezerId||null,
+    q: entry.q||'', tab: entry.tab||'', dz: entry.deezerId||null, id: entry.id||null,
   })); } catch {}
 }
 
@@ -357,7 +357,7 @@ function _restoreDiscoverView() {
     if (v.type === 'artist')  discoverShowArtist(v.name || v.artist);
     else if (v.type === 'album')   discoverShowAlbum(v.artist, v.album, v.dz || null);
     else if (v.type === 'track')   discoverShowTrack(v.artist, v.title);
-    else if (v.type === 'similar') discoverShowSimilar(v.artist, v.title);
+    else if (v.type === 'similar') discoverShowSimilar(v.artist, v.title, v.id);
     else if (v.type === 'all_tracks') discoverShowAllTracks(v.artist);
     else if (v.type === 'all_albums') discoverShowAllAlbums(v.artist);
     else if (v.type === 'search' && v.q) discoverShowSearch(v.q, v.tab || null);
@@ -414,16 +414,50 @@ async function discoverShowTrack(artist, title) {
 
 // ── Similar tracks view ───────────────────────────────────────────────────────
 
-async function discoverShowSimilar(artist, title) {
-  const entry = {type: 'similar', artist, title};
+let _similarMine = [];
+let _similarName = '';
+
+/** The library's similar tracks as a new playlist, named like the app does. */
+async function _similarSavePlaylist(btn) {
+  if (!_similarMine.length) return;
+  const name = prompt('Playlist name:', _similarName);
+  if (!name?.trim()) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/library/playlists', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: name.trim()}),
+    });
+    if (!r.ok) throw new Error();
+    const pl = await r.json();
+    const a = await fetch(`/api/library/playlists/${encodeURIComponent(pl.id)}/tracks`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({song_ids: _similarMine.map(t => t.id)}),
+    });
+    if (!a.ok) throw new Error();
+    showToast(`Saved “${name.trim()}”`, 'success');
+  } catch {
+    showToast('Couldn\'t save the playlist', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function discoverShowSimilar(artist, title, id) {
+  const entry = {type: 'similar', artist, title, id: id || null};
   _viewHistory.push(entry);
   _saveDiscoverView(entry);
   _setLoading();
   try {
-    const tracks = await fetch(
-      `/api/recommendations/track?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}&limit=30`
-    ).then(r => r.json());
-    entry.data = {tracks};
+    // From the library too when the track is in it (as in the app): a list to
+    // play or keep as a playlist.
+    const [tracks, mine] = await Promise.all([
+      fetch(`/api/recommendations/track?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}&limit=30`)
+        .then(r => r.json()),
+      id ? fetch(`/api/library/songs/${encodeURIComponent(id)}/similar?limit=40`)
+             .then(r => r.ok ? r.json() : []).catch(() => []) : Promise.resolve([]),
+    ]);
+    entry.data = {tracks, mine: Array.isArray(mine) ? mine : []};
     _renderInfoView(entry);
   } catch {
     document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">Failed to load</div>';
@@ -976,9 +1010,33 @@ function _renderInfoView(entry) {
   // ── Similar ─────────────────────────────────────────────────────────────────
   if (entry.type === 'similar') {
     const tracks = entry.data?.tracks || [];
-    body.innerHTML = `
+    const mine = entry.data?.mine || [];
+    _similarMine = mine;
+    _similarName = `Like ${entry.title}`;
+    const mineHtml = mine.length ? `
       <div class="info-section-title" style="margin-top:0">
-        Similar to <strong>${escHtmlR(entry.title)}</strong> · ${escHtmlR(entry.artist)}
+        In your library · like <strong>${escHtmlR(entry.title)}</strong>
+      </div>
+      <div class="sim-mine-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px">
+        <button class="btn btn-primary btn-sm" onclick="playerPlayTracks(_similarMine)">Play</button>
+        <button class="btn btn-sm" onclick="playerPlayTracks(_similarMine, true)">Shuffle</button>
+        <button class="btn btn-sm" onclick="_similarSavePlaylist(this)">Save as playlist</button>
+      </div>
+      <div class="sim-mine-list">
+        ${mine.map((t, i) => `
+          <div class="sim-mine-row" style="display:flex;align-items:center;gap:10px;padding:7px 2px;cursor:pointer;border-bottom:1px solid var(--border)"
+               onclick="playerPlayTracks(_similarMine.slice(${i}).concat(_similarMine.slice(0, ${i})))">
+            ${t.cover_url ? `<img src="${escHtmlR(t.cover_url)}" alt="" loading="lazy" style="width:44px;height:44px;border-radius:6px;object-fit:cover;flex-shrink:0">`
+                          : `<div class="track-card-ph" style="width:44px;height:44px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center">♪</div>`}
+            <div style="flex:1;min-width:0">
+              <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtmlR(t.title)}</div>
+              <div style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtmlR(t.artist)}${t.album ? ' · ' + escHtmlR(t.album) : ''}</div>
+            </div>
+          </div>`).join('')}
+      </div>` : '';
+    body.innerHTML = `${mineHtml}
+      <div class="info-section-title" style="${mine.length ? '' : 'margin-top:0'}">
+        ${mine.length ? 'Elsewhere' : `Similar to <strong>${escHtmlR(entry.title)}</strong> · ${escHtmlR(entry.artist)}`}
       </div>
       <div class="info-track-list">
         ${tracks.length
@@ -1194,7 +1252,7 @@ function discoverApplyParams(p) {
   else if (p.get('track')) discoverShowTrack(p.get('artist') || '', p.get('track'));
   else if (p.get('artist')) discoverShowArtist(p.get('artist'));
   else if (p.get('q')) discoverShowSearch(p.get('q'), p.get('tab') || null);
-  else if (p.get('similar_artist')) discoverShowSimilar(p.get('similar_artist'), p.get('similar_title') || '');
+  else if (p.get('similar_artist')) discoverShowSimilar(p.get('similar_artist'), p.get('similar_title') || '', p.get('similar_id') || null);
   else return false;
   return true;
 }

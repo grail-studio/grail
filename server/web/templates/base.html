@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Grail" />
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='grail/icon-64.png') }}" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='grail/icon-64.png') }}?v=cassette" />
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='grail/apple-touch-icon.png') }}" />
 </head>
 <body class="dark {% block body_class %}{% endblock %}">
@@ -65,10 +65,10 @@
     </li>
     {% if current_user %}
     <li class="nav-user-item">
-      <a href="/settings" class="nav-link {% if request.path == '/settings' %}active{% endif %}" id="nav-user-btn">
+      <a href="/settings" class="nav-link {% if request.path == '/settings' %}active{% endif %}" id="nav-user-btn" title="Settings · signed in as {{ current_user.username }}">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>
-        </svg><span>{{ current_user.username }}</span>
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+        </svg><span>Settings</span>
       </a>
     </li>
     {% endif %}
