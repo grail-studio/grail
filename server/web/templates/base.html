@@ -100,6 +100,7 @@
   <button class="user-menu-item" onclick="openPlaybackLog()">Playback log</button>
   <button class="user-menu-item" onclick="clearCacheAndReload()">Clear cache &amp; reload</button>
   <button class="user-menu-item" onclick="changePassword()">Change password</button>
+  <button class="user-menu-item" onclick="openAbout()">About Grail</button>
   <button class="user-menu-item" onclick="signOut()">Sign out</button>
 </div>
 {% endif %}
@@ -131,6 +132,28 @@
       <button class="btn btn-ghost btn-sm" onclick="clearPlaybackLog()">Clear</button>
     </div>
     <pre id="pblog-text" class="pblog-text"></pre>
+  </div>
+</div>
+
+<!-- About -->
+<div id="about-modal" class="track-info-modal hidden" onclick="if(event.target===this)closeAbout()">
+  <div class="track-info-box storage-box about-box">
+    <button class="btn-icon track-info-close" onclick="closeAbout()">×</button>
+    <img src="{{ url_for('static', filename='grail/icon-192.png') }}" alt="" width="64" height="64" style="border-radius:14px;display:block;margin:4px 0 10px">
+    <h3 class="storage-h" style="margin-bottom:2px">Grail</h3>
+    <div class="storage-note" style="margin:0 0 12px">{% if grail_version %}Version {{ grail_version }} · {% endif %}Made by Grail Studio
+      <span class="ua-flag" role="img" aria-label="Ukraine"></span></div>
+    <h4 style="margin:12px 0 4px">Why “Grail”?</h4>
+    <p class="storage-note" style="margin:0;line-height:1.5">Record collectors call the release they hunt for longest, the rare
+      pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy
+      of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every
+      album you keep is a small grail you found.</p>
+    <div class="storage-actions" style="margin-top:14px;flex-wrap:wrap">
+      <a class="btn btn-ghost btn-sm" href="mailto:grailstudio.dev@gmail.com?subject=Grail">Write to us</a>
+      <a class="btn btn-ghost btn-sm" href="https://buymeacoffee.com/grailstudio" target="_blank" rel="noopener">Buy me a coffee</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/grail-studio/grail" target="_blank" rel="noopener">Source code</a>
+    </div>
+    <div class="storage-note" style="margin-top:12px">Grail is free and open source (AGPL-3.0). Ideas, bugs and questions are welcome by email or on GitHub.</div>
   </div>
 </div>
 

@@ -589,3 +589,7 @@ body.dark .pr-section-lbl, body.dark .lib-section-heading { font-family: var(--h
 .lyrics-view.lyrics-inline .lyr-line.plain,
 .lyrics-view.lyrics-inline .lyrics-body:not(.synced) .lyr-line { font-size: 18px; }
 .lyrics-view.lyrics-inline .lyrics-head-btn:first-child { visibility: hidden; }  /* the mic key above closes it */
+
+/* About: a flat flag of Ukraine (the emoji waves on Apple devices). */
+.ua-flag { display: inline-block; width: 21px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-left: 4px;
+  background: linear-gradient(#0057B7 50%, #FFD700 50%); }

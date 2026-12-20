@@ -341,6 +341,14 @@ def _inject_user():
     return {"current_user": getattr(g, "user", None)}
 
 
+@app.context_processor
+def _inject_grail_version():
+    """About shows it: the release the image was built for (none from source)."""
+    import os
+    v = os.environ.get("GRAIL_VERSION", "")
+    return {"grail_version": v if v not in ("", "dev") else ""}
+
+
 @app.route("/login")
 def login_page():
     if session.get("uid") and accounts.get_user(session["uid"]):

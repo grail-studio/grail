@@ -4618,6 +4618,11 @@ function openPlaybackLog() {
   document.getElementById('pblog-modal')?.classList.remove('hidden');
   pre.scrollTop = pre.scrollHeight;
 }
+function openAbout() {
+  document.getElementById('user-menu')?.classList.add('hidden');
+  document.getElementById('about-modal')?.classList.remove('hidden');
+}
+function closeAbout() { document.getElementById('about-modal')?.classList.add('hidden'); }
 function closePlaybackLog() { document.getElementById('pblog-modal')?.classList.add('hidden'); }
 async function copyPlaybackLog() {
   const text = _pbLog.slice(-150).join('\n');
