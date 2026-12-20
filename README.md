@@ -20,7 +20,7 @@ Android phone, or on speakers around the house.
   analysed once on the server, so a list or the radio keeps the mood.
 - **People:** accounts with their own likes, playlists and history.
 
-Made in Ukraine 🇺🇦 by Grail Studio.
+Made in Ukraine <img src="docs/ua.svg" width="21" height="14" alt="Ukraine" align="absmiddle"> by Grail Studio.
 
 ### Why "Grail"?
 
@@ -315,4 +315,4 @@ free for personal use but not for commercial use. To run without them, set
 
 ---
 
-<p align="center">Made in Ukraine 🇺🇦 · <a href="mailto:grailstudio.dev@gmail.com">grailstudio.dev@gmail.com</a> · <a href="https://buymeacoffee.com/grailstudio">Buy me a coffee</a></p>
+<p align="center">Made in Ukraine <img src="docs/ua.svg" width="21" height="14" alt="Ukraine" align="absmiddle"> · <a href="mailto:grailstudio.dev@gmail.com">grailstudio.dev@gmail.com</a> · <a href="https://buymeacoffee.com/grailstudio">Buy me a coffee</a></p>

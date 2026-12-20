@@ -6,7 +6,12 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -240,7 +245,11 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
         }
 
         Group("About") {
-            Line("Made by ${About.DEVELOPER} 🇺🇦", "Grail is free and open source.")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Line("Made by ${About.DEVELOPER}", "Grail is free and open source.")
+                Spacer(Modifier.width(10.dp))
+                UkraineFlag()
+            }
             Line("Why “Grail”?", About.WHY)
             Link("Write to us", About.EMAIL) {
                 runCatching {
@@ -364,4 +373,13 @@ fun formatBytes(b: Long): String = when {
     b >= 1L shl 20 -> "${b / (1L shl 20)} MB"
     b >= 1L shl 10 -> "${b / (1L shl 10)} KB"
     else -> "$b B"
+}
+
+/** A flat flag of Ukraine. */
+@Composable
+private fun UkraineFlag() {
+    Column(Modifier.size(24.dp, 16.dp).clip(RoundedCornerShape(2.dp))) {
+        Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0057B7)))
+        Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFFFFD700)))
+    }
 }

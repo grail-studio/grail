@@ -195,7 +195,12 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Version", value: About.version)
-                    LabeledContent("Made by", value: "\(About.developer) 🇺🇦")
+                    LabeledContent("Made by") {
+                        HStack(spacing: 8) {
+                            Text(About.developer)
+                            UkraineFlag()
+                        }
+                    }
                     NavigationLink {
                         ScrollView {
                             Text(About.why)
@@ -290,6 +295,19 @@ struct SettingsView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+/// A flat flag of Ukraine (the emoji waves on iPhone).
+struct UkraineFlag: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Color(red: 0, green: 0.341, blue: 0.718)
+            Color(red: 1, green: 0.843, blue: 0)
+        }
+        .frame(width: 24, height: 16)
+        .clipShape(RoundedRectangle(cornerRadius: 2))
+        .accessibilityLabel("Ukraine")
     }
 }
 
