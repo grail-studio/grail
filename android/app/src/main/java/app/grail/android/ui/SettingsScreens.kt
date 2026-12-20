@@ -240,7 +240,7 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
         }
 
         Group("About") {
-            Line("Made by ${About.DEVELOPER}", "Grail is free and open source.")
+            Line("Made by ${About.DEVELOPER} 🇺🇦", "Grail is free and open source.")
             Line("Why “Grail”?", About.WHY)
             Link("Write to us", About.EMAIL) {
                 runCatching {

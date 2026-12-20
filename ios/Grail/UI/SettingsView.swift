@@ -195,7 +195,7 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Version", value: About.version)
-                    LabeledContent("Made by", value: About.developer)
+                    LabeledContent("Made by", value: "\(About.developer) 🇺🇦")
                     NavigationLink {
                         ScrollView {
                             Text(About.why)
