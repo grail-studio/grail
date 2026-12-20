@@ -66,7 +66,7 @@ if ! grep -q '^GRAIL_IMAGE=.' .env 2>/dev/null; then
 fi
 
 . ./.env
-mkdir -p "${MUSIC_DIR:-./music}" "${DATA_DIR:-./data}"
+mkdir -p "${MUSIC_DIR:-./music}" "${DATA_DIR:-./data}" "${INBOX_DIR:-./inbox}"
 
 # The ready-made image (a minute), else build here from the source.
 if [ -n "$GRAIL_IMAGE" ] && docker compose pull grail slskd; then

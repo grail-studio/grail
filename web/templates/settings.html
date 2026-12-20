@@ -35,6 +35,7 @@
         <input type="password" id="sl-pass" autocomplete="new-password" placeholder="">
       </div>
       <div class="st-actions"><span class="st-msg" id="sl-msg"></span>
+        <button class="btn btn-ghost btn-sm" type="button" id="sl-new" onclick="slNew()">Create a new account</button>
         <button class="btn btn-primary btn-sm" type="submit" id="sl-btn">Save and connect</button></div>
     </form>
   </div>
@@ -46,6 +47,7 @@
     <p style="color:var(--text-muted);font-size:13px">Music copied into the library folder by hand is added on a scan.
       Files already in the library are left alone; nothing is moved or renamed.</p>
     <div class="st-actions"><span class="st-msg" id="scan-msg"></span>
+      <a class="btn btn-sm" href="/inbox">Add music…</a>
       <button class="btn btn-sm" type="button" onclick="scanLibrary()">Scan music folder</button></div>
   </div>
 
@@ -93,6 +95,7 @@ function stRender(d) {
   document.getElementById('sl-user').disabled = envLocked;
   document.getElementById('sl-pass').disabled = envLocked;
   document.getElementById('sl-btn').disabled = envLocked;
+  document.getElementById('sl-new').disabled = envLocked;
   if (envLocked) stMsg('sl-msg', 'Set by the environment (' + u.env + ')');
 
   // Other groups
@@ -164,6 +167,18 @@ async function slSave(e) {
   stMsg('sl-msg', '✓ Connected', 'ok');
   stLoad();
   return false;
+}
+
+async function slNew() {
+  if (!confirm('Make a new Soulseek account for this server and switch to it? The current login is replaced.')) return;
+  const btn = document.getElementById('sl-new');
+  btn.disabled = true;
+  stMsg('sl-msg', 'Creating a Soulseek account…');
+  const {ok, d} = await stApi('POST', '/api/settings/soulseek/new');
+  btn.disabled = false;
+  if (!ok) return stMsg('sl-msg', d.error || 'Could not create an account', 'err');
+  stMsg('sl-msg', '✓ Created: ' + d.username + ' / ' + d.password + ' (note the password down)', 'ok');
+  stLoad();
 }
 
 async function rawSave() {

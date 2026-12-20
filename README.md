@@ -76,15 +76,42 @@ With `GRAIL_IMAGE` empty in `.env`, Grail is built on your machine
 Open `http://<this machine>:8080`:
 
 1. **Create the admin account.** That account can add other people later.
-2. **Soulseek.** Enter your Soulseek username and password. If you have no
-   account, make up a name and a password: a name nobody uses yet becomes a
-   new account on first login. Grail logs slskd in and shows whether it worked.
+2. **Soulseek.** No account? Press **Create an account for me**: Grail makes
+   up a name and a strong password, creates the account (Soulseek has no
+   sign-up form: the first login with a free name creates it), logs slskd in
+   and shows the login once so you can note it. Or enter the account you
+   have. Either way it is kept in Settings, where a new one can be made too.
+
+   **Downloading from Soulseek needs this login.** Skipped it? Grail still
+   plays and organises your music, but finds nothing on Soulseek; the only
+   source left is YouTube, track by track, in lower quality. Log in any time
+   in Settings → Soulseek.
 3. **YouTube** as a fallback source, on or off.
 4. **Optional extras:** more countries whose artists to hide (Russian ones
    always are). It can wait.
 
-Music already in your music folder is added on the first start. Later, copy
-more in and press **Settings → Library → Scan music folder**.
+Music already in your music folder is added on the first start, as it is
+(nothing is moved or renamed).
+
+## Adding your own music files
+
+- **In the browser:** **Add music** (in the menu, or Library → Add music).
+  Drop files or whole folders, or choose them. Any signed-in person can.
+- **Into the inbox folder:** copy files into `inbox/` next to
+  `docker-compose.yml` (`INBOX_DIR` in `.env`), over the network share, `scp`,
+  a USB stick, however you like. Grail picks each file up once it has stopped
+  changing.
+
+Either way, each track is handled like a download: identified (by its tags,
+and by its sound with an [AcoustID key](https://acoustid.org/login) when the
+tags are thin), tagged, given its cover, checked for a lossy source, and filed
+as `Artist/Year - Album/NN - Title` in your music folder. Opus, Ogg, APE and
+WavPack become FLAC (the iPhone can't play those). What can't be added is
+moved to `inbox/_Not added/` (already in the library, a blocked artist, or
+unreadable), never deleted. **Add music** shows what happened to each file.
+
+Files copied **straight into the music folder** are added as they are, without
+being renamed: press **Settings → Library → Scan music folder**.
 
 ## Settings
 
@@ -112,6 +139,7 @@ and is shown as locked in the UI.
 |---|---|---|
 | `MUSIC_DIR` | `./music` | your music folder |
 | `DATA_DIR` | `./data` | database, settings, caches |
+| `INBOX_DIR` | `./inbox` | music to add: identified, tagged and filed into `MUSIC_DIR` |
 | `GRAIL_PORT` | `8080` | the web UI |
 | `SOULSEEK_PORT` | `50300` | Soulseek peers connect here; **forward it on your router (TCP)** for many more search results |
 | `TZ` | `UTC` | time zone |

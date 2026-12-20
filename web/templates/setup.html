@@ -44,14 +44,18 @@
   <form class="setup-card" data-step="0" onsubmit="return connectSoulseek(event)">
     <h1>Where music comes from</h1>
     <p>Grail finds and downloads music on <b>Soulseek</b>, a free file-sharing network
-       with lossless copies of almost everything. Enter your Soulseek account.
-       Don't have one? Pick any free name and a password: the account is created on first login.</p>
+       with lossless copies of almost everything. It's free.</p>
+    <p><b>New to Soulseek?</b> Grail can make an account for you.</p>
+    <div class="row" style="justify-content:flex-start;margin:0 0 14px">
+      <button type="button" class="btn btn-primary" id="sl-new" onclick="newSoulseek()">Create an account for me</button>
+    </div>
+    <p>Or enter the account you have (any free name and password also works: the account is created on first login).</p>
     <label class="f">Soulseek username<input type="text" id="sl-user" autocomplete="off" autocapitalize="none" required></label>
     <label class="f">Password<input type="password" id="sl-pass" autocomplete="new-password"></label>
     <div class="setup-msg" id="sl-msg"></div>
     <div class="row">
       <button type="button" class="btn btn-ghost" onclick="go(1)">Skip for now</button>
-      <button type="submit" class="btn btn-primary" id="sl-btn">Connect</button>
+      <button type="submit" class="btn btn-ghost" id="sl-btn">Connect</button>
     </div>
   </form>
 
@@ -133,6 +137,28 @@ async function connectSoulseek(e) {
   } catch { msg('sl-msg', 'Network error', 'err'); }
   btn.disabled = false;
   return false;
+}
+
+async function newSoulseek() {
+  const btn = document.getElementById('sl-new');
+  btn.disabled = true;
+  msg('sl-msg', 'Creating a Soulseek account…');
+  try {
+    const {ok, d} = await api('POST', '/api/settings/soulseek/new');
+    if (ok) {
+      document.getElementById('sl-user').value = d.username;
+      const pass = document.getElementById('sl-pass');
+      pass.type = 'text'; pass.value = d.password;
+      msg('sl-msg', '✓ Account created and connected. Name: ' + d.username + ', password: ' + d.password +
+          '. Grail keeps it in Settings; note it down if you want to use it elsewhere.', 'ok');
+      btn.textContent = 'Continue';
+      btn.onclick = () => go(1);
+      btn.disabled = false;
+      return;
+    }
+    msg('sl-msg', d.error || 'Could not create an account', 'err');
+  } catch { msg('sl-msg', 'Network error', 'err'); }
+  btn.disabled = false;
 }
 
 async function saveYoutube() {

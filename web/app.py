@@ -177,6 +177,12 @@ def _auto_scan_library() -> None:
 
 threading.Thread(target=_auto_scan_library, daemon=True).start()
 
+# Inbox: music dropped into the inbox folder or uploaded is filed like a
+# download (inbox.py).
+from inbox import inbox as _inbox, safe_relative as _inbox_rel, is_audio as _inbox_audio
+_inbox.on_track_added = lambda beets_id: _lyrics_service.after_download(beets_id, "")
+_inbox.start(_loop)
+
 # Listen to every track once, in the background (sound.py): "Similar tracks"
 # and the radio go by how tracks sound and their mood.
 import sound as _sound
@@ -2258,6 +2264,50 @@ def settings_page():
     return render_template("settings.html")
 
 
+# ── Inbox / upload ───────────────────────────────────────────────────────────
+
+@app.route("/inbox")
+def inbox_page():
+    return render_template("inbox.html")
+
+
+@app.route("/api/inbox")
+def api_inbox():
+    st = _inbox.status()
+    names = {u["id"]: u["username"] for u in accounts.list_users()} if g.user else {}
+    for e in st["log"]:
+        e["by"] = names.get(e.get("user_id")) if e.get("user_id") else None
+    if not (g.user and g.user["is_admin"]):
+        st["folder"] = None
+    return jsonify(st)
+
+
+@app.route("/api/inbox/upload", methods=["POST"])
+def api_inbox_upload():
+    """One file per request (the page sends them one by one), with its
+    relative path, so a whole folder keeps its albums together. `batch`
+    groups the files of one upload into one folder."""
+    if not g.user:
+        return _err("Not signed in", 401)
+    f = request.files.get("file")
+    if not f:
+        return _err("No file", 400)
+    rel = _inbox_rel(request.form.get("path") or f.filename or "")
+    if rel is None:
+        return _err("Bad file name", 400)
+    if not _inbox_audio(rel):
+        return _err("Not a music file", 415)
+    folder = _inbox.upload_folder(g.user["username"], g.user["id"], request.form.get("batch") or "")
+    dest = _inbox.save_upload(folder, rel, f.stream)
+    return jsonify({"ok": True, "name": dest.name})
+
+
+@app.route("/api/inbox/scan", methods=["POST"])
+def api_inbox_scan():
+    _inbox.wake()
+    return jsonify({"ok": True})
+
+
 @app.route("/api/server/info")
 def api_server_info():
     """What a client may offer on this server (the iPhone app hides YouTube
@@ -2338,6 +2388,25 @@ def api_settings_soulseek():
     if st["logged_in"]:
         settings.update({"soulseek_username": user, "soulseek_password": pw})
     return jsonify(st), (200 if st["logged_in"] else 400)
+
+
+@app.route("/api/settings/soulseek/new", methods=["POST"])
+@_admin_only
+def api_settings_soulseek_new():
+    """Create a Soulseek account for this server and log in with it. The
+    login is kept in settings, and the password is sent back once so the
+    person can note it."""
+    from downloader import slskd_admin
+    if settings.from_env("soulseek_username"):
+        return _err("The Soulseek login is set by the environment (SLSKD_SLSK_USERNAME); change it there")
+    try:
+        st = slskd_admin.new_account()
+    except slskd_admin.SlskdError as exc:
+        return _err(str(exc), 502)
+    if not st.get("logged_in"):
+        return jsonify(st), 400
+    settings.update({"soulseek_username": st["username"], "soulseek_password": st["password"]})
+    return jsonify(st)
 
 
 def _delete_tracks(ids: list[int]) -> tuple[list[int], list[str]]:

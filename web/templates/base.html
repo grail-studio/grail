@@ -42,6 +42,11 @@
         <path d="M3 3h7v18H3z"/><path d="M14 3h7v18h-7z"/>
       </svg><span>Library</span>
     </a></li>
+    <li><a href="/inbox" class="nav-link {% if request.path == '/inbox' %}active{% endif %}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>
+      </svg><span>Add music</span>
+    </a></li>
     <li><a href="/peers" class="nav-link {% if request.path.startswith('/peers') %}active{% endif %}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>

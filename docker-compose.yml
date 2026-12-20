@@ -18,9 +18,11 @@ services:
     environment:
       SLSKD_URL: http://slskd:5030
       TZ: ${TZ:-UTC}
+      INBOX_DIR: /inbox
     volumes:
       - ${MUSIC_DIR:-./music}:/music      # your library: downloads land here, existing music is read from here
       - ${DATA_DIR:-./data}:/data          # database, settings.yml, caches
+      - ${INBOX_DIR:-./inbox}:/inbox       # drop music here: Grail identifies, tags and files it
       - downloads:/downloads               # slskd's downloads, before they are tagged and filed
       - shared:/shared                     # what you choose to share on Soulseek (hardlinks)
       - finder:/finder                     # a key shared with the speaker finder below

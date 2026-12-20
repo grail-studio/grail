@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Add music — Grail{% endblock %}
+
+{% block content %}
+<style>
+  .ib-drop { border: 2px dashed var(--border); border-radius: 14px; padding: 34px 18px; text-align: center;
+    color: var(--text-muted); transition: border-color .15s, background .15s; }
+  .ib-drop.over { border-color: var(--accent, #e46a87); background: rgba(228,106,135,.06); }
+  .ib-drop strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 6px; }
+  .ib-drop .st-actions { justify-content: center; margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .ib-help { color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+  .ib-help code { font-size: 12px; }
+  .ib-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin: 12px 0 4px; }
+  .ib-bar > div { height: 100%; width: 0; background: var(--accent, #e46a87); transition: width .2s; }
+  .ib-up { font-size: 13px; color: var(--text-muted); }
+  .ib-list { list-style: none; margin: 0; padding: 0; }
+  .ib-list li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 9px 0;
+    border-top: 1px solid var(--border); font-size: 14px; }
+  .ib-list li:first-child { border-top: none; }
+  .ib-chip { grid-row: span 2; align-self: start; font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    white-space: nowrap; border: 1px solid var(--border); }
+  .ib-chip.added { color: var(--green, #6fbf73); border-color: currentColor; }
+  .ib-chip.duplicate { color: var(--text-muted); }
+  .ib-chip.blocked, .ib-chip.failed { color: var(--red, #e05a5a); border-color: currentColor; }
+  .ib-what { overflow: hidden; text-overflow: ellipsis; }
+  .ib-sub { color: var(--text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ib-now { font-size: 13px; margin: 4px 0 10px; }
+</style>
+
+<div class="admin-page">
+  <h1>Add music</h1>
+
+  <div class="admin-section">
+    <div class="ib-drop" id="ib-drop">
+      <strong>Drop music files or folders here</strong>
+      Whole albums are welcome: Grail identifies each track, tags it, adds the cover and files it into the library.
+      <div class="st-actions">
+        <button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById('ib-files').click()">Choose files</button>
+        <button class="btn btn-sm" type="button" onclick="document.getElementById('ib-folder').click()">Choose a folder</button>
+      </div>
+      <input type="file" id="ib-files" multiple hidden
+             accept=".mp3,.flac,.m4a,.aac,.alac,.ogg,.oga,.opus,.ape,.wv,.wav,.aiff,.aif,.webm,audio/*">
+      <input type="file" id="ib-folder" webkitdirectory directory multiple hidden>
+    </div>
+    <div id="ib-progress" hidden>
+      <div class="ib-bar"><div id="ib-bar"></div></div>
+      <div class="ib-up" id="ib-up"></div>
+    </div>
+    <p class="ib-help" id="ib-folder-help" hidden></p>
+  </div>
+
+  <div class="admin-section">
+    <h2>Recently</h2>
+    <div class="ib-now" id="ib-now"></div>
+    <ul class="ib-list" id="ib-log"></ul>
+  </div>
+</div>
+
+<script>
+(function () {
+  const AUDIO = /\.(mp3|flac|m4a|aac|alac|ogg|oga|opus|ape|wv|wav|aiff?|webm)$/i;
+  const drop = document.getElementById('ib-drop');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // ── picking files ──────────────────────────────────────────────────
+  document.getElementById('ib-files').onchange = e => send([...e.target.files].map(f => ({file: f, path: f.name})));
+  document.getElementById('ib-folder').onchange = e => send([...e.target.files].map(f => ({file: f, path: f.webkitRelativePath || f.name})));
+
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', async e => {
+    const items = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    if (!items.length) return send([...e.dataTransfer.files].map(f => ({file: f, path: f.name})));
+    const out = [];
+    for (const it of items) await walk(it, '', out);
+    send(out);
+  });
+
+  function walk(entry, prefix, out) {
+    return new Promise(resolve => {
+      if (entry.isFile) {
+        entry.file(f => { out.push({file: f, path: prefix + f.name}); resolve(); }, () => resolve());
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader(), all = [];
+        const more = () => reader.readEntries(async batch => {
+          if (batch.length) { all.push(...batch); more(); return; }
+          for (const c of all) await walk(c, prefix + entry.name + '/', out);
+          resolve();
+        }, () => resolve());
+        more();
+      } else resolve();
+    });
+  }
+
+  // ── sending, one file at a time, two at once ───────────────────────
+  let busy = false;
+  async function send(list) {
+    list = list.filter(x => AUDIO.test(x.file.name));
+    if (!list.length) { alert('No music files there.'); return; }
+    if (busy) { alert('Still sending the last batch.'); return; }
+    busy = true;
+    const batch = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const total = list.reduce((n, x) => n + x.file.size, 0);
+    const done = new Array(list.length).fill(0);
+    let i = 0, ok = 0, failed = 0;
+    const box = document.getElementById('ib-progress'), bar = document.getElementById('ib-bar'), up = document.getElementById('ib-up');
+    box.hidden = false;
+    window.onbeforeunload = () => 'Music is still being sent.';
+    const show = () => {
+      const sent = done.reduce((a, b) => a + b, 0);
+      bar.style.width = (100 * sent / Math.max(total, 1)).toFixed(1) + '%';
+      up.textContent = `Sending ${ok + failed} of ${list.length} files · ${(sent / 1048576).toFixed(0)} of ${(total / 1048576).toFixed(0)} MB`
+        + (failed ? ` · ${failed} failed` : '');
+    };
+    const worker = async () => {
+      while (i < list.length) {
+        const k = i++;
+        try { await one(list[k], batch, p => { done[k] = p; show(); }); ok++; done[k] = list[k].file.size; }
+        catch (err) { failed++; console.warn(list[k].path, err); }
+        show();
+      }
+    };
+    show();
+    await Promise.all([worker(), worker()]);
+    window.onbeforeunload = null;
+    busy = false;
+    up.textContent = `Sent ${ok} file${ok === 1 ? '' : 's'}` + (failed ? `, ${failed} failed` : '') + '. Grail is filing them now; results show below.';
+    fetch('/api/inbox/scan', {method: 'POST'});
+    refresh();
+  }
+
+  function one(item, batch, progress) {
+    return new Promise((resolve, reject) => {
+      const fd = new FormData();
+      fd.append('batch', batch);
+      fd.append('path', item.path);
+      fd.append('file', item.file, item.file.name);
+      const x = new XMLHttpRequest();
+      x.open('POST', '/api/inbox/upload');
+      x.upload.onprogress = e => progress(e.loaded);
+      x.onload = () => x.status < 300 ? resolve() : reject(x.status);
+      x.onerror = () => reject('network');
+      x.send(fd);
+    });
+  }
+
+  // ── what happened ──────────────────────────────────────────────────
+  const LABEL = {added: 'Added', duplicate: 'Already had', blocked: 'Not added', failed: 'Failed'};
+  async function refresh() {
+    let st;
+    try { st = await (await fetch('/api/inbox')).json(); } catch { return; }
+    const now = document.getElementById('ib-now');
+    now.textContent = st.current ? `Filing ${st.current}` + (st.waiting > 1 ? ` · ${st.waiting - 1} more waiting` : '')
+                    : st.waiting ? `${st.waiting} file${st.waiting === 1 ? '' : 's'} arriving…` : '';
+    if (st.folder) {
+      const h = document.getElementById('ib-folder-help');
+      h.hidden = false;
+      h.innerHTML = `Or copy music straight into the inbox folder on the server (<code>${esc(st.folder)}</code>; with Docker, the <code>inbox</code> folder next to <code>docker-compose.yml</code>). What can't be added is moved to its <code>_Not added</code> folder, never deleted.`;
+    }
+    const log = document.getElementById('ib-log');
+    if (!st.log.length) { log.innerHTML = '<li class="ib-sub" style="display:block">Nothing yet.</li>'; return; }
+    log.innerHTML = st.log.map(e => {
+      const what = e.title ? `${esc(e.artist)} — ${esc(e.title)}` : esc(e.file);
+      const when = new Date(e.at * 1000).toLocaleString([], {dateStyle: 'short', timeStyle: 'short'});
+      const sub = e.status === 'added' ? (e.album ? esc(e.album) + ' · ' : '') + (e.quality && e.quality !== 'OK full-range' ? esc(e.quality) + ' · ' : '')
+                : e.message ? esc(e.message) + ' · ' : '';
+      return `<li><span class="ib-chip ${esc(e.status)}">${LABEL[e.status] || esc(e.status)}</span>
+        <span class="ib-what">${what}</span>
+        <span class="ib-sub">${sub}${when}${e.by ? ' · ' + esc(e.by) : ''}</span></li>`;
+    }).join('');
+  }
+  refresh();
+  setInterval(refresh, 4000);
+})();
+</script>
+{% endblock %}

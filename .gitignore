@@ -22,3 +22,4 @@ ios/GrailCard/Info.plist
 
 # Your own signing settings for the iOS app
 ios/Config/Local.xcconfig
+inbox/

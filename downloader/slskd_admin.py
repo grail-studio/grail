@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import secrets
 import time
 import urllib.error
 import urllib.request
@@ -119,6 +120,31 @@ def apply_login(username: str, password: str, wait: float = 15) -> dict:
             break
     if not st["logged_in"]:
         st["error"] = _login_error() or "Could not log in to Soulseek (check the username and password)"
+    return st
+
+
+_TAKEN = "Wrong password for this Soulseek account"
+_NAME_CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
+
+
+def new_account(tries: int = 4) -> dict:
+    """Make up a Soulseek account and log slskd in with it.
+
+    Soulseek has no sign-up: logging in with a name nobody has creates the
+    account with that password. A name someone already has answers "invalid
+    password", and then another name is tried. Returns status() with the
+    `password` added on success, or with `error`."""
+    st: dict = {}
+    for _ in range(tries):
+        user = "grail_" + "".join(secrets.choice(_NAME_CHARS) for _ in range(7))
+        password = secrets.token_urlsafe(12)
+        st = apply_login(user, password)
+        if st.get("logged_in"):
+            st["username"] = user
+            st["password"] = password
+            return st
+        if not (st.get("error") or "").startswith(_TAKEN):
+            break
     return st
 
 
