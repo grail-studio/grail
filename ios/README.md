@@ -49,39 +49,84 @@ something differs from these steps, follow SideStore's docs and its Discord.
 2. On the computer, install **iloader**
    (<https://iloader.app>; on Windows also iTunes, on Linux usbmuxd).
 3. Connect the iPhone by cable and trust the computer. In iloader sign in with
-   your Apple ID, choose the phone and **Install SideStore (Stable)**.
+   your Apple ID, choose the phone and **Install SideStore (Nightly)**. The
+   stable 0.6.x can't read the phone's UDID ("SideStore could not determine
+   this device's UDID"); its developers point to Nightly.
 4. On the iPhone: **Settings → General → VPN & Device Management** → your
    Apple ID → **Trust** (on iOS 18: **Allow & Restart**), then
    **Settings → Privacy & Security → Developer Mode** → on. The phone restarts.
-5. Connect SideStore to WireGuard:
+5. Pairing file: in iloader **Manage Pairing File** → **Place** next to
+   SideStore. Then in SideStore → **Settings → Pairing File**, touch and hold
+   **Remote Pairing File** → **Set as Preferred**, and reopen SideStore.
+   (Preferred Protocol showing *None* means SideStore uses neither file.)
+6. Connect SideStore to WireGuard:
    - SideStore → **Settings → User Customizations → Export WireGuard Config**;
      import the file in WireGuard and turn the tunnel on.
    - SideStore → **Settings → User Customizations → EMProxy (WireGuard)
      Server** → on. Close and reopen SideStore, then **Settings → Developer
      Options → Start EMProxy**.
-6. Sign in to SideStore with the same Apple ID. In **My Apps**, tap the
+7. Sign in to SideStore with the same Apple ID. In **My Apps**, tap the
    **7 DAYS** button next to SideStore once.
 
 The WireGuard tunnel has to be on whenever SideStore installs, updates or
 refreshes apps. (Got LocalDevVPN before it was removed? It still works:
 App Store → your purchases.)
 
+#### If signing in fails
+
+SideStore signs in through an *anisette* server, and Apple has been changing
+what it accepts. What worked in December 2026:
+
+- **-1001 (timed out) / "Could not reach servers"**: the server list or the
+  server is unreachable from your network (some ISPs block shared Cloudflare
+  addresses, e.g. during football in Spain). In **Settings → Anisette
+  Servers**, set the catalog (**Edit**) to
+  `https://raw.githubusercontent.com/SideStore/anisette-servers/main/servers.json`,
+  pick **SideStore (New)** and turn **Enable Auto Rotation** off.
+  **User Customizations → On-Device Anisette** stays off.
+- **503 from Apple**: **Settings → User Customizations → Anisette Client
+  Configuration** → **Remote Server Sync → Fetch → Save as Overrides**; set
+  **Client Info** to
+
+  ```
+  <MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>
+  ```
+
+  → **Save Overrides**; then **Reset adi.pb** with *Keep header
+  customizations* checked, and reopen SideStore.
+- **"No valid pairing file"** after signing in: step 5 again, the tunnel on,
+  then **Retry**.
+
+The longer guide, with more cases:
+<https://github.com/SideStore/SideStore/issues/1790>.
+
 ### 2. Grail
 
-1. In SideStore → **Sources** → **+**, add
+1. With the tunnel on: SideStore → **Sources** tab → **+**, add
 
    ```
    https://github.com/grail-studio/grail/releases/latest/download/apps.json
    ```
 
-   (a fork: its own address instead) and install Grail from it.
+   (a fork: its own address instead), open it and tap **FREE** next to Grail.
    New releases then show up in SideStore as updates.
-
-   Or download `Grail.ipa` from the
-   [latest release](https://github.com/grail-studio/grail/releases/latest)
-   and open it in SideStore with **+** under **My Apps**.
-2. Open Grail, enter your server's address and sign in (see
+2. Asked about the app's extension (the lock-screen card): **Keep App
+   Extensions (Register App ID for Each Extension)**.
+3. Open Grail, enter your server's address and sign in (see
    [First start](#first-start)).
+
+Install from the source, not with **+** under **My Apps** and a link to the
+`.ipa`: SideStore Nightly then takes the bundle ID from the file name and the
+install fails ("bundle ID does not match", "Failed to set app extension
+placeholders"). A downloaded `Grail.ipa` picked from Files with that **+**
+works.
+
+If it fails:
+
+- **Archive appears to be corrupt**: the download broke off on the way; tap
+  **FREE** again.
+- **MinimuxerError 35**: the tunnel stalled. Turn the WireGuard tunnel off and
+  on, **Start EMProxy**, try again; if it stays, restart the iPhone.
 
 ### Keeping it working
 
