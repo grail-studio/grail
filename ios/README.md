@@ -30,20 +30,57 @@ reachable the app syncs the library, streams, and gets new music.
 
 Each release has a ready `Grail.ipa`, built by GitHub Actions
 ([.github/workflows/ios.yml](../.github/workflows/ios.yml)). It is unsigned:
-[SideStore](https://sidestore.io) (or [AltStore](https://altstore.io)) signs it
-on the phone with your own Apple ID, a free one works.
+[SideStore](https://sidestore.io) signs it on the phone with your own Apple
+ID, a free one works. You need an iPhone with iOS 17 or newer, and a computer
+(Windows, macOS or Linux) once, to put SideStore on the phone.
 
-1. Set up SideStore once, following <https://docs.sidestore.io>.
-2. In SideStore → **Sources** → **+**, add
-   `https://github.com/grail-studio/grail/releases/latest/download/apps.json`
-   (a fork: its own address instead), and install Grail from it.
-   New releases then show up as updates.
+### 1. SideStore (once)
 
-   Or download `Grail.ipa` from the latest release and open it in SideStore
-   with **+** under **My Apps**.
+The short version of <https://docs.sidestore.io/docs/installation/install>;
+if something differs there, follow the docs.
 
-With a free Apple ID SideStore refreshes the signature every 7 days on its
-own; open SideStore now and then so it can.
+1. On the iPhone, install **LocalDevVPN** from the App Store, open it and
+   tap **Connect** (allow the VPN configuration when asked). SideStore needs
+   it on whenever it installs, updates or refreshes apps.
+2. On the computer, install **iloader** from <https://iloader.app>
+   (on Windows also iTunes; on Linux usbmuxd).
+3. Connect the iPhone by cable and trust the computer. In iloader sign in with
+   your Apple ID, choose the phone and **Install SideStore (Stable)**.
+4. On the iPhone: **Settings → General → VPN & Device Management** → your
+   Apple ID → **Trust** (on iOS 18: **Allow & Restart**).
+5. **Settings → Privacy & Security → Developer Mode** → on. The phone restarts.
+6. With LocalDevVPN connected, open SideStore and sign in with the same Apple
+   ID. In **My Apps**, tap the **7 DAYS** button next to SideStore once.
+
+### 2. Grail
+
+1. In SideStore → **Sources** → **+**, add
+
+   ```
+   https://github.com/grail-studio/grail/releases/latest/download/apps.json
+   ```
+
+   (a fork: its own address instead) and install Grail from it.
+   New releases then show up in SideStore as updates.
+
+   Or download `Grail.ipa` from the
+   [latest release](https://github.com/grail-studio/grail/releases/latest)
+   and open it in SideStore with **+** under **My Apps**.
+2. Open Grail, enter your server's address and sign in (see
+   [First start](#first-start)).
+
+### Keeping it working
+
+- A free Apple ID signs apps for **7 days**. SideStore refreshes them in the
+  background when LocalDevVPN is connected; open SideStore now and then (or
+  tap the days counter) to make sure. An expired app just won't open until
+  it is refreshed; nothing on it is lost.
+- A free Apple ID allows **3 apps at a time** (SideStore is one of them) and
+  10 new app IDs a week. Grail and its lock-screen card take two of those IDs.
+- After updating or resetting the iPhone, SideStore may need a new pairing
+  file: <https://docs.sidestore.io/docs/advanced/pairing-file>.
+- A paid Apple Developer account removes the limits (a year instead of 7
+  days).
 
 For maintainers: pushing a tag like `v1.2.0` makes a release with the app;
 every push to `main` that changes `ios/` makes a test build, downloadable from
