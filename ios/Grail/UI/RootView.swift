@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 struct RootView: View {
     @EnvironmentObject private var connectivity: Connectivity
@@ -10,14 +9,6 @@ struct RootView: View {
     /// Height of the recorder at the bottom; every tab keeps that much room
     /// at the end of its lists so the last rows can scroll above it.
     @State private var deckHeight: CGFloat = 0
-
-    /// How far the recorder reaches into the bottom safe area.
-    @MainActor private static var sinkIntoHomeArea: CGFloat {
-        let bottom = UIApplication.shared.connectedScenes
-            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom }
-            .first ?? 0
-        return min(18, max(0, bottom - 16))
-    }
 
     private var selection: Binding<AppTab> {
         Binding(get: { router.tab }, set: { router.tapped($0) })
@@ -46,7 +37,7 @@ struct RootView: View {
         // tab bar is hidden (GrailStack). It floats over the tabs; each tab
         // reserves its height (GrailStack), because a safe-area inset on the
         // TabView itself does not reach the lists inside the tabs.
-        .environment(\.deckHeight, max(0, deckHeight - Self.sinkIntoHomeArea))
+        .environment(\.deckHeight, deckHeight)
         .overlay(alignment: .bottom) {
             RecorderDeck(selection: selection)
                 .background(GeometryReader { g in
@@ -54,12 +45,6 @@ struct RootView: View {
                         .onAppear { deckHeight = g.size.height }
                         .onChange(of: g.size.height) { _, h in deckHeight = h }
                 })
-                // Lower into the home-indicator area, which is otherwise left
-                // as an empty strip of deck under the keys; the keys still end
-                // above the indicator. An offset, not padding: it moves the deck
-                // without changing its layout, so the height measured above
-                // can't feed back into it (padding here froze the tabs in 0.1.3).
-                .offset(y: Self.sinkIntoHomeArea)
         }
         .overlay(alignment: .top) {
             VStack(spacing: 6) { MessageBanner(); FoundBanner() }
