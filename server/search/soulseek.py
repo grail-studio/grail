@@ -904,8 +904,14 @@ class SoulseekSearcher:
         # Poll until the browse completes
         deadline = asyncio.get_running_loop().time() + timeout
         while asyncio.get_running_loop().time() < deadline:
+            # The first browse of someone fetches their whole share list from
+            # them, which takes longer than the session's search timeout: the
+            # page used to show an error and only a reload (slskd had it by
+            # then) worked.
+            left = max(5.0, deadline - asyncio.get_running_loop().time())
             try:
-                async with session.get(config.slskd.endpoint(f"/users/{username}/browse")) as resp:
+                async with session.get(config.slskd.endpoint(f"/users/{username}/browse"),
+                                       timeout=aiohttp.ClientTimeout(total=left)) as resp:
                     if not resp.ok:
                         await asyncio.sleep(2)
                         continue
@@ -933,6 +939,8 @@ class SoulseekSearcher:
                             # Complete but no dirs — user has no shares
                             logger.info("Browse %s: complete but empty", username)
                             return []
+            except asyncio.TimeoutError:
+                continue
             except aiohttp.ClientError as exc:
                 logger.error("Browse poll error for %s: %s", username, exc)
                 break

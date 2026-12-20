@@ -35,9 +35,12 @@
           <option value="">Added by: everyone</option>
         </select>
         Sort
-        <select class="select-sm" onchange="setTracksSort(this.value)" style="margin-left:4px">
+        <select class="select-sm" id="lib-tracks-sort" onchange="setTracksSort(this.value)" style="margin-left:4px">
+          <option value="added">Recently added</option>
+          <option value="title">Title</option>
           <option value="artist">Artist</option>
-          <option value="newest">Recently added</option>
+          <option value="album">Album</option>
+          <option value="year">Year</option>
         </select>
       </div>
     </div>
@@ -50,10 +53,11 @@
       <span class="lib-albums-count" id="lib-albums-count"></span>
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted)">
         Sort
-        <select class="select-sm" onchange="loadAlbums(this.value)" style="margin-left:4px">
-          <option value="alphabeticalByName">A–Z</option>
-          <option value="newest">Recently added</option>
-          <option value="byYear">By year</option>
+        <select class="select-sm" id="lib-albums-sort" onchange="setAlbumsSort(this.value)" style="margin-left:4px">
+          <option value="added">Recently added</option>
+          <option value="title">Title</option>
+          <option value="artist">Artist</option>
+          <option value="year">Year</option>
         </select>
       </div>
     </div>

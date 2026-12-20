@@ -14,6 +14,19 @@
   {% endif %}
 {% endfor %}
 
+<div class="slsk-offline-banner" hidden>
+  <span>Soulseek isn't connected, so peers can't be browsed or downloaded from.</span>
+  <a class="btn btn-primary btn-sm" href="/settings">Connect Soulseek</a>
+</div>
+<script>
+fetch('/api/settings/sources').then(r => r.json()).then(d => {
+  const off = d.sources && d.sources.soulseek === false;
+  if (!(d.soulseek && d.soulseek.connected) || off) document.querySelectorAll('.slsk-offline-banner').forEach(b => {
+    if (off) b.querySelector('span').textContent = 'Soulseek is turned off in Settings.';
+    b.hidden = false;
+  });
+}).catch(() => {});
+</script>
 <div class="pr-page">
 
   <!-- Page head: title + filter -->

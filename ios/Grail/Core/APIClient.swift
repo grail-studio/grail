@@ -250,6 +250,13 @@ final class APIClient {
         return try JSONDecoder().decode(Answer.self, from: data).state
     }
 
+    /// "This phone is here" (every few seconds while the app is open or
+    /// playing): the web then lists it and can move the music to it.
+    struct Heartbeat: Decodable { let active: Bool? }
+    func heartbeat(_ body: [String: Any]) async throws -> Heartbeat {
+        try JSONDecoder().decode(Heartbeat.self, from: try await request("/api/player/heartbeat", method: "POST", json: body, timeout: 6))
+    }
+
     func playerState(room: String = "me") async throws -> PlayerSnapshot {
         try await get("/api/player/state?room=\(room)", as: PlayerSnapshot.self, timeout: 5)
     }

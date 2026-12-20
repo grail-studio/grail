@@ -23,7 +23,7 @@ function libTab(name, btn) {
     if (hadQuery || !document.getElementById('lib-tracks').children.length) loadAllTracks();
   }
   if (name === 'albums') {
-    if (!_allAlbumsCache.length) loadAlbums('alphabeticalByName');
+    if (!_allAlbumsCache.length) loadAlbums();
     else if (hadQuery) _renderAlbumsGrid(_allAlbumsCache);
   }
   if (name === 'artists') {
@@ -69,7 +69,44 @@ function _renderChunked(el, items, htmlFn, {first = 50, step = 50, after = null}
 
 // ── All Tracks ────────────────────────────────────────────────────────────────
 
-let _tracksSort = 'artist';
+// The same sorts as the app (Recently added, Title, Artist, Album, Year), done
+// here on the loaded list; the choice is remembered on this device.
+let _tracksSort = (() => { try { return localStorage.getItem('grail_tracks_sort') || 'added'; } catch { return 'added'; } })();
+let _albumsSort = (() => { try { return localStorage.getItem('grail_albums_sort') || 'added'; } catch { return 'added'; } })();
+const _cmp = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, {sensitivity: 'base', numeric: true});
+
+function _sortTracks(list, sort) {
+  const t = list.slice();
+  const num = x => Number(x) || 0;
+  const added = x => Date.parse(x) || num(x);
+  switch (sort) {
+    case 'title': return t.sort((a, b) => _cmp(a.title, b.title));
+    case 'artist': return t.sort((a, b) => _cmp(a.artist, b.artist) || _cmp(a.album, b.album) || num(a.disc) - num(b.disc) || num(a.track) - num(b.track));
+    case 'album': return t.sort((a, b) => _cmp(a.album, b.album) || num(a.disc) - num(b.disc) || num(a.track) - num(b.track));
+    case 'year': return t.sort((a, b) => num(b.year) - num(a.year) || added(b.added) - added(a.added));
+    default: return t.sort((a, b) => added(b.added) - added(a.added));
+  }
+}
+
+function _sortAlbums(list, sort) {
+  const a = list.slice();
+  const num = x => Number(x) || 0;
+  switch (sort) {
+    case 'title': return a.sort((x, y) => _cmp(x.title || x.name, y.title || y.name));
+    case 'artist': return a.sort((x, y) => _cmp(x.artist, y.artist) || num(x.year) - num(y.year));
+    case 'year': return a.sort((x, y) => num(y.year) - num(x.year));
+    default: return a;   // the server's "newest" order
+  }
+}
+
+let _albumsNewest = [];   // as the server sends them: newest first
+
+function setAlbumsSort(sort) {
+  _albumsSort = sort;
+  try { localStorage.setItem('grail_albums_sort', sort); } catch {}
+  if (_albumsNewest.length) { _allAlbumsCache = _sortAlbums(_albumsNewest, sort); _renderAlbumsGrid(_allAlbumsCache); }
+  else loadAlbums();
+}
 let _tracksAddedBy = '';      // '' = everyone, 'none' = untagged, else a user id
 let _tracksOfflineOnly = false;
 let _allTracksCache = [];
@@ -77,7 +114,9 @@ let _shownTracks = [];        // exactly what the list shows right now — Play 
 
 function setTracksSort(sort) {
   _tracksSort = sort;
-  loadAllTracks();
+  try { localStorage.setItem('grail_tracks_sort', sort); } catch {}
+  if (_allTracksCache.length) { _allTracksCache = _sortTracks(_allTracksCache, sort); _renderAllTracks(); }
+  else loadAllTracks();
 }
 
 async function loadAllTracks(reset = true) {
@@ -89,14 +128,16 @@ async function loadAllTracks(reset = true) {
     // Load all tracks in batches
     let all = [], offset = 0;
     while (true) {
-      const r = await fetch(`/api/beets/songs/all?count=500&offset=${offset}&sort=${_tracksSort}`);
+      const r = await fetch(`/api/beets/songs/all?count=500&offset=${offset}&sort=artist`);
       const batch = await r.json();
       if (!batch.length) break;
       all = all.concat(batch);
       offset += batch.length;
       if (batch.length < 500) break;
     }
-    _allTracksCache = all;
+    _allTracksCache = _sortTracks(all, _tracksSort);
+    const sel = document.getElementById('lib-tracks-sort');
+    if (sel) sel.value = _tracksSort;
     await _refreshOfflineIds();      // so the ⤓ marks are right from the first paint
     _renderAllTracks();
   } catch { el.innerHTML = '<div class="placeholder-msg">Load failed</div>'; }
@@ -183,13 +224,16 @@ function _albumCardHtml(a, navOnclick) {
 
 let _allAlbumsCache = [];
 
-async function loadAlbums(sort) {
+async function loadAlbums() {
   const el = document.getElementById('lib-albums');
   _setDrill(el, false);
   el.innerHTML = '<div class="placeholder-msg">Loading…</div>';
+  const sel = document.getElementById('lib-albums-sort');
+  if (sel) sel.value = _albumsSort;
   try {
-    const r = await fetch(`/api/beets/albums?sort=${sort}`);
-    _allAlbumsCache = await r.json();
+    const r = await fetch('/api/beets/albums?sort=newest');
+    _albumsNewest = await r.json();
+    _allAlbumsCache = _sortAlbums(_albumsNewest, _albumsSort);
     _renderAlbumsGrid(_allAlbumsCache);
   } catch { el.innerHTML = '<div class="placeholder-msg">Load failed</div>'; }
 }
@@ -230,7 +274,7 @@ async function showAlbumTracks(albumId, albumName) {
   _setDrill(el, true);
   el.innerHTML = `
     <div class="lib-album-back">
-      <button class="btn btn-ghost btn-sm" onclick="loadAlbums('alphabeticalByName')">← Albums</button>
+      <button class="btn btn-ghost btn-sm" onclick="loadAlbums()">← Albums</button>
       <h3>${escHtml(albumName)}</h3>
       <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">▶ Play all</button>
       <button class="btn btn-sm btn-ghost" onclick="_playAlbum(${albumId}, true)">⇄ Shuffle</button>

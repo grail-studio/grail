@@ -113,7 +113,9 @@ def api_player_heartbeat():
 
     owner = user["id"] if user else None
     mine = [d for d in _devices.values() if d.get("user_id") == owner]
-    out = {"peer_count": len(mine)}
+    # Whether this device is the one that should be playing: the app takes the
+    # music when another device moves it here ("Play on iPhone" on the web).
+    out = {"peer_count": len(mine), "active": dev_id == room.get_active_device_id()}
     if user:
         # Jam invitations ride along with the heartbeat every device already
         # sends every few seconds — no separate channel to keep open.

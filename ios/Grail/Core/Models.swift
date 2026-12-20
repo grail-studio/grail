@@ -136,8 +136,12 @@ struct PlayerSnapshot: Decodable {
     var room: String?
     var radioMode: Bool
     var radioSource: String?
+    /// Shuffle on for what's queued ahead (the server keeps it).
+    var shuffle: Bool
     /// Who put a track in the queue, by track id.
     var addedBy: [Int: String] = [:]
+    /// The radio's picks in the queue, by track id.
+    var radioIDs: Set<Int> = []
 
     private struct Signature: Decodable {
         let id: Int
@@ -147,7 +151,7 @@ struct PlayerSnapshot: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case queue, status, position, volume, rev, room
+        case queue, status, position, volume, rev, room, shuffle
         case radioMode = "radio_mode"
         case radioSource = "radio_source"
         case currentIdx = "current_idx"
@@ -160,6 +164,7 @@ struct PlayerSnapshot: Decodable {
         for s in (try? c.decode([Signature].self, forKey: .queue)) ?? [] {
             // The later copy wins: that's the one still to play.
             addedBy[s.id] = s.source == "radio" ? nil : s.by
+            if s.source == "radio" { radioIDs.insert(s.id) } else { radioIDs.remove(s.id) }
         }
         currentIdx = (try? c.decode(Int.self, forKey: .currentIdx)) ?? -1
         status = (try? c.decode(String.self, forKey: .status)) ?? "stopped"
@@ -170,6 +175,7 @@ struct PlayerSnapshot: Decodable {
         room = (try? c.decodeIfPresent(String.self, forKey: .room)) ?? nil
         radioMode = (try? c.decode(Bool.self, forKey: .radioMode)) ?? false
         radioSource = (try? c.decodeIfPresent(String.self, forKey: .radioSource)) ?? nil
+        shuffle = (try? c.decode(Bool.self, forKey: .shuffle)) ?? false
     }
 }
 

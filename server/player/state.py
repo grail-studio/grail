@@ -60,6 +60,9 @@ class PlayerState:
         self._volume: float = 1.0
         self._muted: bool = False
         self._radio_mode: bool = False
+        # Shuffle on: the ids of what was queued ahead, in the order before
+        # (to put it back when shuffle goes off); None when off.
+        self._shuffle_order: list | None = None
         # What the radio draws from (database.RADIO_SOURCES) and whose likes /
         # playlists that means — the person who last set it (in a shared
         # speaker room that's whoever picked the mode).
@@ -110,6 +113,8 @@ class PlayerState:
         self._volume = snap.get("volume", 1.0)
         self._muted = snap.get("muted", False)
         self._radio_mode = snap.get("radio_mode", False)
+        order = snap.get("shuffle_order")
+        self._shuffle_order = order if isinstance(order, list) else None
         src = snap.get("radio_source")
         self._radio_source = src if src in RADIO_SOURCES else "library"
         self._radio_user = snap.get("radio_user")
@@ -152,6 +157,7 @@ class PlayerState:
                 "radio_mode": self._radio_mode,
                 "radio_source": self._radio_source,
                 "radio_user": self._radio_user,
+                "shuffle_order": self._shuffle_order,
                 "active_device_id": self._active_device_id,
                 "played": self._played,
                 "radio_cycles": self._radio_cycles,
@@ -183,6 +189,7 @@ class PlayerState:
             "muted": self._muted,
             "radio_mode": self._radio_mode,
             "radio_source": self._radio_source,
+            "shuffle": self._shuffle_order is not None,
             "active_device_id": self._active_device_id,
             "seek_seq": self._seek_seq,
             "rev": self._rev,
@@ -408,6 +415,7 @@ class PlayerState:
                 keep = self._queue[self._current_idx] if 0 <= self._current_idx < len(self._queue) else None
                 self._queue = [keep] if keep else []
                 self._current_idx = 0 if keep else -1
+                self._shuffle_order = None
             elif cmd == "volume":
                 self._volume = max(0.0, min(1.0, float(kwargs.get("level", self._volume))))
             elif cmd == "mute":
@@ -419,7 +427,7 @@ class PlayerState:
                     user_id=kwargs.get("user_id"),
                 )
             elif cmd == "shuffle":
-                self._cmd_shuffle()
+                self._cmd_shuffle(kwargs.get("on"))
             elif cmd == "set_active":
                 self._active_device_id = kwargs.get("target_device_id") or None
             elif cmd == "claim":
@@ -513,6 +521,7 @@ class PlayerState:
         if not songs:
             return
         self._queue = [{**t, "_qsrc": "context"} for t in songs]
+        self._shuffle_order = None
         self._current_idx = next((i for i, t in enumerate(songs) if t.get("id") == want), 0)
         self._position = max(0.0, position)
         self._position_ts = _time.time()
@@ -647,17 +656,27 @@ class PlayerState:
                 self._status = "stopped"
         self._maybe_radio_fill()
 
-    def _cmd_shuffle(self) -> None:
-        """One-shot shuffle of the upcoming 'context' tracks only — leaves the
-        user's manually-queued tracks and radio fill exactly where they are."""
+    def _cmd_shuffle(self, on: bool | None = None) -> None:
+        """Shuffle on/off (a toggle without `on`) for what's queued ahead:
+        the playlist or album and what was added to the queue, never the
+        radio's picks (they stay last). Off puts it back in the order before;
+        anything added since goes after."""
         import random
+        if on is None:
+            on = self._shuffle_order is None
         before = self._queue[:self._current_idx + 1]
         after_all = self._queue[self._current_idx + 1:]
-        user_q  = [t for t in after_all if t.get("_qsrc") == "user"]
-        context = [t for t in after_all if t.get("_qsrc") == "context"]
-        radio   = [t for t in after_all if t.get("_qsrc") == "radio"]
-        random.shuffle(context)
-        self._queue = before + user_q + context + radio
+        mine = [t for t in after_all if t.get("_qsrc") != "radio"]
+        radio = [t for t in after_all if t.get("_qsrc") == "radio"]
+        if on:
+            if self._shuffle_order is None:
+                self._shuffle_order = [t.get("id") for t in mine]
+            random.shuffle(mine)
+        elif self._shuffle_order is not None:
+            rank = {tid: i for i, tid in enumerate(self._shuffle_order)}
+            mine.sort(key=lambda t: rank.get(t.get("id"), len(rank)))
+            self._shuffle_order = None
+        self._queue = before + mine + radio
 
     def _cmd_reorder(self, from_idx: int | None, to_idx: int | None) -> None:
         if from_idx is None or to_idx is None:

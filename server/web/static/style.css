@@ -2645,7 +2645,7 @@ a:hover { color: var(--linen); }
 @media (max-width: 768px) { .user-menu { left: 12px; right: 12px; bottom: calc(var(--player-h) + 70px); } }
 
 /* ── Admin page ────────────────────────────────────────────────────────────── */
-.admin-page { max-width: 820px; padding: 8px 4px 40px; }
+.admin-page { max-width: 820px; margin: 0 auto; padding: 8px 4px 40px; }
 .admin-page h1 { margin-bottom: 18px; }
 .admin-section { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 20px; }
 .admin-section h2 { font-size: 15px; margin-bottom: 12px; }
@@ -3079,3 +3079,9 @@ img.disc-artist-avatar { object-fit: cover; }
 }
 @media (max-width: 768px) { .disc-shelf-artists { grid-auto-columns: 100px; } }
 .disc-liked { color: var(--accent-h); }
+
+/* Peers: Soulseek isn't connected */
+.slsk-offline-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 14px;
+  border-radius: 12px; background: rgba(228,106,135,.12); border: 1px solid rgba(228,106,135,.4); font-size: 14px; }
+.slsk-offline-banner[hidden] { display: none; }
+.slsk-offline-banner span { flex: 1; min-width: 200px; }

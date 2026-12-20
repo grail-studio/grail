@@ -222,6 +222,14 @@ async def track(job_id: str, engine, manager, beets, artist: str, title: str, al
     if beets.track_exists(title, artist):
         _set(job_id, status="already", message="Already in the library")
         return
+    from search.engine import disabled_sources
+    off = disabled_sources()
+    if not youtube and "soulseek" in off and "youtube" not in off:
+        youtube = True   # Soulseek turned off: YouTube is the source there is
+    if ("youtube" if youtube else "soulseek") in off:
+        _set(job_id, status="not_found",
+             message=f"{'YouTube' if youtube else 'Soulseek'} is turned off in Settings")
+        return
     sources = ["youtube"] if youtube else ["soulseek"]
     results, ref = [], None
     # A Soulseek search sometimes comes back empty for no reason of its own
@@ -263,6 +271,10 @@ async def album(job_id: str, engine, manager, beets, artist: str, name: str, yea
     from search.album_match import album_reference, annotate_results
 
     if await _refused(job_id, artist):
+        return
+    from search.engine import disabled_sources
+    if "soulseek" in disabled_sources():
+        _set(job_id, status="not_found", message="Soulseek is turned off in Settings")
         return
     ref_task = asyncio.ensure_future(album_reference(artist, name))
     results = await engine._soulseek.search_album(artist=artist, album=name)

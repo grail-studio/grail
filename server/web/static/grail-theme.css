@@ -303,7 +303,7 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
 
 /* The playing tape in the bay: the cassette artwork with its reels turning. */
 .player-vinyl {
-  width: 76px; height: 50px; border-radius: 0;
+  width: 62px; height: 70px; border-radius: 0; cursor: pointer;
   background: none; box-shadow: none; overflow: visible;
   animation: none !important;
 }
@@ -326,24 +326,57 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
 /* ── Now Playing (phone) ─────────────────────────────────────────────────── */
 .player-sheet-inner { color: var(--text); }
 .player-sheet-art {
-  width: min(330px, 84vw); height: auto; aspect-ratio: 1 / 1.02;
+  width: min(360px, 84vw, 44vh); height: auto;
   border-radius: 0; background: none; box-shadow: none;
-  animation: none !important; display: block; position: relative;
+  animation: none !important; display: block; position: relative; cursor: pointer;
 }
 .player-sheet-art::after { display: none; }
-/* The case: the cover, or a label colour when there is none. */
-.player-sheet-art-label {
-  position: absolute; left: 13%; top: 0; width: 74%; height: auto; aspect-ratio: 1;
-  border-radius: 10px; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
-}
-.player-sheet-art-label img { border-radius: 8px; }
-.gcass-big {
-  position: absolute; left: 3%; width: 94%; bottom: 0;
-  transform: translateY(-8%);
-  transition: transform .55s cubic-bezier(.32,.72,0,1);
-  filter: drop-shadow(3px 4px 0 rgba(0,67,94,.55));
-}
-.player-sheet-art.playing .gcass-big { transform: translateY(0); }
+
+/* ── The deck, as in the app (CassetteDeck.swift): the cover on a cassette
+   case; while the music plays the cassette slides up out of the case and its
+   reels turn, and the tape winds from the left reel to the right one. Sizes
+   are shares of the case's width (cqw), so the same markup works in the
+   mini player and on Now Playing. */
+.gdeck { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.1188; container-type: inline-size; }
+.gdeck > span { position: absolute; display: block; }
+.gdeck-back, .gdeck-case { left: 0; width: 100%; bottom: 0; height: 57.2%; border-radius: 3.5cqw; }
+.gdeck-back { background: rgba(255,255,255,.08); box-shadow: 0 2cqw 4cqw -1cqw rgba(0,67,94,.25); }
+.gdeck-back::before { content: ''; position: absolute; inset: 2.5cqw; border-radius: 2.4cqw; border: 1px solid rgba(0,67,94,.16); }
+.gdeck-back i { position: absolute; top: 47.5%; width: 3cqw; height: 5.5cqw; transform: translate(-50%,-50%);
+  background: rgba(255,255,255,.4); border: 1px solid rgba(0,67,94,.25); border-radius: .6cqw; }
+.gdeck-back i:first-child { left: 31.7%; }
+.gdeck-back i:last-child { left: 68.4%; }
+.gdeck-cass { left: 5%; width: 90%; bottom: 1.56%; transition: bottom .55s cubic-bezier(.32,.72,0,1); }
+.playing .gdeck-cass { bottom: 47.81%; }
+.gdeck-cass .gcass { width: 100%; filter: drop-shadow(.6cqw .8cqw 0 rgba(0,67,94,.45)); }
+.gdeck-case { background: rgba(255,255,255,.12); overflow: hidden;
+  box-shadow: inset 0 0 0 1.5px rgba(0,67,94,.45), inset 0 0 0 3px rgba(255,255,255,.85); }
+.gdeck-case > span { position: absolute; display: block; }
+.gdeck-card { left: 3.5cqw; right: 3.5cqw; bottom: 3.5cqw; height: 44.8cqw; display: flex !important; gap: 2.24cqw;
+  filter: drop-shadow(0 .3cqw .4cqw rgba(0,0,0,.12)); }
+.gdeck-cover, .gdeck-label { border: max(1px, .9cqw) solid var(--ink); border-radius: 3.1cqw; overflow: hidden; }
+.gdeck-cover { flex: none; width: 44.8cqw; height: 44.8cqw; background: var(--pink) center / cover no-repeat; }
+.gdeck-label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gdeck-top { flex: 1; min-height: 0; overflow: hidden; background: var(--pink); padding: 2.2cqw 3.6cqw 0;
+  display: flex; flex-direction: column; gap: .9cqw; }
+.gdeck-side { font-family: Georgia, 'Times New Roman', serif; font-size: 6.3cqw; line-height: 1; color: var(--ink); }
+.gdeck-title { font-family: var(--hand); font-size: 7.2cqw; line-height: 1.1; color: rgba(0,0,0,.85);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.gdeck-artist { flex: none; height: 12.5cqw; line-height: 12.5cqw; padding: 0 3.6cqw; background: var(--stripe);
+  font-family: var(--hand); font-size: 7.2cqw; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gdeck-rim { left: 0; right: 0; top: 0; height: 10%; background: rgba(255,255,255,.18);
+  border-bottom: 1px solid rgba(255,255,255,.85); box-shadow: 0 1px 0 rgba(0,67,94,.18); }
+.gdeck-pin { top: 2.24cqw; width: 2.8cqw; height: 2.8cqw; border-radius: 50%; background: rgba(255,255,255,.35);
+  border: 1px solid rgba(0,67,94,.3); }
+.gdeck-pin-l { left: 2.2cqw; }
+.gdeck-pin-r { right: 2.2cqw; }
+.gdeck-sheen { inset: 0; mix-blend-mode: screen; pointer-events: none;
+  background:
+    linear-gradient(118deg, transparent 0 24%, rgba(255,255,255,.35) 24% 29%, transparent 29% 31%, rgba(255,255,255,.2) 31% 32.5%, transparent 32.5%),
+    linear-gradient(135deg, rgba(255,255,255,.28), rgba(255,255,255,.04) 35%, transparent 65%, rgba(255,255,255,.1)); }
+/* The tape winds over as the track goes on (--p from 0 to 1). */
+.gdeck .gc-tape-l { width: calc(26% - 10% * var(--p, 0)); }
+.gdeck .gc-tape-r { width: calc(16% + 10% * var(--p, 0)); }
 .player-sheet-title { font-size: 25px; }
 .player-sheet-artist, .player-sheet-artist a { color: var(--text-muted); }
 .player-sheet-times { color: var(--text-muted); }
@@ -516,3 +549,12 @@ body.dark .pr-section-lbl, body.dark .lib-section-heading { font-family: var(--h
 .lyr-line { font-family: var(--hand); font-weight: 400; color: var(--text); }
 .lyr-line.active .lyr-w.sung { color: var(--accent-h); }
 .lyrics-offset { font-family: var(--hand); }
+
+/* ── Now Playing on a computer: a full-height card in the middle ─────────── */
+@media (min-width: 769px) {
+  .player-sheet { align-items: center; justify-content: center; }
+  .player-sheet-inner { max-width: 560px; width: 92vw; max-height: 96vh; overflow-y: auto;
+    border-radius: 22px; padding-bottom: 28px; }
+  .player-sheet-handle { cursor: pointer; }
+  #player-vinyl, .player-title { cursor: pointer; }
+}

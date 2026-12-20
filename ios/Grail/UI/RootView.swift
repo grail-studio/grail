@@ -59,6 +59,7 @@ struct RootView: View {
             AppTheme.apply()
             // First launch: nothing works before the server is set.
             if connectivity.state == .notConfigured { router.showSettings = true }
+            player.startPresence()
         }
         .onChange(of: phase) { _, phase in
             switch phase {
@@ -66,6 +67,7 @@ struct RootView: View {
                 AppTheme.apply()
                 connectivity.checkNow()
                 player.refreshRemote()
+                player.startPresence()
             case .background: player.persist()
             default: break
             }

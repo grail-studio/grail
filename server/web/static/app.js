@@ -210,6 +210,7 @@ function renderQueue(items) {
   }
 
   _renderDownloadsPopover(items);
+  renderDownloadsPage();
 }
 
 async function loadFullQueue() {
@@ -875,6 +876,8 @@ function _setScrubPct(pct) {
   if (thumb) thumb.style.left  = pct + '%';
   if (sFill)  sFill.style.width  = pct + '%';
   if (sThumb) sThumb.style.left  = pct + '%';
+  const p = Math.max(0, Math.min(1, (Number(pct) || 0) / 100)).toFixed(3);
+  document.querySelectorAll('.gdeck').forEach(d => d.style.setProperty('--p', p));
 }
 
 function _setTimeDisplay(curSec, pct) {
@@ -1307,9 +1310,15 @@ function _byIds(...ids) {
 
 function playerToggleShuffle() {
   _playerShuffle = !_playerShuffle;
+  _renderShuffleButtons();
+  _sendPlayerCommand('shuffle', { on: _playerShuffle });
+}
+
+// The server keeps whether shuffle is on (snapshot.shuffle), so every screen
+// and the phone show the same.
+function _renderShuffleButtons() {
   _byIds('player-shuffle-btn', 'sheet-shuffle-btn')
     .forEach(b => b.classList.toggle('active', _playerShuffle));
-  _sendPlayerCommand('shuffle');
 }
 
 // ── Play/enqueue by id ─────────────────────────────────────────────────────
@@ -1398,18 +1407,21 @@ async function playerEnqueueAlbum(tracks, playNow = false) {
   else showToast(`Added ${tracks.length} tracks to queue`, 'success');
 }
 
-// Play a list of tracks in order, or shuffled (Fisher–Yates on a copy, so the
-// caller's array — often a cache — keeps its order).
-function playerPlayTracks(tracks, shuffle = false) {
+// Play a list of tracks: it replaces what was queued (like the phone), the
+// radio's picks come after it. Shuffled: a random track first, and shuffle
+// goes on for the rest (the server keeps the order, to put back when off).
+async function playerPlayTracks(tracks, shuffle = false) {
   if (!tracks.length) return;
-  const list = tracks.slice();
-  if (shuffle) {
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
-    }
+  const first = shuffle ? tracks[Math.floor(Math.random() * tracks.length)] : tracks[0];
+  const list = [first, ...tracks.filter(t => t !== first)];
+  await _sendPlayerCommand('load', {track_ids: list.map(t => t.id), index: 0, position: 0, play: true});
+  playerPlay(first);
+  if (shuffle || _playerShuffle) {
+    await new Promise(r => setTimeout(r, 300));
+    _playerShuffle = true;
+    _renderShuffleButtons();
+    _sendPlayerCommand('shuffle', {on: true});
   }
-  return playerEnqueueAlbum(list, true);
 }
 
 function playerClearQueue() {
@@ -1555,8 +1567,20 @@ async function refreshNowPlaying() {
   // Legacy no-op: nothing to poll.
 }
 
+// The decks (mini player and Now Playing): cover, title and artist on the case.
+function _renderDecks(track) {
+  document.querySelectorAll('.gdeck').forEach(d => {
+    const cover = track?.cover_url || '';
+    const c = d.querySelector('.gdeck-cover');
+    if (c && c.dataset.cover !== cover) { c.dataset.cover = cover; c.style.backgroundImage = cover ? `url("${cover.replace(/"/g, '%22')}")` : ''; }
+    const t = d.querySelector('.gdeck-title'); if (t) t.textContent = track?.title || 'Grail';
+    const a = d.querySelector('.gdeck-artist'); if (a) a.textContent = track?.artist || '';
+  });
+}
+
 let _barTrackId = null;
 function _updatePlayerBar(track) {
+  _renderDecks(track);
   const titleEl  = document.getElementById('player-title');
   const artistEl = document.getElementById('player-artist');
   const vinyl    = document.getElementById('player-vinyl');
@@ -1670,8 +1694,12 @@ const MOBILE_BREAKPOINT = 768;
 function _isMobileLayout() { return window.innerWidth <= MOBILE_BREAKPOINT; }
 
 function _mobilePlayerBarClick(e) {
-  // Only open sheet on mobile (player bar is a pill, not full controls)
-  if (!_isMobileLayout()) return;
+  // A computer: the cassette or the track's name opens Now Playing (as a tap
+  // on the mini player does in the app). A phone: anywhere on the pill.
+  if (!_isMobileLayout()) {
+    if (e.target.closest('#player-vinyl, .player-title')) openPlayerSheet();
+    return;
+  }
   if (e.target.closest('button')) return; // don't intercept pause btn
   openPlayerSheet();
 }
@@ -1741,7 +1769,8 @@ function _updatePlayerSheet(track) {
   if (!sheet || sheet.classList.contains('hidden')) return;
   const titleEl  = document.getElementById('sheet-title');
   const artistEl = document.getElementById('sheet-artist');
-  const labelEl  = document.getElementById('sheet-art-label');
+  const labelEl  = null;   // the deck draws the cover now (_renderDecks)
+  _renderDecks(track);
   if (titleEl)  titleEl.textContent = track?.title || '—';
   if (artistEl) artistEl.innerHTML  = track ? renderTrackArtistLinks(track) : '';
   if (labelEl) {
@@ -2038,6 +2067,7 @@ function _onPlayerSnapshot(snap) {
   _deviceMuted  = snap.muted;
   _deviceVolumeSeen = true;
   _renderRadioButtons();
+  if (_playerShuffle !== !!snap.shuffle) { _playerShuffle = !!snap.shuffle; _renderShuffleButtons(); }
 
   _deviceIsActive = _snapshot.active_device_id === _getDeviceId();
 
@@ -2245,6 +2275,7 @@ async function downloadTrack(data) {
       showToast('Already in library', 'info');
     } else if (res.download_id) {
       showToast(`Queued: ${data.title}`, 'success');
+      _searchPicked();
       loadFullQueue();
     } else {
       showToast(res.error || 'Download failed', 'error');
@@ -2254,11 +2285,77 @@ async function downloadTrack(data) {
   }
 }
 
+// ── Downloads page (/downloads): searches still open, then the downloads ─────
+// As in the app: searches on top (open one to pick a copy), then what is
+// downloading, what failed, and the last few done.
+
+let _dlpShowAllDone = false;
+
+function renderDownloadsPage() {
+  const body = document.getElementById('dlp-body');
+  if (!body) return;
+  const items = _lastQueueItems || [];
+  const active = items.filter(i => i.status === 'queued' || i.status === 'downloading');
+  const failed = items.filter(i => i.status === 'failed' || i.status === 'cancelled');
+  const done = items.filter(i => i.status === 'completed');
+  let html = '';
+  if (_drawerTabs.length) {
+    html += `<div class="dlp-section"><h2>Searches</h2><div class="dlp-sub">Open one to pick a copy</div>` +
+      _drawerTabs.slice().reverse().map(t => {
+        const n = (t.results || []).length;
+        const [artist, ...rest] = (t.label || '').split(' — ');
+        const title = rest.join(' — ') || artist;
+        const state = t.status === 'searching' ? '<span class="drawer-tab-spin"></span>'
+          : (t.status === 'error' || t.status === 'interrupted') ? '<span class="dlp-search-state failed">Failed</span>'
+          : t.status === 'stale' ? '<span class="dlp-search-state">Search again</span>'
+          : n ? `<span class="dlp-search-state found">${n} found ›</span>` : '<span class="dlp-search-state">Nothing found</span>';
+        return `<div class="dlp-search" onclick="switchDrawerTab(${t.id});openDrawer()">
+          <span class="dlp-search-ic">${t.kind === 'album' || /\[album\]$/.test(t.label) ? '▤' : '♪'}</span>
+          <div class="dlp-search-txt"><div class="dlp-search-title">${escHtml(title)}</div>
+            ${rest.length ? `<div class="dlp-search-artist">${escHtml(artist)}</div>` : ''}</div>
+          ${state}
+          <button class="dlp-x" title="Remove" onclick="closeDrawerTab(${t.id}, event)">×</button>
+        </div>`;
+      }).join('') + '</div>';
+  }
+  if (active.length) {
+    html += `<div class="dlp-section"><h2>Downloading</h2>${active.map(_queueItemHtml).join('')}</div>`;
+  }
+  if (failed.length) {
+    html += `<div class="dlp-section"><h2>Failed</h2>${failed.slice().reverse().map(_queueItemHtml).join('')}</div>`;
+  }
+  if (done.length) {
+    const shown = _dlpShowAllDone ? done.slice().reverse() : done.slice().reverse().slice(0, 5);
+    html += `<div class="dlp-section"><h2>Done</h2>${shown.map(_queueItemHtml).join('')}
+      ${done.length > 5 ? `<button class="dlp-more" onclick="_dlpShowAllDone=!_dlpShowAllDone;renderDownloadsPage()">${_dlpShowAllDone ? 'Show fewer' : `Show all ${done.length}`}</button>` : ''}
+      <div class="dlp-foot">Done downloads leave this list after 2 days, failed ones after a week. The music stays in your library.</div></div>`;
+  }
+  if (!html) html = '<div class="dlp-empty">Nothing downloading</div>';
+  body.innerHTML = html;
+  const clear = document.getElementById('dlp-clear');
+  if (clear) clear.hidden = !(failed.length || done.length || _drawerTabs.some(t => t.status !== 'searching'));
+}
+
+// Clear: what's done and failed, and the searches that have finished.
+async function downloadsPageClear() {
+  _drawerTabs.filter(t => t.status !== 'searching').forEach(t => closeDrawerTab(t.id));
+  try { await fetch('/api/queue/clear_done', {method: 'POST'}); } catch {}
+  await loadFullQueue();
+}
+
 // ── Search Drawer ─────────────────────────────────────────────────────────────
 
 const _drawerTabs = [];
 let _drawerActiveId = null; // null = queue view
 let _drawerOpen = false;
+
+// A copy picked from the search open in the drawer: as in the app, that
+// search has done its job and leaves the list.
+function _searchPicked() {
+  if (!_drawerOpen || _drawerActiveId === null) return;
+  const id = _drawerActiveId;
+  setTimeout(() => closeDrawerTab(id), 1200);
+}
 
 function _saveDrawerState() {
   try { sessionStorage.setItem('drawer_open', _drawerOpen ? '1' : '0'); } catch {}
@@ -2295,7 +2392,7 @@ function drawerSearch({artist = '', title = '', album = '', sources = null}) {
     return;
   }
   const id = Date.now();
-  const tab = {id, label, status: 'searching', results: [], controller: new AbortController(), sources, artist, title, album};
+  const tab = {id, at: Date.now(), label, status: 'searching', results: [], controller: new AbortController(), sources, artist, title, album};
   _drawerTabs.push(tab);
   _drawerActiveId = id;
   _renderDrawer();
@@ -2319,7 +2416,7 @@ function drawerAlbumSearch(artist, album) {
     return;
   }
   const id = Date.now();
-  const tab = {id, label, status: 'searching', results: [], kind: 'album', artist, album};
+  const tab = {id, at: Date.now(), label, status: 'searching', results: [], kind: 'album', artist, album};
   _drawerTabs.push(tab);
   _drawerActiveId = id;
   _renderDrawer();
@@ -2535,6 +2632,7 @@ async function downloadAlbumFromPeer(username, files, artist, album, cardId, btn
       body: JSON.stringify({username, files, artist, album}),
     });
     const data = await resp.json();
+    if (data.enqueued) _searchPicked();
     const skipped = data.skipped || [];
     if (btn) {
       btn.textContent = `✓ ${data.enqueued} queued` + (skipped.length ? ` · ${skipped.length} already in library` : '');
@@ -2607,7 +2705,9 @@ let _drawerTabsLoaded = false;   // never save before the first load, or an empt
 
 function _saveDrawerTabs() {
   if (!_drawerTabsLoaded) return;
-  const tabs = _drawerTabs.map(t => ({label: t.label, artist: t.artist||'', title: t.title||'', album: t.album||'', sources: t.sources||null, kind: t.kind||null}));
+  // As in the app: the latest 20, and only for a few hours (peers come and go).
+  while (_drawerTabs.length > 20) _drawerTabs.shift();
+  const tabs = _drawerTabs.map(t => ({label: t.label, artist: t.artist||'', title: t.title||'', album: t.album||'', sources: t.sources||null, kind: t.kind||null, at: t.at || Date.now()}));
   fetch('/api/me/drawer_tabs', {
     method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({tabs}),
   }).catch(() => {});
@@ -2621,11 +2721,13 @@ async function _restoreDrawerTabs() {
       try { saved = JSON.parse(localStorage.getItem('drawer_tabs') || '[]'); localStorage.removeItem('drawer_tabs'); } catch {}
     }
     _drawerTabsLoaded = true;
+    const fresh = Date.now() - 6 * 3600 * 1000;
+    saved = saved.filter(s => (s.at || 0) > fresh);
     if (!saved.length || _drawerTabs.length) return;
     saved.forEach(s => {
       const id  = Date.now() + Math.random();
       // Restore as 'stale' — do NOT auto-relaunch; user must tap to re-search
-      const tab = {id, label: s.label, status: 'stale', results: [], controller: new AbortController(), sources: s.sources, artist: s.artist, title: s.title, album: s.album, kind: s.kind || null};
+      const tab = {id, at: s.at, label: s.label, status: 'stale', results: [], controller: new AbortController(), sources: s.sources, artist: s.artist, title: s.title, album: s.album, kind: s.kind || null};
       _drawerTabs.push(tab);
     });
     _drawerActiveId = _drawerTabs[_drawerTabs.length - 1]?.id ?? null;
@@ -2724,6 +2826,7 @@ async function _runDrawerSearch(tab, {artist, title, album, sources = null}) {
 }
 
 function _renderDrawer() {
+  renderDownloadsPage();
   const tabsEl = document.getElementById('drawer-tabs');
   const resultsEl = document.getElementById('drawer-results');
   if (!tabsEl || !resultsEl) return;
@@ -3243,12 +3346,15 @@ function showTrackMenu(params, event) {
   const left = event.type === 'contextmenu' ? anchorLeft : anchorLeft - menuW;
   menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - menuW - 8))}px`;
 
-  const spaceBelow = window.innerHeight - anchorBottom;
-  if (spaceBelow < menuH + 8 && anchorTop > menuH + 8) {
-    menu.style.top = `${anchorTop - menuH - 4}px`;
-  } else {
-    menu.style.top = `${anchorBottom + 4}px`;
-  }
+  // Always whole on screen: below the click if it fits, else above, else
+  // as low as it can go; taller than the window, it scrolls.
+  const room = window.innerHeight - 16;
+  if (menuH > room) { menu.style.maxHeight = `${room}px`; menu.style.overflowY = 'auto'; }
+  const h = Math.min(menuH, room);
+  let top = anchorBottom + 4;
+  if (top + h > window.innerHeight - 8) top = anchorTop - h - 4;
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  menu.style.top = `${top}px`;
   menu.style.visibility = '';
   setTimeout(() => document.addEventListener('click', closeTrackMenu, {once: true}), 50);
 }
@@ -3366,10 +3472,12 @@ function showSourceMenu(event, {artist = '', title = '', album = ''} = {}) {
   menu.style.visibility = 'hidden';
   menu.style.right = `${window.innerWidth - rect.right}px`;
   document.body.appendChild(menu);
-  const menuH = menu.offsetHeight;
-  const spaceBelow = window.innerHeight - rect.bottom;
-  menu.style.top = (spaceBelow < menuH + 8 && rect.top > menuH + 8)
-    ? `${rect.top - menuH - 4}px` : `${rect.bottom + 4}px`;
+  const room = window.innerHeight - 16;
+  if (menu.offsetHeight > room) { menu.style.maxHeight = `${room}px`; menu.style.overflowY = 'auto'; }
+  const h = Math.min(menu.offsetHeight, room);
+  let top = rect.bottom + 4;
+  if (top + h > window.innerHeight - 8) top = rect.top - h - 4;
+  menu.style.top = `${Math.max(8, Math.min(top, window.innerHeight - h - 8))}px`;
   menu.style.visibility = '';
   setTimeout(() => document.addEventListener('click', closeTrackMenu, {once: true}), 50);
 }
@@ -3881,6 +3989,7 @@ document.addEventListener('DOMContentLoaded', () => {
       closeDownloadsPopover();
       closeTrackInfoModal();
       closePlaylistPicker();
+      if (typeof closePlayerSheet === 'function') closePlayerSheet();
     }
   });
 });

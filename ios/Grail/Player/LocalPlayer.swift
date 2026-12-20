@@ -25,7 +25,7 @@ final class PlaybackClock: ObservableObject {
 final class LocalPlayer: ObservableObject {
     @Published private(set) var queue: [Track] = [] { didSet { scheduleCacheRefresh() } }
     @Published private(set) var index: Int = -1 { didSet { scheduleCacheRefresh() } }
-    @Published private(set) var isPlaying = false
+    @Published private(set) var isPlaying = false { didSet { if oldValue != isPlaying { mirrorToServer() } } }
     @Published var message: String?
     /// Set while a speaker plays this person's player: queue, track and
     /// position then come from the server, and every command goes there.
@@ -35,9 +35,18 @@ final class LocalPlayer: ObservableObject {
     /// Who put a track in the queue, by track id (server queue only).
     @Published private(set) var addedBy: [Int: String] = [:]
     private let radioPicker = RadioPicker()
+    /// The phone as one of the person's devices (see "This phone as a device").
+    private var presenceTask: Task<Void, Never>?
+    private var hosting = false
+    private var wasActive: Bool?
+    private var handingOver = false
+    private struct Mirror: Equatable { var trackID: Int?; var playing: Bool }
+    private var mirrored = Mirror(trackID: nil, playing: false)
     /// Tracks the radio lined up (not picked by the person), so turning it
     /// off takes back exactly those.
     private var radioQueued: Set<Int> = []
+    /// The radio's picks in the speaker's queue, while this phone is its remote.
+    private var remoteRadio: Set<Int> = []
     /// Shuffle on: what comes next is in random order. `unshuffled` is the
     /// order before, so turning it off goes on in that order.
     @Published private(set) var shuffleOn = false
@@ -200,6 +209,17 @@ final class LocalPlayer: ObservableObject {
             message = "Nothing here can play offline"
             return
         }
+        if let remote, remote.room == "me" {
+            // The speaker shuffles, and keeps the order to put back when off.
+            let first = playable[0]
+            let inOrder = [first] + tracks.filter { canPlay($0) && $0.id != first.id }
+            shuffleOn = true
+            Task {
+                await remote.sendNow("load", ["track_ids": inOrder.map(\.id), "index": 0, "position": 0, "play": true])
+                await remote.sendNow("shuffle", ["on": true])
+            }
+            return
+        }
         play(playable, startAt: 0, whole: true)
         unshuffled = tracks.filter { canPlay($0) }
         shuffleOn = true
@@ -210,8 +230,9 @@ final class LocalPlayer: ObservableObject {
     /// server's one-off shuffle of what's next.
     func toggleShuffle() {
         if let remote {
-            remote.send("shuffle")
-            message = "Shuffled what's next"
+            remote.send("shuffle", ["on": !shuffleOn])
+            shuffleOn.toggle()   // the speaker's next state confirms it
+            message = shuffleOn ? "Shuffle on" : "Shuffle off"
             return
         }
         guard index >= 0 else { return }
@@ -248,7 +269,10 @@ final class LocalPlayer: ObservableObject {
 
     /// Shuffle again (shuffle stays on).
     func reshuffle() {
-        if shuffleOn, remote == nil {
+        if shuffleOn, let remote {
+            remote.send("shuffle", ["on": true])
+            message = "Shuffled again"
+        } else if shuffleOn {
             shuffleOn = false          // toggleShuffle keeps the order from before
             let before = unshuffled
             toggleShuffle()
@@ -446,6 +470,10 @@ final class LocalPlayer: ObservableObject {
             message = "Leave the jam first: the host picks where it plays"
             return
         }
+        // The music leaves this phone: no taking it back on the next "here".
+        handingOver = true
+        hosting = false
+        defer { handingOver = false }
         let api = APIClient.shared
         do {
             // The server may already be playing this person's music (a speaker
@@ -584,8 +612,11 @@ final class LocalPlayer: ObservableObject {
         addedBy = [:]
         needsLoad = true
         isPlaying = false
-        // The server's queue already has its radio picks in it; ours start after.
-        radioQueued = []
+        // The radio's picks the speaker lined up stay the radio's here: a
+        // shuffle mustn't mix them into the playlist.
+        radioQueued = session.room == "me" ? remoteRadio.intersection(queue.map(\.id)) : []
+        remoteRadio = []
+        if session.room == "me" { unshuffled = nil; if shuffleOn { unshuffled = queue } }
         if session.room != "me" {
             // Leaving a jam: the host's queue was never ours.
             if let saved = beforeJam {
@@ -722,6 +753,8 @@ final class LocalPlayer: ObservableObject {
         if playing != isPlaying { isPlaying = playing }
         let newRadio: RadioSource? = snap.radioMode ? (snap.radioSource == "liked" ? .liked : .library) : nil
         if newRadio != radio { radio = newRadio }
+        if snap.shuffle != shuffleOn { shuffleOn = snap.shuffle }
+        remoteRadio = snap.radioIDs
         remoteBase = (snap.position, Date(), isPlaying)
         clock.position = snap.position
         clock.duration = current?.duration ?? 0
@@ -1295,6 +1328,7 @@ final class LocalPlayer: ObservableObject {
     // MARK: Persistence
 
     func persist() {
+        mirrorToServer()
         lastPersist = Date()
         let state = SavedState(queue: queue.map(\.id), currentID: current?.id, position: clock.position,
                                radio: remote == nil ? radio : nil, radioQueued: Array(radioQueued))
@@ -1319,5 +1353,107 @@ final class LocalPlayer: ObservableObject {
         needsLoad = true
         isPlaying = false
         updateNowPlaying()
+    }
+}
+
+// MARK: This phone as a device
+
+extension LocalPlayer {
+    /// Says "this phone is here" every few seconds while the app is open (and
+    /// while it plays in the background), so the web lists it among the
+    /// person's devices and can move the music to it. Moved here, the phone
+    /// takes the server's queue and place and plays them itself, and keeps
+    /// the server told (the track, pause, the place) so every screen shows
+    /// it, until another device takes the music.
+    func startPresence() {
+        guard presenceTask == nil else { return }
+        presenceTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.beat()
+                let foreground = UIApplication.shared.applicationState == .active
+                try? await Task.sleep(for: .seconds(foreground ? 4 : 10))
+                guard let self else { return }
+                // In the background only while it plays: else iOS stops the app anyway.
+                if UIApplication.shared.applicationState != .active, !self.isPlaying { break }
+            }
+            self?.presenceTask = nil
+        }
+    }
+
+    private func beat() async {
+        guard connectivity.isOnline, jamHostID == nil, !handingOver else { return }
+        var body: [String: Any] = [
+            "device_id": AppConfig.deviceID,
+            "device_name": UIDevice.current.name,
+            "device_info": ["kind": UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone",
+                            "app": "Grail iOS"],
+        ]
+        if hosting, remote == nil { body["position_sec"] = clock.position }
+        guard let answer = try? await APIClient.shared.heartbeat(body), !handingOver else { return }
+        let active = answer.active ?? false
+        defer { wasActive = active }
+        if remote != nil {
+            hosting = false
+            return
+        }
+        if active, !hosting {
+            // Only a move made while the app is open: the server still naming
+            // this phone from before (the app was closed) never makes a sound;
+            // it lets go instead, so another device can play.
+            if wasActive == false {
+                await takeOver()
+            } else if wasActive == nil, !isPlaying {
+                _ = try? await APIClient.shared.playerCommand("release", ["position": clock.position])
+            }
+        } else if !active, hosting {
+            hosting = false
+            if isPlaying {
+                pause(via: "elsewhere")
+                message = "Playing on another device now"
+            }
+        }
+    }
+
+    /// The music moved here: the server's queue and place, playing if it was.
+    private func takeOver() async {
+        guard let snap = try? await APIClient.shared.playerState(),
+              snap.activeDeviceID == AppConfig.deviceID,
+              snap.queue.indices.contains(snap.currentIdx) else { return }
+        recordListen()
+        queue = snap.queue.map { library.track($0.id) ?? $0 }
+        index = snap.currentIdx
+        radioQueued = snap.radioIDs
+        radio = snap.radioMode ? (snap.radioSource == "liked" ? .liked : .library) : nil
+        shuffleOn = snap.shuffle
+        unshuffled = nil
+        let playing = snap.status == "playing"
+        mirrored = Mirror(trackID: current?.id, playing: playing)
+        hosting = true
+        if loadCurrent(autoplay: playing, at: snap.position) {
+            message = "Playing on this \(UIDevice.current.model)"
+        } else {
+            message = "Can't play it here: not saved on this phone"
+        }
+        persist()
+    }
+
+    /// While the music is here: a new track, a pause or a play goes to the
+    /// server too.
+    fileprivate func mirrorToServer() {
+        guard hosting, remote == nil, connectivity.isOnline else { return }
+        let now = Mirror(trackID: current?.id, playing: isPlaying)
+        guard now != mirrored else { return }
+        let before = mirrored
+        mirrored = now
+        let api = APIClient.shared
+        if now.trackID != before.trackID {
+            let mine = queue.enumerated().filter { $0.offset <= index || !radioQueued.contains($0.element.id) }
+            let args: [String: Any] = ["track_ids": mine.map(\.element.id), "index": max(index, 0),
+                                       "position": clock.position, "play": now.playing]
+            Task { _ = try? await api.playerCommand("load", args) }
+        } else {
+            let cmd = now.playing ? "resume" : "pause"
+            Task { _ = try? await api.playerCommand(cmd, ["via": "phone"]) }
+        }
     }
 }

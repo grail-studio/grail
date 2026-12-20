@@ -225,13 +225,9 @@ struct PlayOrderMenu: View {
 
     var body: some View {
         Button { player.toggleShuffle() } label: {
-            if player.remote != nil {
-                Label("Shuffle what's next", systemImage: "shuffle")
-            } else {
-                Label(player.shuffleOn ? "Shuffle: on" : "Shuffle: off", systemImage: "shuffle")
-            }
+            Label(player.shuffleOn ? "Shuffle: on" : "Shuffle: off", systemImage: "shuffle")
         }
-        if player.shuffleOn && player.remote == nil {
+        if player.shuffleOn {
             Button { player.reshuffle() } label: { Label("Shuffle again", systemImage: "arrow.triangle.2.circlepath") }
         }
         if player.remote == nil {
@@ -259,7 +255,7 @@ struct ShuffleButton: View {
 
     var body: some View {
         Button { player.toggleShuffle() } label: {
-            ModeIcon(systemName: "shuffle", on: player.shuffleOn && player.remote == nil)
+            ModeIcon(systemName: "shuffle", on: player.shuffleOn)
         }
         .disabled(player.current == nil)
         .contextMenu { PlayOrderMenu() }

@@ -134,6 +134,9 @@ def lookups_work() -> bool:
     return time.monotonic() - _failed_at > 120
 
 
+_CYRILLIC = re.compile(r"[а-яёіїєґ]", re.I)
+
+
 def _cached_verdict(name: str) -> bool | None:
     countries = blocked_set()
     if _UA_ONLY.search(name) and "UA" not in countries:
@@ -156,8 +159,9 @@ def _cached_verdict(name: str) -> bool | None:
 def _deezer_language(name: str) -> str:
     """"ru" when the Deezer artist of exactly this name has no song or album
     title with Ukrainian-only letters, and two or more Cyrillic ones or one
-    with Russian-only letters (Неором's "Люберцы"); ""
-    otherwise (Latin titles, Ukrainian, not on Deezer). Synchronous."""
+    with Russian-only letters (Неором's "Люберцы"); "uk" when some title has
+    Ukrainian-only letters; "" otherwise (Latin titles, not on Deezer).
+    Synchronous."""
     import json
     import urllib.parse
     import urllib.request
@@ -176,7 +180,9 @@ def _deezer_language(name: str) -> str:
     cyrillic = sum(bool(re.search(r"[а-яіїєґ]", t, re.I)) for t in titles)
     russian = sum(bool(_RU_ONLY.search(t)) for t in titles)
     ukrainian = sum(bool(_UA_ONLY.search(t)) for t in titles)
-    return "ru" if not ukrainian and (cyrillic >= 2 or russian) else ""
+    if ukrainian:
+        return "uk"
+    return "ru" if cyrillic >= 2 or russian else ""
 
 
 async def _languages(names: list[str]) -> None:
@@ -231,7 +237,18 @@ async def blocked(names: list[str], wait: float = 8.0) -> tuple[set[str], set[st
         return set(), set()
     names = list(dict.fromkeys(n for n in names if n))
     unknown = [n for n in names if _cached_verdict(n) is None]
+    provisional: dict[str, str] = {}
     if unknown:
+        # MusicBrainz can take long (it throttles with 503s); meanwhile the
+        # language of a Cyrillic name's songs on Deezer, which answers in a
+        # second, lets a Ukrainian-singing artist show at once. Not cached:
+        # MusicBrainz's country still decides once it answers.
+        async def _guess(n: str) -> None:
+            try:
+                provisional[n] = await asyncio.wait_for(asyncio.to_thread(_deezer_language, n), timeout=max(1.0, wait - 0.5))
+            except Exception:
+                pass
+        guesses = [asyncio.ensure_future(_guess(n)) for n in unknown if _CYRILLIC.search(n)]
         # Ahead of the background backlog (new-release scans queue hundreds
         # of names): someone is waiting for these.
         _pending = {**dict.fromkeys(unknown), **{k: None for k in _pending if k not in unknown}}
@@ -240,9 +257,12 @@ async def blocked(names: list[str], wait: float = 8.0) -> tuple[set[str], set[st
         # Wait for these names only, not for the whole queue to drain.
         loop = asyncio.get_running_loop()
         deadline = loop.time() + wait
-        while loop.time() < deadline and any(n in _pending for n in unknown):
+        while loop.time() < deadline and any(n in _pending and provisional.get(n) != "uk" for n in unknown):
             await asyncio.sleep(0.2)
+        for g in guesses:
+            g.cancel()
     verdicts = {n: _cached_verdict(n) for n in names}
+    verdicts = {n: (False if v is None and provisional.get(n) == "uk" else v) for n, v in verdicts.items()}
     # Not looked up yet: Russian-only letters hide the name meanwhile; once
     # MusicBrainz answers, its country decides.
     if "RU" in blocked_set():

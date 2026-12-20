@@ -623,6 +623,44 @@ def library():
     return render_template("library.html")
 
 
+@app.route("/api/settings/sources", methods=["GET"])
+def api_sources_get():
+    """Which download sources are on, and whether Soulseek is connected."""
+    import urllib.request
+    from search.engine import TOGGLED_SOURCES, disabled_sources
+    off = disabled_sources()
+    soulseek = {"connected": False, "user": None}
+    try:
+        req = urllib.request.Request(config.slskd.url + config.slskd.endpoint("/server"),
+                                     headers={"X-API-Key": config.slskd.api_key})
+        with urllib.request.urlopen(req, timeout=4) as r:
+            st = json.load(r)
+        soulseek = {"connected": bool(st.get("isLoggedIn") or st.get("isConnected")),
+                    "user": st.get("username")}
+    except Exception:
+        pass
+    return jsonify({"sources": {s: s not in off for s in TOGGLED_SOURCES}, "soulseek": soulseek})
+
+
+@app.route("/api/settings/sources", methods=["PUT"])
+@_admin_only
+def api_sources_put():
+    from search.engine import TOGGLED_SOURCES, disabled_sources
+    data = request.get_json(silent=True) or {}
+    off = disabled_sources()
+    for src, on in (data.get("sources") or {}).items():
+        if src in TOGGLED_SOURCES:
+            (off.discard if on else off.add)(src)
+    kv_set("sources_off", json.dumps(sorted(off)))
+    return api_sources_get()
+
+
+@app.route("/downloads")
+def downloads_page():
+    """Searches still open and the server's downloads, on one page (as in the app)."""
+    return render_template("downloads.html")
+
+
 @app.route("/recommendations")
 def recommendations_page():
     return render_template("recommendations.html")
@@ -876,6 +914,9 @@ def api_search_album():
     if not album and not artist:
         return _err("Provide artist or album")
     from search.album_match import album_reference, annotate_results
+    from search.engine import disabled_sources
+    if "soulseek" in disabled_sources():
+        return jsonify([])
 
     async def _search_with_reference():
         # The tracklist is fetched while Soulseek searches, so it costs no time.

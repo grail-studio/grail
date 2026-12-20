@@ -41,6 +41,22 @@ def _same_song(wanted: str, found: str) -> bool:
     return core(wanted) == core(found)
 
 
+
+# Sources the owner turned off in Settings (kv "sources_off", a JSON list):
+# searches and downloads leave them out.
+TOGGLED_SOURCES = ("soulseek", "youtube")
+
+
+def disabled_sources() -> set[str]:
+    import json as _json
+    from database import kv_get
+    try:
+        off = _json.loads(kv_get("sources_off") or "[]")
+    except (ValueError, TypeError):
+        return set()
+    return {s for s in off if s in TOGGLED_SOURCES}
+
+
 class SearchEngine:
     def __init__(self) -> None:
         self._soulseek = SoulseekSearcher()
@@ -104,7 +120,8 @@ class SearchEngine:
         search_track  = (reference.title  if mb_ok and track  else None) or track
         expected_duration_s = (reference.duration_ms // 1000) if (reference and reference.duration_ms) else None
 
-        active_sources = [s for s in config.search.source_priority if s in filters.sources]
+        off = disabled_sources()
+        active_sources = [s for s in config.search.source_priority if s in filters.sources and s not in off]
         tasks: dict[str, asyncio.Task] = {}
         for src in active_sources:
             if src not in self._source_map:
