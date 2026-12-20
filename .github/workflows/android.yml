@@ -61,13 +61,16 @@ jobs:
             echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/grail.jks"
             echo "GRAIL_KEYSTORE_FILE=$RUNNER_TEMP/grail.jks" >> "$GITHUB_ENV"
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "::error::A release needs the GRAIL_KEYSTORE_* secrets (see the top of this file)."
-            exit 1
+            # No key yet: this release goes out without the Android app rather
+            # than with one signed by a throwaway key (it could never update).
+            echo "::warning::No GRAIL_KEYSTORE_* secrets: this release has no Android app (see the top of this file)."
+            echo "SKIP_ANDROID=1" >> "$GITHUB_ENV"
           else
             echo "::warning::No signing key: this test build is signed with a throwaway debug key."
           fi
 
       - name: Build
+        if: env.SKIP_ANDROID != '1'
         working-directory: android
         env:
           GRAIL_KEYSTORE_PASSWORD: ${{ secrets.GRAIL_KEYSTORE_PASSWORD }}
@@ -82,12 +85,13 @@ jobs:
           cp app/build/outputs/apk/release/*.apk build/Grail.apk
 
       - uses: actions/upload-artifact@v4
+        if: env.SKIP_ANDROID != '1'
         with:
           name: Grail-apk
           path: android/build/Grail.apk
 
       - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && env.SKIP_ANDROID != '1'
         with:
           files: android/build/Grail.apk
           generate_release_notes: true
