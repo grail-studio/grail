@@ -1972,8 +1972,8 @@ def _serve_cover_for_item(item_id: int) -> Response:
 
 _COVER_PLACEHOLDER_SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-    b'<rect width="100" height="100" fill="#2a2734"/>'
-    b'<text x="50" y="62" font-size="44" text-anchor="middle" fill="#4a4560">'
+    b'<rect width="100" height="100" fill="#2d678b"/>'
+    b'<text x="50" y="62" font-size="44" text-anchor="middle" fill="#fdf6e3" fill-opacity=".7">'
     b'\xe2\x99\xaa'  # ♪ UTF-8
     b'</text></svg>'
 )

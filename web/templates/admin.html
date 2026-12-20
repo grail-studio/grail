@@ -127,7 +127,7 @@ function admShowFound(res, done) {
   el.innerHTML = fresh.map(s => `
     <div class="admin-row">
       <div class="grow"><strong>${escHtml(s.name)}</strong>
-        <div style="color:var(--text-muted);font-size:12px">${{wired: 'Plugged into the server', bluetooth: 'Bluetooth'}[s.kind] || 'On the network'} · ${escHtml(s.detail)}</div></div>
+        <div style="color:var(--text-muted);font-size:12px">${ {wired: 'Plugged into the server', bluetooth: 'Bluetooth'}[s.kind] || 'On the network'} · ${escHtml(s.detail)}</div></div>
       <button class="btn btn-primary btn-sm" onclick="admAddFound(${escAttr(JSON.stringify(s.uid))}, ${escAttr(JSON.stringify(s.name))})">Add</button>
     </div>`).join('') || (done ? '<div class="disc-msg">Nothing new found. The speaker has to be on and in the same network; a Bluetooth one in pairing mode and near the server.</div>' : '');
 }

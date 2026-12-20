@@ -1,0 +1,518 @@
+/* Grail's look, as in the iPhone app (ios/Grail/UI/Theme.swift): the cassette
+   palette, cream paper with a fine grain, Pangolin handwriting for titles and
+   keys, and keys drawn with an ink outline and a hard shadow that they sink
+   onto when pressed. Loaded after style.css and overrides it; style.css keeps
+   the layout. Light by day, dark by night, or as chosen in the account menu
+   (html[data-theme]). */
+
+@font-face {
+  font-family: 'Pangolin';
+  src: url('grail/Pangolin-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+/* ── Palette ─────────────────────────────────────────────────────────────── */
+:root {
+  /* The artwork's own colours: the same by day and night. */
+  --ink:     #00435e;   /* outlines and hard shadows */
+  --shell:   #2d678b;   /* the cassette shell, the recorder */
+  --pink:    #e46a87;   /* the label */
+  --stripe:  #f6f276;   /* the stripe at the bottom of the label */
+  --tape:    #4a3428;   /* wound tape */
+  --window:  #fdf6e3;   /* what shows through the windows: always light */
+  --hand:    'Pangolin', 'Comic Sans MS', cursive;
+  --sans:    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --mono:    ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* By day: cream paper, ink writing. */
+  --paper:   #fdf6e3;
+  --card:    #fffbf0;
+  --bg:      var(--paper);
+  --bg2:     #f6ecd0;
+  --bg3:     var(--card);
+  --header:  #fffbf0;
+  --deck:    var(--shell);
+  --text:    #00435e;
+  --text-muted: #4c7486;
+  --text-dim:   #7d98a4;
+  --border:  rgba(0,67,94,0.16);
+  --accent:  #e46a87;
+  --accent-h:#c4466a;
+  --linen:   var(--window);
+  --linen-text: var(--ink);
+  --green:   #4f7f4a;
+  --amber:   #b8721a;
+  --red:     #c1453a;
+  --yellow:  #9a7a12;
+  --fg-rgb:  0,67,94;
+  --hi-rgb:  0,67,94;
+  --accent-rgb: 228,106,135;
+  --radius:  12px;
+  --paper-tile: url('grail/paper.png');
+  color-scheme: light;
+}
+
+/* By night: deep ink paper, cream writing. Keys, labels and fields stay cream,
+   as in the app. Written twice: for "as the device is set", and for "Dark". */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:   #0e1e26;
+    --card:    #1a303c;
+    --bg2:     #13262f;
+    --header:  #0a171e;
+    --text:    #fdf6e3;
+    --text-muted: #a9bdc4;
+    --text-dim:   #7f97a1;
+    --border:  rgba(253,246,227,0.14);
+    --accent-h:#f08ea5;
+    --green:   #8fb889;
+    --amber:   #e0a050;
+    --red:     #ef7a6c;
+    --yellow:  #e6d36a;
+    --fg-rgb:  253,246,227;
+    --hi-rgb:  255,255,255;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper:   #0e1e26;
+  --card:    #1a303c;
+  --bg2:     #13262f;
+  --header:  #0a171e;
+  --text:    #fdf6e3;
+  --text-muted: #a9bdc4;
+  --text-dim:   #7f97a1;
+  --border:  rgba(253,246,227,0.14);
+  --accent-h:#f08ea5;
+  --green:   #8fb889;
+  --amber:   #e0a050;
+  --red:     #ef7a6c;
+  --yellow:  #e6d36a;
+  --fg-rgb:  253,246,227;
+  --hi-rgb:  255,255,255;
+  color-scheme: dark;
+}
+
+/* ── Page ────────────────────────────────────────────────────────────────── */
+body.dark {
+  background-color: var(--paper);
+  background-image: var(--paper-tile);
+  background-size: 86px 86px;          /* the @3x tile at its 1x size */
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14.5px;
+}
+.grain-overlay { display: none; }
+a { color: var(--accent-h); }
+a:hover { color: var(--text); }
+::selection { background: rgba(var(--accent-rgb),0.35); }
+
+/* Every title in handwriting. */
+h1, h2, h3,
+.lib-topbar h1, .search-header h1, .logo-name,
+.admin-page h1, .admin-page h2, .admin-section h2, .admin-section h3,
+.disc-home-head h2, .qp-title, .dp-title, .drawer-title, .storage-h,
+.player-sheet-title, .lyrics-head-title {
+  font-family: var(--hand);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.lib-topbar h1, .search-header h1 { font-size: 34px; }
+.lib-section-heading, .lib-albums-count, .sidebar-stats-label, .player-time,
+.player-sheet-times {
+  font-family: var(--mono);
+}
+
+/* ── Keys: buttons, tabs, chips ──────────────────────────────────────────── */
+/* A cream key with an ink outline and a hard ink shadow; pressed, it sinks
+   onto the shadow. The main one (btn-primary) is ink with a pink shadow, like
+   the app's Play. */
+.btn, .lib-tab, .disc-scope-chip {
+  font-family: var(--hand);
+  font-weight: 400;
+  font-size: 15.5px;
+  line-height: 1.15;
+  color: var(--ink);
+  background: var(--window);
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 var(--ink);
+  transition: transform .08s ease-out, box-shadow .08s ease-out, background .12s;
+}
+.btn:hover, .lib-tab:not(.active):hover, .disc-scope-chip:hover {
+  background: #fff4cf; color: var(--ink); opacity: 1;
+}
+.btn:active, .lib-tab:active, .disc-scope-chip:active {
+  transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink);
+}
+.btn-sm { padding: 6px 14px; font-size: 14.5px; }
+.btn-primary {
+  background: var(--ink); color: var(--window);
+  box-shadow: 2px 2px 0 var(--pink);
+}
+.btn-primary:hover { background: #0b5373; color: var(--window); }
+.btn-primary:active { box-shadow: 0 0 0 var(--pink); }
+.btn-ghost { background: var(--window); color: var(--ink); border-color: var(--ink); }
+.btn:disabled, .btn[disabled] { opacity: .45; cursor: default; transform: none; }
+
+/* The chosen tab is pink and pressed down onto its shadow (GrailSegmented). */
+.lib-tabs { gap: 8px; padding: 0 2px 2px 0; }
+.lib-tab { padding: 6px 15px; border-radius: 9px; }
+.lib-tab.active, .disc-scope-chip.active {
+  background: var(--pink); color: var(--ink); font-weight: 400;
+  transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink);
+}
+
+.btn-icon { color: var(--text-muted); }
+.btn-icon:hover { color: var(--text); }
+
+.chip { font-family: var(--hand); font-weight: 400; font-size: 12.5px;
+  border: 1.2px solid currentColor; }
+
+/* ── Fields ──────────────────────────────────────────────────────────────── */
+/* Cream cards with an ink outline and a hard shadow, cream at night too. */
+.search-input, .input-sm, .select-sm, .discover-search-input, .drawer-search-input,
+.admin-page input[type=text], .admin-page input[type=password], .admin-page input[type=number],
+.admin-page input:not([type]), .admin-page select, .admin-page textarea,
+body.dark .st-row input[type=text], body.dark .st-row input[type=password], body.dark .st-row select, body.dark .st-raw {
+  background: var(--window);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--sans);
+  color-scheme: light;
+}
+.search-input::placeholder, .discover-search-input::placeholder,
+.drawer-search-input::placeholder { color: rgba(0,67,94,.5); }
+.search-input:focus, .select-sm:focus, .discover-search-input:focus,
+.drawer-search-input:focus, .input-sm:focus {
+  border-color: var(--ink); outline: 2px solid var(--pink); outline-offset: 1px;
+}
+.discover-search-icon { color: var(--ink); stroke: var(--ink); z-index: 1; }
+input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--pink); }
+
+/* ── Cards on the page ───────────────────────────────────────────────────── */
+.admin-section, .track-info-box, .queue-popover, .downloads-popover,
+.devices-popover, .user-menu, .track-menu, .search-drawer, .storage-box {
+  background: var(--card);
+  border: 1.5px solid rgba(var(--fg-rgb),0.12);
+  border-radius: 16px;
+  box-shadow: 0 6px 22px -6px rgba(0,67,94,.28);
+}
+.admin-section { box-shadow: 0 3px 14px -6px rgba(0,67,94,.22); }
+.artist-overlay, .player-sheet-inner, .lyrics-view {
+  background-color: var(--paper);
+  background-image: var(--paper-tile);
+  background-size: 86px 86px;
+}
+
+/* Rows: soft ink tint on hover instead of a grey one. */
+.lib-track-row:hover, .qp-track-item:hover, .dp-item:hover { background: rgba(var(--fg-rgb),0.06); }
+.lib-track-title { font-weight: 600; }
+.lib-cover-ph { background: rgba(var(--fg-rgb),0.07); color: var(--text-dim); border-radius: 8px; }
+.lib-track-cover, .lib-cover-ph { border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,67,94,.12); }
+
+/* ── Track rows ──────────────────────────────────────────────────────────── */
+.track-card:hover { background: rgba(var(--fg-rgb),0.06); }
+.track-card.active { background: rgba(var(--accent-rgb),0.2); box-shadow: inset 3px 0 0 var(--pink); }
+.track-card.active .track-card-meta { color: var(--text-muted); }
+.track-card-title { font-weight: 600; color: var(--text); }
+.track-card-cover { border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,67,94,.14); }
+.track-card-ph { background: rgba(var(--fg-rgb),0.07); color: var(--text-dim); }
+/* Row buttons are plain icons, as in the app's lists: keys belong to toolbars. */
+.track-card-actions .btn, .track-card-actions .btn-icon {
+  background: none; border: none; box-shadow: none; color: var(--text-muted);
+  font-family: var(--sans); font-size: 16px; padding: 6px 8px; border-radius: 8px;
+}
+.track-card-actions .btn:hover, .track-card-actions .btn-icon:hover {
+  background: rgba(var(--fg-rgb),0.08); color: var(--text);
+}
+.track-card-actions .btn:active { transform: none; }
+.track-heart-btn.is-liked, .track-heart-btn.liked { color: var(--pink) !important; }
+
+/* ── Sidebar (computer) ──────────────────────────────────────────────────── */
+.sidebar {
+  background-color: var(--bg2);
+  background-image: var(--paper-tile);
+  background-size: 86px 86px;
+  border-right: 1.5px solid rgba(var(--fg-rgb),0.14);
+}
+.logo { border-bottom: 1.5px dashed rgba(var(--fg-rgb),0.18); }
+.logo-icon { border-radius: 8px; box-shadow: 2px 2px 0 var(--ink); border: 1.5px solid var(--ink); }
+.logo-name { font-size: 28px; }
+.nav-link {
+  font-family: var(--hand); font-size: 18px; font-weight: 400;
+  color: var(--text); border: 1.5px solid transparent;
+}
+.nav-link svg { stroke: currentColor; }
+.nav-link:hover { background: rgba(var(--fg-rgb),0.07); color: var(--text); }
+.nav-link.active {
+  background: var(--pink); color: var(--ink); font-weight: 400;
+  border-color: var(--ink); box-shadow: none;
+}
+.nav-link.active svg { stroke: var(--ink); }
+.nav-badge { background: var(--pink); color: var(--ink); border: 1.2px solid var(--ink); font-family: var(--hand); }
+.sidebar-stats { border-top: 1.5px dashed rgba(var(--fg-rgb),0.18); }
+.sidebar-stats-info { color: var(--text-muted); font-family: var(--hand); font-size: 15px; }
+.sidebar-stats-bar { background: var(--tape); height: 6px; }
+.sidebar-stats-fill { background: var(--stripe); }
+
+/* ── The recorder: player bar ────────────────────────────────────────────── */
+.player-bar {
+  background: var(--shell);
+  border-top: 2px solid var(--ink);
+  color: var(--window);
+}
+.player-title { color: var(--window); font-family: var(--hand); font-size: 17px; font-weight: 400; }
+.player-artist, .player-artist a { color: rgba(253,246,227,.78); }
+.player-artist a:hover { color: var(--window); }
+.player-device-badge { color: var(--stripe); }
+.player-btn { color: var(--window); }
+.player-btn:hover { color: #fff; }
+.player-btn.active { color: var(--stripe); }
+#player-radio-btn.active, #sheet-radio-btn.active, #player-mobile-radio.active { color: var(--stripe); }
+.player-heart { color: rgba(253,246,227,.75); }
+.player-heart.is-liked, .player-heart:hover { color: var(--pink); }
+.player-time { color: rgba(253,246,227,.8); }
+
+/* Round keys: cream with an ink outline and a hard shadow; play is pink. */
+.player-buttons .player-btn, .player-btn-play, .player-btn-mobile-pause, .player-btn-mobile-radio {
+  width: 36px; height: 36px; padding: 0; justify-content: center;
+  border-radius: 50%;
+  background: var(--window); color: var(--ink);
+  border: 1.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink);
+  transition: transform .08s ease-out, box-shadow .08s ease-out;
+}
+.player-buttons .player-btn svg, .player-btn-mobile-radio svg { width: 15px; height: 15px; }
+.player-buttons .player-btn:hover { color: var(--ink); background: #fff4cf; }
+.player-buttons .player-btn.active, #player-radio-btn.active { background: var(--stripe); color: var(--ink); }
+.player-btn-play { width: 44px; height: 44px; background: var(--pink); }
+.player-btn-play svg, .player-sheet-play svg, .player-btn-mobile-pause svg { fill: var(--ink) !important; }
+.player-buttons .player-btn:active, .player-btn-play:active, .player-btn-mobile-pause:active,
+.player-btn-mobile-radio:active { transform: translate(2px,2px); box-shadow: 0 0 0 var(--ink); }
+
+/* The tape: brown, wound on in the label's yellow. */
+.player-scrubber { background: var(--tape); height: 6px; border-radius: 3px; }
+.player-scrubber-fill { background: var(--stripe); border-radius: 3px; }
+.player-scrubber-thumb { background: var(--window); border: 1.5px solid var(--ink); width: 13px; height: 13px; }
+.player-volume-track { background: rgba(0,0,0,.25); }
+.player-volume-fill { background: var(--window); }
+.player-format, .player-quality { color: var(--ink); background: var(--stripe); border-color: var(--ink); }
+
+/* The playing tape in the bay: the cassette artwork with its reels turning. */
+.player-vinyl {
+  width: 76px; height: 50px; border-radius: 0;
+  background: none; box-shadow: none; overflow: visible;
+  animation: none !important;
+}
+.player-vinyl-center, .player-vinyl-cover { display: none !important; }
+
+.gcass { position: relative; display: block; width: 100%; aspect-ratio: 1082 / 702; }
+.gcass > * { position: absolute; pointer-events: none; }
+.gc-window { left: 22.6%; width: 55.5%; top: 33.2%; height: 24.2%; background: var(--window); }
+.gc-shell { inset: 0; width: 100%; height: 100%; }
+.gc-reel { width: 10.1%; aspect-ratio: 1; transform: translate(-50%,-50%); filter: drop-shadow(.6px .6px 0 var(--ink)); }
+.gc-reel-l { left: 29.83%; top: 45.58%; }
+.gc-reel-r { left: 70.52%; top: 45.3%; }
+.gc-tape { aspect-ratio: 1; border-radius: 50%; transform: translate(-50%,-50%);
+  background: radial-gradient(circle, transparent 38%, var(--tape) 39%); }
+.gc-tape-l { left: 29.83%; top: 45.58%; width: 26%; }
+.gc-tape-r { left: 70.52%; top: 45.3%; width: 16%; }
+@keyframes grailReel { to { transform: translate(-50%,-50%) rotate(-360deg); } }
+.playing .gc-reel { animation: grailReel 2.4s linear infinite; }
+
+/* ── Now Playing (phone) ─────────────────────────────────────────────────── */
+.player-sheet-inner { color: var(--text); }
+.player-sheet-art {
+  width: min(330px, 84vw); height: auto; aspect-ratio: 1 / 1.02;
+  border-radius: 0; background: none; box-shadow: none;
+  animation: none !important; display: block; position: relative;
+}
+.player-sheet-art::after { display: none; }
+/* The case: the cover, or a label colour when there is none. */
+.player-sheet-art-label {
+  position: absolute; left: 13%; top: 0; width: 74%; height: auto; aspect-ratio: 1;
+  border-radius: 10px; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
+}
+.player-sheet-art-label img { border-radius: 8px; }
+.gcass-big {
+  position: absolute; left: 3%; width: 94%; bottom: 0;
+  transform: translateY(-8%);
+  transition: transform .55s cubic-bezier(.32,.72,0,1);
+  filter: drop-shadow(3px 4px 0 rgba(0,67,94,.55));
+}
+.player-sheet-art.playing .gcass-big { transform: translateY(0); }
+.player-sheet-title { font-size: 25px; }
+.player-sheet-artist, .player-sheet-artist a { color: var(--text-muted); }
+.player-sheet-times { color: var(--text-muted); }
+.player-sheet-controls .player-btn { color: var(--text); }
+.player-sheet-play {
+  background: var(--pink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+}
+.player-sheet-play:active { transform: translate(3px,3px); box-shadow: 0 0 0 var(--ink); }
+.player-sheet-side-btn.active { color: var(--ink); background: var(--stripe); border-radius: 50%; }
+.player-sheet-heart.is-liked { color: var(--pink); }
+.player-sheet-drag, .qp-drag, .dp-drag { background: rgba(var(--fg-rgb),.25); }
+.player-sheet-topbar-label { font-family: var(--hand); font-size: 15px; color: var(--text-muted); }
+.player-sheet-vol-track { background: rgba(var(--fg-rgb),.15); }
+.player-sheet-vol-track .player-volume-fill { background: var(--text); }
+
+/* ── Phone: the bottom of the screen is a cassette recorder ──────────────── */
+/* The playing tape in its bay with the transport keys, and under it the tabs
+   as the recorder's keys (RecorderDeck in the app). */
+@media (max-width: 768px) {
+  .sidebar {
+    left: 6px; right: 6px; width: auto;
+    height: calc(52px + env(safe-area-inset-bottom));
+    background: var(--shell);
+    background-image: none;
+    border: 2px solid var(--ink); border-top: none; border-bottom: none;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    padding: 0 6px env(safe-area-inset-bottom);
+  }
+  .nav-links {
+    background: var(--ink);
+    border-radius: 6px 6px 0 0;
+    padding: 3px 3px 0;
+    gap: 4px;
+    align-items: stretch;
+  }
+  .nav-link {
+    min-height: 44px; margin: 0; padding: 4px 2px 3px;
+    gap: 1px;
+    background: var(--window); color: var(--ink);
+    border: 1.5px solid var(--ink); border-radius: 4px;
+    box-shadow: inset 0 -3px 0 rgba(0,67,94,.12);
+    font-family: var(--hand); font-size: 12px; line-height: 1.1;
+  }
+  .nav-link svg { stroke: var(--ink); width: 15px; height: 15px; flex-shrink: 0; }
+  .nav-link .nav-badge { position: absolute; top: 2px; right: 6px; }
+  .nav-queue-item .nav-link { position: relative; }
+  .nav-link span { font-size: 12px; line-height: 1.1; }
+  .nav-link:hover { background: var(--window); color: var(--ink); }
+  .nav-link.active {
+    background: var(--pink); color: var(--ink);
+    transform: translateY(2px); box-shadow: none;
+  }
+  .nav-link.active svg { stroke: var(--ink); }
+
+  .player-bar {
+    left: 6px; right: 6px;
+    bottom: calc(52px + env(safe-area-inset-bottom));
+    height: 62px;
+    border-radius: 18px 18px 0 0;
+    background: var(--shell);
+    border: 2px solid var(--ink); border-bottom: none;
+    box-shadow: 0 -6px 18px -8px rgba(0,67,94,.45);
+    padding: 0 10px 0 8px;
+  }
+  .player-vinyl { width: 64px; height: 42px; }
+  .player-title { font-size: 15.5px; }
+  .player-artist { font-size: 12px; }
+  .player-btn-mobile-pause { width: 38px; height: 38px; background: var(--pink); }
+  .player-btn-mobile-radio { width: 32px; height: 32px; color: var(--ink); }
+  .player-btn-mobile-radio.active { background: var(--stripe); color: var(--ink); }
+
+  .content { padding-bottom: calc(52px + 62px + 20px + env(safe-area-inset-bottom)); }
+  .preview-strip { bottom: calc(52px + 62px + 8px + env(safe-area-inset-bottom)); }
+  .drawer-open-btn { bottom: calc(52px + 62px + 18px + env(safe-area-inset-bottom)); }
+  .lib-topbar h1 { font-size: 32px; }
+}
+
+/* By night ink on ink would vanish: the main key takes the shell's blue. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-primary { background: var(--shell); color: var(--window); }
+}
+:root[data-theme="dark"] .btn-primary { background: var(--shell); color: var(--window); }
+
+/* ── Sign in, first setup ────────────────────────────────────────────────── */
+body.dark .login-logo, body.dark .setup-logo {
+  flex-direction: column; gap: 4px;
+  font-family: var(--hand); font-weight: 400; font-size: 34px; color: var(--text);
+}
+.auth-cassette { width: min(240px, 64vw); filter: drop-shadow(3px 4px 0 rgba(0,67,94,.5)); }
+body.dark .login-card, body.dark .setup-card {
+  background: var(--card); border: 1.5px solid rgba(var(--fg-rgb),.14); border-radius: 16px;
+  box-shadow: 0 6px 22px -8px rgba(0,67,94,.3);
+}
+body.dark .login-card h1, body.dark .setup-card h1 { font-family: var(--hand); font-weight: 400; font-size: 22px; }
+body.dark .login-card input, body.dark .setup-card input[type=text], body.dark .setup-card input[type=password] {
+  background: var(--window); color: var(--ink); color-scheme: light;
+  border: 1.5px solid var(--ink); border-radius: 12px; box-shadow: 2px 2px 0 var(--ink);
+}
+.login-card input::placeholder { color: rgba(0,67,94,.5); }
+body.dark .setup-steps span { height: 6px; background: var(--tape); }
+body.dark .setup-steps span.on { background: var(--stripe); outline: 1.2px solid var(--ink); }
+.setup-card code, .admin-page code { background: rgba(var(--fg-rgb),.08); color: var(--text); }
+
+/* ── Settings, people & speakers ─────────────────────────────────────────── */
+.admin-page h1 { font-size: 34px; margin-bottom: 18px; }
+.admin-section h2 { font-size: 22px; }
+body.dark .st-row { border-top: 1.5px dashed rgba(var(--fg-rgb),.14); }
+.admin-form input:not([type=checkbox]), .admin-page input:not([type=checkbox]):not([type=radio]):not([type=range]) {
+  background: var(--window); color: var(--ink);
+  border: 1.5px solid var(--ink); border-radius: 12px; box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* ── Peers ───────────────────────────────────────────────────────────────── */
+body.dark .pr-title { font-family: var(--hand); font-weight: 400; font-size: 34px; }
+body.dark .pr-name { font-family: var(--hand); font-weight: 400; font-size: 18px; }
+body.dark .pr-filter {
+  background: var(--window); color: var(--ink); color-scheme: light;
+  border: 1.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); border-radius: 12px;
+}
+body.dark .pr-filter-icon { color: var(--ink); z-index: 1; }
+body.dark .pr-row { background: var(--card); border: 1.5px solid rgba(var(--fg-rgb),.12); }
+body.dark .pr-row:hover { background: var(--card); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+body.dark .pr-av { border: 1.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+body.dark .pr-section-lbl, body.dark .lib-section-heading { font-family: var(--hand); font-size: 15px; font-weight: 400;
+  letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+
+/* ── Discover ────────────────────────────────────────────────────────────── */
+.discover-search-input { border-radius: 14px; }
+.disc-scope-chip { padding: 5px 14px; }
+.disc-refresh-btn {
+  background: var(--window); color: var(--ink); border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.disc-refresh-btn svg { stroke: var(--ink); }
+.disc-home-head h2, .disc-section-title, .disc-shelf-title { font-family: var(--hand); font-weight: 400; }
+.disc-sec-head h3 { font-family: var(--hand); font-weight: 400; font-size: 24px; }
+.disc-tcard-cover { border-radius: 10px; border: 1.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.disc-card-title { font-weight: 600; color: var(--text); }
+.disc-ph { background: rgba(var(--fg-rgb),.07); }
+.disc-tcard-play {
+  background: var(--pink); color: var(--ink); border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.disc-tcard-play.previewing { background: var(--stripe); color: var(--ink); }
+.disc-tcard-dl { background: var(--window); color: var(--ink); border: 1.5px solid var(--ink); }
+.disc-tcard-dl:hover { background: var(--pink); }
+.disc-type { background: var(--stripe); color: var(--ink); border: 1.2px solid var(--ink); font-family: var(--hand);
+  text-transform: none; letter-spacing: 0; font-size: 11.5px; }
+
+/* Discover's search: the whole bar is the field (the icon sits inside it). */
+.discover-search-wrap {
+  background: var(--window); border: 1.5px solid var(--ink); border-radius: 14px;
+  box-shadow: 2px 2px 0 var(--ink); padding: 10px 14px;
+}
+.discover-search-wrap:focus-within { border-color: var(--ink); outline: 2px solid var(--pink); outline-offset: 1px; }
+.discover-search-input, .discover-search-input:focus {
+  background: none; border: none; box-shadow: none; outline: none; color: var(--ink); padding: 0;
+}
+.discover-search-input::placeholder { color: rgba(0,67,94,.5); }
+.discover-suggest { background: var(--card); border: 1.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+
+/* Writing on the recorder stays cream, links too. */
+.player-bar a, .player-bar .player-artist a { color: rgba(253,246,227,.85); }
+.player-bar a:hover { color: #fff; }
+.player-bar .artist-link, .player-bar .artist-link-sep { color: rgba(253,246,227,.85); }
+.player-bar .artist-link:hover { color: #fff; }
+.artist-link:hover { color: var(--text); }
+
+/* ── Lyrics: big handwriting, the sung words inked in ────────────────────── */
+.lyr-line { font-family: var(--hand); font-weight: 400; color: var(--text); }
+.lyr-line.active .lyr-w.sung { color: var(--accent-h); }
+.lyrics-offset { font-family: var(--hand); }

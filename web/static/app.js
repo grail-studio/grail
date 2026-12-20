@@ -236,7 +236,7 @@ async function cancelDownload(id) {
 
 // ── Audio Player ──────────────────────────────────────────────────────────────
 
-const _VINYL_COLORS = ['#bd7a73','#6f8a6a','#5f7a8c','#d99036','#9c4632','#50664c','#cda23f'];
+const _VINYL_COLORS = ['#e46a87','#2d678b','#f6f276','#7fb3c8','#f2a65a','#9cc79a','#d98fb0'];  // the cassette palette
 
 // Single mirror of the server's PlayerState snapshot — current_track,
 // queue, current_idx, radio_mode, active_device_id all read off this one
