@@ -38,21 +38,33 @@ ID, a free one works. You need an iPhone with iOS 17 or newer, and a computer
 
 ### 1. SideStore (once)
 
-The short version of <https://docs.sidestore.io/docs/installation/install>;
-if something differs there, follow the docs.
+The short version of <https://docs.sidestore.io/docs/installation/install>.
+SideStore needs an on-device VPN to install and refresh apps. Its docs still
+name LocalDevVPN, but that app was taken off the App Store in December 2026;
+SideStore's developers now point to **WireGuard** instead (step 5). If
+something differs from these steps, follow SideStore's docs and its Discord.
 
-1. On the iPhone, install **LocalDevVPN** from the App Store, open it and
-   tap **Connect** (allow the VPN configuration when asked). SideStore needs
-   it on whenever it installs, updates or refreshes apps.
-2. On the computer, install **iloader** from <https://iloader.app>
-   (on Windows also iTunes; on Linux usbmuxd).
+1. On the iPhone, install **WireGuard** from the App Store
+   (<https://apps.apple.com/app/wireguard/id1441195209>).
+2. On the computer, install **iloader**
+   (<https://iloader.app>; on Windows also iTunes, on Linux usbmuxd).
 3. Connect the iPhone by cable and trust the computer. In iloader sign in with
    your Apple ID, choose the phone and **Install SideStore (Stable)**.
 4. On the iPhone: **Settings → General → VPN & Device Management** → your
-   Apple ID → **Trust** (on iOS 18: **Allow & Restart**).
-5. **Settings → Privacy & Security → Developer Mode** → on. The phone restarts.
-6. With LocalDevVPN connected, open SideStore and sign in with the same Apple
-   ID. In **My Apps**, tap the **7 DAYS** button next to SideStore once.
+   Apple ID → **Trust** (on iOS 18: **Allow & Restart**), then
+   **Settings → Privacy & Security → Developer Mode** → on. The phone restarts.
+5. Connect SideStore to WireGuard:
+   - SideStore → **Settings → User Customizations → Export WireGuard Config**;
+     import the file in WireGuard and turn the tunnel on.
+   - SideStore → **Settings → User Customizations → EMProxy (WireGuard)
+     Server** → on. Close and reopen SideStore, then **Settings → Developer
+     Options → Start EMProxy**.
+6. Sign in to SideStore with the same Apple ID. In **My Apps**, tap the
+   **7 DAYS** button next to SideStore once.
+
+The WireGuard tunnel has to be on whenever SideStore installs, updates or
+refreshes apps. (Got LocalDevVPN before it was removed? It still works:
+App Store → your purchases.)
 
 ### 2. Grail
 
@@ -74,7 +86,7 @@ if something differs there, follow the docs.
 ### Keeping it working
 
 - A free Apple ID signs apps for **7 days**. SideStore refreshes them in the
-  background when LocalDevVPN is connected; open SideStore now and then (or
+  background when the WireGuard tunnel is on; open SideStore now and then (or
   tap the days counter) to make sure. An expired app just won't open until
   it is refreshed; nothing on it is lost.
 - A free Apple ID allows **3 apps at a time** (SideStore is one of them) and
