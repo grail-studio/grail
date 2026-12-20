@@ -117,7 +117,8 @@ being renamed: press **Settings → Library → Scan music folder**.
 ## Settings
 
 Everything you entered lives in **`data/settings.yml`**. Change it in the web
-UI (your name, top right → **Settings**), or edit the file by hand (it
+UI (your name, top right → **Settings**), in the iPhone or Android app
+(**Settings → Server admin**, for admins), or edit the file by hand (it
 belongs to root, as it holds passwords: `sudo nano data/settings.yml`). A
 hand edit applies at once, no restart needed.
 

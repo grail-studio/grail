@@ -6,12 +6,18 @@ import UIKit
 struct AdminView: View {
     @StateObject private var runner = AdminRunner()
     @State private var settings: ServerSettings?
+    @State private var hasSources = false
 
     var body: some View {
         AdminPage("Server admin", runner) {
             Section {
                 NavigationLink { AdminPeopleView() } label: { Label("People", systemImage: "person.2") }
                 NavigationLink { AdminSpeakersView() } label: { Label("Speakers", systemImage: "hifispeaker") }
+            }
+            if hasSources {
+                Section {
+                    NavigationLink { AdminSourcesView() } label: { Label("Sources: Soulseek and YouTube", systemImage: "arrow.down.circle") }
+                }
             }
             Section {
                 NavigationLink { AdminSharingView() } label: { Label("Sharing on Soulseek", systemImage: "arrow.up.circle") }
@@ -29,8 +35,49 @@ struct AdminView: View {
                 }
             }
         } load: {
+            hasSources = (try? await APIClient.shared.sources()) != nil
             settings = try await APIClient.shared.serverSettings()
         }
+    }
+}
+
+/// Which sources Get and the catalog search use: the same switches as the
+/// web's Settings → Sources.
+private struct AdminSourcesView: View {
+    @StateObject private var runner = AdminRunner()
+    @State private var sources: APIClient.Sources?
+
+    var body: some View {
+        AdminPage("Sources", runner) {
+            if let sources {
+                Section {
+                    Toggle(isOn: binding("soulseek")) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Soulseek")
+                            Text(sources.soulseek.connected ? "Connected as \(sources.soulseek.user ?? "")" : "Not connected")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: binding("youtube")) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("YouTube")
+                            Text("Only when you choose it: lossy, as a fallback.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                } footer: {
+                    Text("Off: Grail doesn't search or download there, for everyone on this server.")
+                }
+            }
+        } load: {
+            sources = try await APIClient.shared.sources()
+        }
+    }
+
+    private func binding(_ name: String) -> Binding<Bool> {
+        Binding(get: { sources?.sources[name] ?? false }, set: { on in
+            runner.run({ sources = try await APIClient.shared.setSource(name, on: on) })
+        })
     }
 }
 
@@ -561,6 +608,8 @@ private struct AdminSoulseekView: View {
     @State var settings: ServerSettings
     @State private var username = ""
     @State private var password = ""
+    @State private var askNew = false
+    @State private var created: APIClient.NewSoulseekAccount?
 
     private func item(_ key: String) -> ServerSettings.Item? { settings.settings.first { $0.key == key } }
     private var locked: Bool { item("soulseek_username")?.fromEnv == true }
@@ -584,9 +633,34 @@ private struct AdminSoulseekView: View {
                 Text(locked ? "Set by the server's environment; change it there."
                             : "A name nobody has yet creates a new account on first login.")
             }
+            if !locked {
+                Section {
+                    Button("Make a new account") { askNew = true }
+                    if let created {
+                        LabeledContent("Username", value: created.username).textSelection(.enabled)
+                        LabeledContent("Password", value: created.password).textSelection(.enabled)
+                    }
+                } footer: {
+                    Text(created == nil ? "Grail picks a free name and a password, and connects with them."
+                                        : "Note the password down: it isn't shown again.")
+                }
+            }
         } load: {
             try await load()
             if username.isEmpty { username = item("soulseek_username")?.value ?? "" }
+        }
+        .confirmationDialog("Make a new Soulseek account for this server and switch to it?",
+                            isPresented: $askNew, titleVisibility: .visible) {
+            Button("Make it") {
+                runner.run(note: "Connected", {
+                    let acc = try await APIClient.shared.soulseekNewAccount()
+                    created = acc
+                    username = acc.username
+                    password = ""
+                }, after: load)
+            }
+        } message: {
+            Text("The current login is replaced.")
         }
     }
 

@@ -58,6 +58,7 @@ import app.grail.android.core.Connectivity
 import app.grail.android.core.Track
 import app.grail.android.core.Updates
 import app.grail.android.ui.AddToPlaylistDialog
+import app.grail.android.ui.AdminScreen
 import app.grail.android.ui.AlbumScreen
 import app.grail.android.ui.AlbumsScreen
 import app.grail.android.ui.ArtistScreen
@@ -196,7 +197,8 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
             composable("playlists") { PlaylistsScreen(navs, pad, settingsButton) }
             composable("albums") { AlbumsScreen(navs, pad, settingsButton) }
             composable("artists") { ArtistsScreen(navs, pad, settingsButton) }
-            composable("settings") { SettingsScreen(pad, theme, onTheme) }
+            composable("settings") { SettingsScreen(pad, theme, onTheme) { nav.navigate("admin") } }
+            composable("admin") { AdminScreen(pad) }
             composable("album/{key}", listOf(navArgument("key") { type = NavType.StringType })) { e ->
                 AlbumScreen(e.arguments?.getString("key").orEmpty(), navs, pad) { addTo = it }
             }

@@ -161,7 +161,7 @@ fun WelcomeScreen(state: Connectivity.State) {
 // ── Settings ────────────────────────────────────────────────────────────────
 
 @Composable
-fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> Unit) {
+fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> Unit, onAdmin: () -> Unit = {}) {
     val g = GrailApp.graph
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -196,6 +196,12 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
                     }
                 }, enabled = !syncing) { Text(if (syncing) "Syncing…" else "Sync now") }
                 OutlinedButton(onClick = { confirmSignOut = true }) { Text("Sign out") }
+            }
+        }
+
+        if (state == Connectivity.State.Online && user?.isAdmin == true) {
+            Group("Server admin") {
+                Link("Open server admin", "Sources, the Soulseek account, settings, people") { onAdmin() }
             }
         }
 

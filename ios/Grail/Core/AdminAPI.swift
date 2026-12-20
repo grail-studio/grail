@@ -255,4 +255,31 @@ extension APIClient {
         try await request("/api/settings/soulseek", method: "POST",
                           json: ["username": username, "password": password], timeout: 45)
     }
+
+    struct Sources: Decodable {
+        struct Soulseek: Decodable { let connected: Bool; let user: String? }
+        let sources: [String: Bool]
+        let soulseek: Soulseek
+    }
+
+    /// nil: this server can't switch sources on and off.
+    func sources() async throws -> Sources? {
+        do {
+            return try await get("/api/settings/sources", as: Sources.self)
+        } catch APIError.http(404, _) {
+            return nil
+        }
+    }
+
+    func setSource(_ name: String, on: Bool) async throws -> Sources {
+        try await send("/api/settings/sources", "PUT", ["sources": [name: on]], as: Sources.self)
+    }
+
+    struct NewSoulseekAccount: Decodable { let username: String; let password: String }
+
+    /// A new Soulseek account for this server, logged in and saved; the
+    /// password comes back only this once.
+    func soulseekNewAccount() async throws -> NewSoulseekAccount {
+        try await send("/api/settings/soulseek/new", "POST", as: NewSoulseekAccount.self, timeout: 60)
+    }
 }
