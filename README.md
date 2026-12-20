@@ -21,31 +21,34 @@ on speakers around the house.
 
 ## Install
 
-You need a Linux machine (a Raspberry Pi 4/5 is enough) with
-[Docker](https://docs.docker.com/engine/install/) and its Compose plugin.
+You need a Linux machine (a Raspberry Pi 4/5 is enough) with Docker. No
+Docker yet? On Raspberry Pi OS, Debian or Ubuntu:
 
 ```sh
-git clone https://github.com/grail-studio/grail.git
-cd grail
-./install.sh
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER      # then log out and back in
 ```
 
-The script asks where your music folder is (default `./music`), downloads the
-ready-made image (for PCs and for 64-bit Raspberry Pi OS), starts Grail and
-prints its address. Without the script:
+Then one command installs Grail into a new `grail` folder:
 
 ```sh
-cp .env.example .env       # set GRAIL_IMAGE=ghcr.io/grail-studio/grail:latest in it
-docker compose pull
-docker compose up -d
+curl -fsSL https://raw.githubusercontent.com/grail-studio/grail/main/install.sh | sh
 ```
 
-With `GRAIL_IMAGE` left empty, Grail is built on your machine instead
-(`docker compose up -d --build`; 10–20 minutes on a Raspberry Pi).
+It asks where your music folder is (default `./music`), downloads the
+ready-made image (for PCs and for 64-bit Raspberry Pi OS; built by GitHub
+Actions with every release), starts Grail and prints its address. Nothing is
+built on your machine.
 
-### Without git: just the ready-made image
+To update later, in that folder:
 
-Two files are enough; nothing is built on your machine:
+```sh
+docker compose pull && docker compose up -d
+```
+
+### Other ways
+
+**By hand**, the same two files the script fetches:
 
 ```sh
 mkdir grail && cd grail
@@ -57,15 +60,16 @@ docker compose pull
 docker compose up -d
 ```
 
-Then open `http://<this machine>:8080`. To update later:
-`docker compose pull && docker compose up -d`.
-
-No Docker yet? On Raspberry Pi OS, Debian or Ubuntu:
+**From the source**, to change the code or build the image yourself:
 
 ```sh
-curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker $USER      # then log out and back in
+git clone https://github.com/grail-studio/grail.git
+cd grail
+./install.sh               # uses the ready-made image when there is one
 ```
+
+With `GRAIL_IMAGE` empty in `.env`, Grail is built on your machine
+(`docker compose up -d --build`; 10–20 minutes on a Raspberry Pi).
 
 ## First start
 
@@ -178,9 +182,10 @@ buffer responses (Caddy and Traefik don't by default; for nginx set
 ## Updating
 
 ```sh
-git pull
-./install.sh               # or: docker compose pull && docker compose up -d
+docker compose pull && docker compose up -d     # in the grail folder
 ```
+
+From a git clone: `git pull && ./install.sh`.
 
 Your music, `data/` and the Soulseek login survive updates.
 
