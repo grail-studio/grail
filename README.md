@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="128" alt=""></p>
+
 # Grail
 
 A self-hosted music server: find music and download it in good quality from
