@@ -41,11 +41,8 @@ ready-made image (for PCs and for 64-bit Raspberry Pi OS; built by GitHub
 Actions with every release), starts Grail and prints its address. Nothing is
 built on your machine.
 
-To update later, in that folder:
-
-```sh
-docker compose pull && docker compose up -d
-```
+To update later: **Settings → Updates → Update now**, in the web or in the
+apps (or let it update by itself at night). See [Updating](#updating).
 
 ### Other ways
 
@@ -56,6 +53,7 @@ mkdir grail && cd grail
 curl -fsSLO https://raw.githubusercontent.com/grail-studio/grail/main/docker-compose.yml
 curl -fsSL https://raw.githubusercontent.com/grail-studio/grail/main/.env.example -o .env
 sed -i 's|^GRAIL_IMAGE=.*|GRAIL_IMAGE=ghcr.io/grail-studio/grail:latest|' .env
+sed -i "s|^GRAIL_UPDATE_TOKEN=.*|GRAIL_UPDATE_TOKEN=$(openssl rand -hex 24)|" .env
 nano .env                  # optional: MUSIC_DIR (your music folder), TZ
 docker compose pull
 docker compose up -d
@@ -219,13 +217,38 @@ buffer responses (Caddy and Traefik don't by default; for nginx set
 
 ## Updating
 
+**Settings → Updates** (in the web, or Settings → Server admin → Updates in the
+apps) shows the version the server runs and the newest release:
+
+- **Update now**: the server downloads the new version and restarts. Music
+  stops for a minute or two; the page reloads by itself.
+- **Update by itself**: a new release is installed at night, between 4 and 5.
+  Off by default.
+
+This is done by a small helper next to Grail in `docker-compose.yml`
+(`updater`, [Watchtower](https://github.com/nicholas-fedor/watchtower)). It
+updates only Grail's own containers, has no port open outside, and answers
+only Grail, with the key `install.sh` put in `.env` (`GRAIL_UPDATE_TOKEN`).
+
+**Installed before the Update key existed?** Run the installer once more in the
+grail folder. It brings `docker-compose.yml` up to date (the old one is kept as
+`docker-compose.yml.old`), adds the key and restarts; `.env`, your music and
+`data/` stay as they are:
+
+```sh
+cd grail && curl -fsSL https://raw.githubusercontent.com/grail-studio/grail/main/install.sh | sh
+```
+
+**By hand**, any time:
+
 ```sh
 docker compose pull && docker compose up -d     # in the grail folder
 ```
 
-From a git clone: `git pull && ./install.sh`.
+From a git clone (built here): `git pull && ./install.sh`.
 
-Your music, `data/` and the Soulseek login survive updates.
+Your music, `data/` and the Soulseek login survive updates. `:latest` is the
+newest release; `:edge` follows `main`, for trying what isn't released yet.
 
 ## Publishing your fork's image
 

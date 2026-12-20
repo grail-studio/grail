@@ -177,6 +177,9 @@ def _auto_scan_library() -> None:
 
 threading.Thread(target=_auto_scan_library, daemon=True).start()
 
+import updates
+updates.start_background()
+
 # Inbox: music dropped into the inbox folder or uploaded is filed like a
 # download (inbox.py).
 from inbox import inbox as _inbox, safe_relative as _inbox_rel, is_audio as _inbox_audio
@@ -2438,6 +2441,20 @@ def api_settings_soulseek():
     if st["logged_in"]:
         settings.update({"soulseek_username": user, "soulseek_password": pw})
     return jsonify(st), (200 if st["logged_in"] else 400)
+
+
+@app.route("/api/admin/update", methods=["GET", "POST"])
+@_admin_only
+def api_admin_update():
+    """GET: the version running, the newest release, whether one waits (?fresh=1
+    asks again now). POST: update now (updates.py); the server restarts."""
+    if request.method == "POST":
+        try:
+            updates.start_update()
+        except RuntimeError as exc:
+            return _err(str(exc), 409)
+        return jsonify({"ok": True, "updating": True}), 202
+    return jsonify(updates.status(force=request.args.get("fresh") == "1"))
 
 
 @app.route("/api/settings/soulseek/new", methods=["POST"])

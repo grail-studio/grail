@@ -74,6 +74,11 @@ SETTINGS: tuple[Setting, ...] = (
             env="GRAIL_BLOCKED_COUNTRIES"),
     Setting("blocked_message", "discover", "Message on a hidden artist's page",
             env="GRAIL_BLOCKED_MESSAGE", default="Тут не слухають ру лайно"),
+    # ── Updates ──
+    Setting("auto_update", "updates", "Update by itself",
+            "Install a new release by itself, at night (between 4 and 5). Off: Settings shows it, "
+            "and you update with one tap.",
+            env="GRAIL_AUTO_UPDATE", default="false", kind="bool"),
 )
 
 GROUPS = {
@@ -81,6 +86,7 @@ GROUPS = {
     "youtube": "YouTube",
     "metadata": "Metadata",
     "discover": "Discover",
+    "updates": "Updates",
 }
 
 _BY_KEY = {s.key: s for s in SETTINGS}

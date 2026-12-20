@@ -150,3 +150,28 @@ suspend fun Api.serverSettingsOrNull(): ServerSettings? = try {
 } catch (e: ApiException.MissingEndpoint) {
     null
 }
+
+/** The server's version and the newest release (Settings → Updates on the web). */
+@Serializable
+data class UpdateStatus(
+    val version: String = "",
+    val latest: String = "",
+    @SerialName("release_url") val releaseUrl: String = "",
+    val available: Boolean = false,
+    @SerialName("can_update") val canUpdate: Boolean = false,
+    val auto: Boolean = false,
+    val updating: Boolean = false,
+    val manual: String = "",
+)
+
+/** null: this server can't tell (older, or a private one). */
+suspend fun Api.updateStatus(fresh: Boolean = false): UpdateStatus? = try {
+    get("/api/admin/update" + (if (fresh) "?fresh=1" else ""), UpdateStatus.serializer(), 90)
+} catch (e: ApiException.MissingEndpoint) {
+    null
+}
+
+/** The server pulls the new release and restarts: back in a minute or two. */
+suspend fun Api.startUpdate() {
+    raw("/api/admin/update", "POST", timeoutSec = 20)
+}

@@ -275,6 +275,35 @@ extension APIClient {
         try await send("/api/settings/sources", "PUT", ["sources": [name: on]], as: Sources.self)
     }
 
+    struct UpdateStatus: Decodable {
+        let version: String
+        let latest: String
+        let releaseURL: String
+        let available: Bool
+        let canUpdate: Bool
+        let auto: Bool
+        let updating: Bool
+        let manual: String
+        enum CodingKeys: String, CodingKey {
+            case version, latest, available, auto, updating, manual
+            case releaseURL = "release_url", canUpdate = "can_update"
+        }
+    }
+
+    /// nil: this server can't tell (older, or the private one).
+    func updateStatus(fresh: Bool = false) async throws -> UpdateStatus? {
+        do {
+            return try await get("/api/admin/update" + (fresh ? "?fresh=1" : ""), as: UpdateStatus.self, timeout: 90)
+        } catch APIError.http(404, _) {
+            return nil
+        }
+    }
+
+    /// The server pulls the new release and restarts: back in a minute or two.
+    func startUpdate() async throws {
+        try await request("/api/admin/update", method: "POST", timeout: 20)
+    }
+
     struct NewSoulseekAccount: Decodable { let username: String; let password: String }
 
     /// A new Soulseek account for this server, logged in and saved; the

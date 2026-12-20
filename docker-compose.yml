@@ -19,6 +19,11 @@ services:
       SLSKD_URL: http://slskd:5030
       TZ: ${TZ:-UTC}
       INBOX_DIR: /inbox
+      # Settings → Updates: the updater below replaces this container with a new release.
+      GRAIL_UPDATER_URL: http://updater:8080
+      GRAIL_UPDATER_TOKEN: ${GRAIL_UPDATE_TOKEN:-}
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
     volumes:
       - ${MUSIC_DIR:-./music}:/music      # your library: downloads land here, existing music is read from here
       - ${DATA_DIR:-./data}:/data          # database, settings.yml, caches
@@ -50,6 +55,22 @@ services:
       - downloads:/downloads
       - shared:/shared:ro
 
+  # Updates Grail when asked to from its Settings (Update now, or "Update by
+  # itself" at night): pulls the new image and recreates the containers
+  # labelled for it, Grail's only. Its API has no port published: only Grail,
+  # on this network, can reach it, with the key install.sh wrote into .env.
+  updater:
+    image: nickfedor/watchtower:1.25.1
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_HTTP_API_ENDPOINTS: update,check
+      WATCHTOWER_HTTP_API_TOKEN: ${GRAIL_UPDATE_TOKEN:-}
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"            # remove the old image after an update
+      TZ: ${TZ:-UTC}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
   # Optional: speakers. Finds the ones on your network (UPnP/DLNA) and this
   # machine's own sound outputs; add them in Grail (Users & speakers → Search
   # for speakers). Start it with:  docker compose --profile speaker up -d
@@ -60,6 +81,8 @@ services:
     restart: unless-stopped
     network_mode: host
     command: ["python", "-m", "player.finder", "--server", "http://localhost:${GRAIL_PORT:-8080}"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
     devices:
       - /dev/snd:/dev/snd                  # no sound card? remove this line and "devices:"
     group_add:

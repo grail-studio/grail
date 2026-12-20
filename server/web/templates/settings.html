@@ -24,6 +24,18 @@
 <div class="admin-page">
   <h1>Settings</h1>
 
+  <div class="admin-section" id="up-section">
+    <h2>Updates</h2>
+    <div class="st-status" id="up-status">Checking…</div>
+    <div class="st-help" id="up-manual" style="display:none"></div>
+    <label class="st-env" id="up-auto-row" style="display:none;gap:8px;align-items:center;margin-top:6px">
+      <input type="checkbox" id="up-auto" onchange="upAuto(this)"> Update by itself, at night (between 4 and 5)</label>
+    <div class="st-actions"><span class="st-msg" id="up-msg"></span>
+      <a class="btn btn-ghost btn-sm" id="up-notes" target="_blank" rel="noopener" style="display:none">What's new</a>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="upLoad(true)">Check now</button>
+      <button class="btn btn-primary btn-sm" type="button" id="up-btn" onclick="upNow()" style="display:none">Update now</button></div>
+  </div>
+
   <div class="admin-section">
     <h2>Soulseek</h2>
     <div class="st-status" id="sl-status">…</div>
@@ -101,7 +113,7 @@ function stRender(d) {
   // Other groups
   const form = document.getElementById('st-form');
   const groups = {};
-  d.settings.filter(s => s.group !== 'soulseek').forEach(s => (groups[s.group] ||= []).push(s));
+  d.settings.filter(s => s.group !== 'soulseek' && s.group !== 'updates').forEach(s => (groups[s.group] ||= []).push(s));
   form.innerHTML = Object.entries(groups).map(([g, list]) => `
     <div class="admin-section"><h2>${esc(d.groups[g])}</h2>
       ${list.map(s => {
@@ -126,6 +138,73 @@ function stRender(d) {
 
   document.getElementById('st-file').textContent = d.file;
   document.getElementById('st-raw').value = d.raw || '# (empty: every setting is at its default)\n';
+}
+
+// ── Updates (updates.py) ──
+async function upLoad(fresh) {
+  const st = document.getElementById('up-status');
+  if (fresh) st.textContent = 'Checking…';
+  const {ok, d} = await stApi('GET', '/api/admin/update' + (fresh ? '?fresh=1' : ''));
+  if (!ok) { st.textContent = d.error || 'Could not check for updates'; return; }
+  const btn = document.getElementById('up-btn');
+  const notes = document.getElementById('up-notes');
+  const manual = document.getElementById('up-manual');
+  const ver = d.version === 'dev' ? 'built from source' : d.version === 'unknown' ? 'an older version' : esc(d.version);
+  if (d.updating) {
+    st.innerHTML = `Updating to ${esc(d.latest || 'the new version')}… the server is back in a minute or two.`;
+    btn.style.display = 'none';
+    upWait();
+  } else if (d.available) {
+    st.className = 'st-status ok';
+    st.innerHTML = `<b>${esc(d.latest || 'A new version')}</b> is out (this server runs ${ver}).`;
+    btn.style.display = d.can_update ? '' : 'none';
+  } else {
+    st.className = 'st-status';
+    st.innerHTML = `Up to date: ${ver}` + (d.latest && d.latest !== d.version ? ` · newest release ${esc(d.latest)}` : '');
+    btn.style.display = 'none';
+  }
+  if (d.release_url) { notes.href = d.release_url; notes.style.display = ''; }
+  manual.style.display = d.can_update ? 'none' : '';
+  manual.innerHTML = `To update, in Grail's folder on the server: <code>${esc(d.manual)}</code>` +
+    (d.version !== 'dev' ? ' — or run the installer again once, and from then on this page updates it.' : '');
+  const autoRow = document.getElementById('up-auto-row');
+  autoRow.style.display = d.can_update ? 'flex' : 'none';
+  document.getElementById('up-auto').checked = !!d.auto;
+}
+
+async function upAuto(box) {
+  const {ok, d} = await stApi('PUT', '/api/settings', {values: {auto_update: box.checked ? 'true' : 'false'}});
+  if (!ok) { box.checked = !box.checked; stMsg('up-msg', d.error || 'Not saved', 'err'); return; }
+  stMsg('up-msg', box.checked ? 'Will update by itself' : 'Saved', 'ok');
+}
+
+async function upNow() {
+  if (!confirm('Update Grail now? It restarts: music stops for a minute or two.')) return;
+  const btn = document.getElementById('up-btn');
+  btn.disabled = true;
+  const {ok, d} = await stApi('POST', '/api/admin/update');
+  if (!ok) { btn.disabled = false; stMsg('up-msg', d.error || 'Could not start the update', 'err'); return; }
+  document.getElementById('up-status').textContent = 'Updating… the server is back in a minute or two.';
+  btn.style.display = 'none';
+  upWait();
+}
+
+// Waits for the server to go away and come back, then reloads the page.
+let _upWaiting = false;
+async function upWait() {
+  if (_upWaiting) return;
+  _upWaiting = true;
+  let wentAway = false;
+  const started = Date.now();
+  while (Date.now() - started < 15 * 60 * 1000) {
+    await new Promise(r => setTimeout(r, 4000));
+    let up = false;
+    try { up = (await fetch('/api/health', {cache: 'no-store'})).ok; } catch {}
+    if (!up) wentAway = true;
+    else if (wentAway) { location.reload(); return; }
+  }
+  _upWaiting = false;
+  stMsg('up-msg', 'The update is taking long: check the server', 'err');
 }
 
 async function stLoad() {
@@ -202,5 +281,6 @@ async function scanLibrary() {
 }
 
 stLoad();
+upLoad(false);
 </script>
 {% endblock %}

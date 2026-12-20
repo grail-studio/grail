@@ -30,6 +30,18 @@ elif [ ! -f docker-compose.yml ]; then
     [ -f "$f" ] || curl -fsSL "https://raw.githubusercontent.com/$UPSTREAM/main/$f" -o "$f"
   done
   echo "Installing Grail in $(pwd)"
+elif [ ! -d .git ] && [ ! -f server/Dockerfile ]; then
+  # An install from before: bring its docker-compose.yml up to date (the
+  # old one is kept as docker-compose.yml.old). .env and data stay as they are.
+  if curl -fsSL "https://raw.githubusercontent.com/$UPSTREAM/main/docker-compose.yml" -o docker-compose.yml.new; then
+    if cmp -s docker-compose.yml docker-compose.yml.new; then
+      rm -f docker-compose.yml.new
+    else
+      mv docker-compose.yml docker-compose.yml.old
+      mv docker-compose.yml.new docker-compose.yml
+      echo "Updated docker-compose.yml (the old one is docker-compose.yml.old)"
+    fi
+  fi
 fi
 
 # Asks on the terminal, also when this script itself comes through a pipe.
@@ -65,11 +77,21 @@ if ! grep -q '^GRAIL_IMAGE=.' .env 2>/dev/null; then
   fi
 fi
 
+# The key Grail's updater listens to (Settings → Updates).
+if ! grep -q '^GRAIL_UPDATE_TOKEN=.' .env 2>/dev/null; then
+  token=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  if grep -q '^GRAIL_UPDATE_TOKEN=' .env; then
+    sed -i.bak "s|^GRAIL_UPDATE_TOKEN=.*|GRAIL_UPDATE_TOKEN=$token|" .env && rm -f .env.bak
+  else
+    printf '\nGRAIL_UPDATE_TOKEN=%s\n' "$token" >> .env
+  fi
+fi
+
 . ./.env
 mkdir -p "${MUSIC_DIR:-./music}" "${DATA_DIR:-./data}" "${INBOX_DIR:-./inbox}"
 
 # The ready-made image (a minute), else build here from the source.
-if [ -n "$GRAIL_IMAGE" ] && docker compose pull grail slskd; then
+if [ -n "$GRAIL_IMAGE" ] && docker compose pull grail slskd updater; then
   docker compose up -d
 elif [ -f server/Dockerfile ]; then
   if [ -n "$GRAIL_IMAGE" ]; then
@@ -90,4 +112,4 @@ host=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo
 echo "Grail is starting. Open http://$host:$port and create the admin account."
 echo "Logs:    cd $(pwd) && docker compose logs -f grail"
-echo "Update:  cd $(pwd) && docker compose pull && docker compose up -d"
+echo "Updates: Settings → Updates in Grail (or here: docker compose pull && docker compose up -d)"

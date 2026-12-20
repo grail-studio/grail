@@ -33,6 +33,11 @@ COPY . .
 # Data dirs are mounted as volumes; create defaults so the app starts cleanly
 RUN mkdir -p /data /downloads /music
 
+# The release this image is (Settings → Updates compares it with the newest);
+# GitHub Actions passes the tag. Last, so it doesn't spoil the layer cache.
+ARG GRAIL_VERSION=dev
+ENV GRAIL_VERSION=$GRAIL_VERSION
+
 ENV PYTHONPATH=/app \
     MUSIC_MANAGER_DATA=/data \
     MUSIC_DOWNLOAD_DIR=/downloads \

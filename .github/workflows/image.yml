@@ -1,6 +1,6 @@
 # Builds Grail's Docker image for PCs (amd64) and Raspberry Pis (arm64) and
-# publishes it as ghcr.io/<owner>/<repo>: on every push to main as :latest,
-# and for a tag v1.2.3 also as :1.2.3. Each platform builds on its own kind of
+# publishes it as ghcr.io/<owner>/<repo>: on every push to main as :edge,
+# and for a tag v1.2.3 as :latest and :1.2.3. Each platform builds on its own kind of
 # machine, no emulation; the two are then joined under one name.
 name: Image
 
@@ -43,6 +43,8 @@ jobs:
         with:
           context: ./server
           platforms: ${{ matrix.platform }}
+          build-args: |
+            GRAIL_VERSION=${{ github.ref_type == 'tag' && github.ref_name || format('main-{0}', github.sha) }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -77,7 +79,10 @@ jobs:
         with:
           images: ${{ steps.name.outputs.image }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            # :latest is the newest release, which installs and the Update key follow;
+            # :edge is main, for trying what is not released yet.
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=edge,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
       - uses: docker/setup-buildx-action@v3

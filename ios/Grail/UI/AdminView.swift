@@ -7,9 +7,22 @@ struct AdminView: View {
     @StateObject private var runner = AdminRunner()
     @State private var settings: ServerSettings?
     @State private var hasSources = false
+    @State private var update: APIClient.UpdateStatus?
 
     var body: some View {
         AdminPage("Server admin", runner) {
+            if let update {
+                Section {
+                    NavigationLink { AdminUpdateView() } label: {
+                        LabeledContent {
+                            Text(update.available ? "\(update.latest) is out" : update.version == "dev" ? "from source" : update.version == "unknown" ? "older" : update.version)
+                                .foregroundStyle(update.available ? Color.accentColor : .secondary)
+                        } label: {
+                            Label("Updates", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                }
+            }
             Section {
                 NavigationLink { AdminPeopleView() } label: { Label("People", systemImage: "person.2") }
                 NavigationLink { AdminSpeakersView() } label: { Label("Speakers", systemImage: "hifispeaker") }
@@ -36,7 +49,72 @@ struct AdminView: View {
             }
         } load: {
             hasSources = (try? await APIClient.shared.sources()) != nil
+            update = try? await APIClient.shared.updateStatus()
             settings = try await APIClient.shared.serverSettings()
+        }
+    }
+}
+
+/// The server's version and the newest release: update now, or let it
+/// update by itself at night (updates.py on the server).
+private struct AdminUpdateView: View {
+    @StateObject private var runner = AdminRunner()
+    @State private var status: APIClient.UpdateStatus?
+    @State private var asking = false
+    @State private var waiting = false
+
+    var body: some View {
+        AdminPage("Updates", runner) {
+            if let s = status {
+                Section {
+                    LabeledContent("This server", value: s.version == "dev" ? "built from source" : s.version == "unknown" ? "an older version" : s.version)
+                    if !s.latest.isEmpty { LabeledContent("Newest release", value: s.latest) }
+                    if let url = URL(string: s.releaseURL), !s.releaseURL.isEmpty {
+                        Link("What's new", destination: url)
+                    }
+                } footer: {
+                    if waiting || s.updating {
+                        Text("Updating… the server is back in a minute or two.")
+                    } else if !s.available {
+                        Text("Up to date.")
+                    }
+                }
+                if s.canUpdate {
+                    Section {
+                        if s.available && !(waiting || s.updating) {
+                            Button("Update now") { asking = true }
+                        }
+                        Toggle("Update by itself", isOn: Binding(get: { s.auto }, set: { on in
+                            runner.run({
+                                _ = try await APIClient.shared.saveServerSettings(["auto_update": on ? "true" : "false"])
+                                status = try await APIClient.shared.updateStatus()
+                            })
+                        }))
+                    } footer: {
+                        Text("By itself: a new release is installed at night, between 4 and 5.")
+                    }
+                } else {
+                    Section {
+                        Text(s.manual).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+                    } header: {
+                        Text("Update by hand")
+                    } footer: {
+                        Text("In Grail's folder on the server. Running the installer again once adds the Update key here.")
+                    }
+                }
+            }
+        } load: {
+            status = try await APIClient.shared.updateStatus(fresh: true)
+        }
+        .confirmationDialog("Update Grail now?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Update now") {
+                runner.run({
+                    try await APIClient.shared.startUpdate()
+                    waiting = true
+                })
+            }
+        } message: {
+            Text("The server restarts: music stops for a minute or two.")
         }
     }
 }
@@ -687,7 +765,7 @@ private struct AdminSettingsView: View {
 
     private var groups: [(id: String, label: String, items: [ServerSettings.Item])] {
         var out: [(id: String, label: String, items: [ServerSettings.Item])] = []
-        for s in settings.settings where s.group != "soulseek" {
+        for s in settings.settings where s.group != "soulseek" && s.group != "updates" {
             if let i = out.firstIndex(where: { $0.id == s.group }) { out[i].items.append(s) }
             else { out.append((s.group, s.groupLabel, [s])) }
         }

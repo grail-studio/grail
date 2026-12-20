@@ -45,6 +45,9 @@ import app.grail.android.core.NewSoulseekAccount
 import app.grail.android.core.Person
 import app.grail.android.core.ServerSettings
 import app.grail.android.core.Sources
+import app.grail.android.core.UpdateStatus
+import app.grail.android.core.startUpdate
+import app.grail.android.core.updateStatus
 import app.grail.android.core.addPerson
 import app.grail.android.core.deletePerson
 import app.grail.android.core.people
@@ -75,6 +78,9 @@ fun AdminScreen(padding: PaddingValues) {
     var failed by remember { mutableStateOf(false) }
 
     var sources by remember { mutableStateOf<Sources?>(null) }
+    var update by remember { mutableStateOf<UpdateStatus?>(null) }
+    var askUpdate by remember { mutableStateOf(false) }
+    var updating by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf<ServerSettings?>(null) }
     var people by remember { mutableStateOf<List<Person>>(emptyList()) }
     val edited = remember { mutableStateMapOf<String, String>() }
@@ -92,6 +98,7 @@ fun AdminScreen(padding: PaddingValues) {
 
     suspend fun load() {
         sources = runCatching { g.api.sources() }.getOrNull()
+        update = runCatching { g.api.updateStatus() }.getOrNull()
         settings = runCatching { g.api.serverSettingsOrNull() }.getOrNull()
         people = runCatching { g.api.people() }.getOrDefault(people)
         if (slUser.isBlank()) slUser = settings?.item("soulseek_username")?.value.orEmpty()
@@ -127,6 +134,34 @@ fun AdminScreen(padding: PaddingValues) {
         message?.let {
             Text(it, color = if (failed) Grail.Pink else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
+
+        update?.let { u ->
+            AdminGroup("Updates") {
+                val ver = when (u.version) { "dev" -> "built from source"; "unknown" -> "an older version"; else -> u.version }
+                Text(when {
+                    updating || u.updating -> "Updating… the server is back in a minute or two."
+                    u.available -> "${u.latest.ifBlank { "A new version" }} is out (this server runs $ver)."
+                    else -> "Up to date: $ver"
+                })
+                if (u.canUpdate) {
+                    if (u.available && !(updating || u.updating)) {
+                        Button(onClick = { askUpdate = true }, enabled = !busy,
+                            modifier = Modifier.padding(top = 6.dp)) { Text("Update now") }
+                    }
+                    SwitchLine("Update by itself", "A new release is installed at night, between 4 and 5.", u.auto, !busy) { on ->
+                        act { g.api.saveServerSettings(mapOf("auto_update" to if (on) "true" else "false")) }
+                    }
+                } else {
+                    Hint("To update, in Grail's folder on the server:")
+                    SelectionContainer { Text(u.manual, style = MaterialTheme.typography.bodySmall) }
+                    Hint("Running the installer again once adds the Update key here.")
+                }
+                if (u.releaseUrl.isNotBlank()) {
+                    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                    TextButton(onClick = { uri.openUri(u.releaseUrl) }) { Text("What's new") }
+                }
+            }
         }
 
         // Sources: the same switches as the web's Settings → Sources.
@@ -171,7 +206,7 @@ fun AdminScreen(padding: PaddingValues) {
                 }
             }
 
-            val groups = st.settings.filter { it.group != "soulseek" }.groupBy { it.groupLabel.ifBlank { it.group } }
+            val groups = st.settings.filter { it.group != "soulseek" && it.group != "updates" }.groupBy { it.groupLabel.ifBlank { it.group } }
             groups.forEach { (label, items) ->
                 AdminGroup(label) {
                     items.forEach { item -> SettingField(item, edited, enabled = !busy) }
@@ -254,6 +289,20 @@ fun AdminScreen(padding: PaddingValues) {
                 }) { Text("Make it") }
             },
             dismissButton = { TextButton(onClick = { askNew = false }) { Text("Cancel") } },
+        )
+    }
+    if (askUpdate) {
+        AlertDialog(
+            onDismissRequest = { askUpdate = false },
+            title = { Text("Update Grail now?") },
+            text = { Text("The server restarts: music stops for a minute or two.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    askUpdate = false
+                    act { g.api.startUpdate(); updating = true }
+                }) { Text("Update now") }
+            },
+            dismissButton = { TextButton(onClick = { askUpdate = false }) { Text("Cancel") } },
         )
     }
     toDelete?.let { p ->
