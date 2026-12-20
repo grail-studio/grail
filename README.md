@@ -20,6 +20,8 @@ Android phone, or on speakers around the house.
   analysed once on the server, so a list or the radio keeps the mood.
 - **People:** accounts with their own likes, playlists and history.
 
+Made in Ukraine 🇺🇦 by Grail Studio.
+
 ### Why "Grail"?
 
 Record collectors call the release they hunt for longest, the rare pressing or
@@ -310,3 +312,7 @@ Grail: each server fetches them on first start into its data folder. They are
 under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/),
 free for personal use but not for commercial use. To run without them, set
 `SOUND_ANALYSIS=0`; similar tracks then go by artists and genres only.
+
+---
+
+<p align="center">Made in Ukraine 🇺🇦 · <a href="mailto:grailstudio.dev@gmail.com">grailstudio.dev@gmail.com</a> · <a href="https://buymeacoffee.com/grailstudio">Buy me a coffee</a></p>
