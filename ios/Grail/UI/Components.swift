@@ -116,10 +116,11 @@ struct TrackRow: View {
         .opacity(playable ? 1 : 0.4)
         .contentShape(Rectangle())
         .contextMenu { TrackMenu(track: track, playlistID: playlistID) }
-        .swipeActions(edge: .trailing) {
+        // No full swipe: a long swipe only shows the key, it doesn't press it.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if downloads.isSaved(track.id) {
                 Button(role: .destructive) { downloads.remove([track.id]) } label: {
-                    Label("Remove", systemImage: "trash")
+                    Label("Remove from phone", systemImage: "iphone.slash")
                 }
             } else if connectivity.isOnline && track.isPlayableOnDevice {
                 Button { downloads.save([track]) } label: {

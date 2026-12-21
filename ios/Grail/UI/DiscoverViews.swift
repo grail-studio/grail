@@ -1486,7 +1486,7 @@ struct DownloadsView: View {
                             }
                                 .buttonStyle(.plain)
                                 .disabled(getter.isLookingElsewhere(item))
-                                .swipeActions(edge: .trailing) {
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) { Task { await getter.remove(item) } } label: {
                                         Label("Remove", systemImage: "xmark")
                                     }
