@@ -340,18 +340,19 @@ struct AlbumsView: View {
 
 /// An album as the spine of a cassette on a shelf: a slice of the cover at the
 /// edge, then the insert with the title in handwriting, the artist in capitals
-/// and the year. Shells take turns in the app's colours.
+/// and the year. Only the shell is coloured (the app's colours, fixed per
+/// album); the insert is always the same light label.
 struct AlbumSpine: View {
     let album: Album
     @EnvironmentObject private var downloads: DownloadStore
 
-    private static let shells: [Color] = [.grailShell, .grailPink, .grailYellow, .grailWindow]
+    private static let shells: [Color] = [.grailShell, .grailPink, .grailYellow]
 
     var body: some View {
         // Stable per album, so a spine keeps its colour across launches.
         let n = album.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
         let shell = Self.shells[n % Self.shells.count]
-        let insert = shell == .grailWindow ? Color.grailPink : Color.grailWindow
+        let insert = Color.grailWindow
         let saved = !album.tracks.isEmpty && album.tracks.allSatisfy { downloads.isSaved($0.id) }
         HStack(spacing: 0) {
             CoverView(track: album.cover, size: 34, corner: 0)
