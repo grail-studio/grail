@@ -28,6 +28,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # the tags, for What's New in apps.json
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -72,8 +74,16 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           python3 - <<'PY'
-          import json, os, datetime
+          import json, os, datetime, subprocess
           repo, tag = os.environ["REPO"], os.environ["TAG"]
+
+          def git(*a):
+              return subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
+
+          # What's New in SideStore: the commits since the previous release.
+          prev = git("describe", "--tags", "--abbrev=0", "--match", "v*", f"{tag}^")
+          subjects = git("log", "--no-merges", "--format=%s", f"{prev}..{tag}" if prev else tag, "-n", "30").splitlines()
+          notes = "\n".join(f"• {s}" for s in subjects) or "Fixes and improvements."
           ipa = "ios/build/Grail.ipa"
           app = {
               "name": "Grail",
@@ -92,6 +102,7 @@ jobs:
                   "size": os.path.getsize(ipa),
                   "downloadURL": f"https://github.com/{repo}/releases/download/{tag}/Grail.ipa",
                   "minOSVersion": "17.0",
+                  "localizedDescription": notes,
               }],
               "appPermissions": {"entitlements": [], "privacy": {}},
           }

@@ -125,6 +125,9 @@ If it fails:
 
 - **Archive appears to be corrupt**: the download broke off on the way; tap
   **FREE** again.
+- **No wifi interface satisfied / Please connect to Wi-Fi**: SideStore installs
+  and updates only with Wi-Fi turned on and connected, also with the tunnel
+  on. Mobile data alone won't do; another phone's hotspot counts as Wi-Fi.
 - **MinimuxerError 35**: the tunnel stalled. Turn the WireGuard tunnel off and
   on, **Start EMProxy**, try again; if it stays, restart the iPhone.
 
