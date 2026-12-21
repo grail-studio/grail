@@ -93,5 +93,29 @@ class RetryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sizes, [23417865, 15160792])
 
 
+    async def _tries(self, reasons):
+        from downloader import soulseek
+        d, calls = soulseek.SoulseekDownloader(), []
+
+        async def locked(user, path, dest, prog, size, did):
+            calls.append(1)
+            if len(calls) <= len(reasons):
+                d.reasons[(user, path)] = reasons[len(calls) - 1]
+                return None
+            return "file"
+        with mock.patch.object(d, "_download_locked", locked), mock.patch.object(soulseek, "_RETRY_WAIT", 0):
+            result = await d.download("u", "p", None)
+        return result, len(calls)
+
+    async def test_a_late_answer_is_asked_for_once_more(self):
+        self.assertEqual(await self._tries(["The wait timed out after 15000 milliseconds"]), ("file", 2))
+
+    async def test_only_once(self):
+        self.assertEqual(await self._tries(["The wait timed out after 15000 milliseconds"] * 2), (None, 2))
+
+    async def test_a_refusal_is_not_asked_again(self):
+        self.assertEqual(await self._tries(["File not shared."]), (None, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

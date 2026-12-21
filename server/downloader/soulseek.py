@@ -13,6 +13,17 @@ from config import config
 logger = logging.getLogger(__name__)
 
 
+# Failures that often pass by themselves: the peer answered late (slskd gave
+# up waiting), was busy, or the connection dropped. Asked once more; refusals
+# (not shared, banned, cancelled) are not.
+_PASSING = re.compile(
+    r"try again later|connection closed|too many|timed ?out|connection (refused|reset)"
+    r"|unreachable|could not (connect|establish)|failed to establish|remote connection",
+    re.I,
+)
+_RETRY_WAIT = 15
+
+
 class SoulseekDownloader:
     """Downloads files from slskd using its transfer API."""
 
@@ -68,8 +79,10 @@ class SoulseekDownloader:
                 if size and int(size.group(1)) != file_size_bytes:
                     file_size_bytes = int(size.group(1))
                     logger.info("%s changed the file, asking again with size %d", username, file_size_bytes)
-                elif attempt == 0 and re.search(r"try again later|connection closed|too many", reason, re.I):
-                    await asyncio.sleep(15)
+                elif attempt == 0 and _PASSING.search(reason):
+                    # Once, after a short wait; then the person picks another copy.
+                    logger.info("%s: %s — asking once more", username, reason[:120])
+                    await asyncio.sleep(_RETRY_WAIT)
                 else:
                     return None
             return None
