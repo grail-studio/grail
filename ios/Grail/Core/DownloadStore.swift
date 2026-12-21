@@ -17,7 +17,12 @@ final class DownloadStore: NSObject, ObservableObject {
 
     @Published private(set) var saved: [Int: Saved] = [:]
     /// In flight: track id → 0…1 (0 while the size is still unknown).
-    @Published private(set) var progress: [Int: Double] = [:]
+    /// Not published here: every list row watches this store, and redrawing
+    /// all of them for each few percent of a playlist's downloads made the
+    /// app stutter. DownloadProgress carries it to the few views that show it.
+    private(set) var progress: [Int: Double] = [:] {
+        didSet { DownloadProgress.shared.value = progress }
+    }
     @Published private(set) var failed: Set<Int> = []
 
     /// Set by the app delegate when iOS wakes us to finish background downloads.
@@ -198,8 +203,8 @@ extension DownloadStore: URLSessionDownloadDelegate {
         guard let id = Self.parse(downloadTask.taskDescription)?.id,
               totalBytesExpectedToWrite > 0 else { return }
         let fraction = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
-        // Don't redraw the list for every network packet.
-        if fraction - (lastReported[id] ?? 0) < 0.03 && fraction < 1 { return }
+        // Don't redraw for every network packet.
+        if fraction - (lastReported[id] ?? 0) < 0.1 && fraction < 1 { return }
         lastReported[id] = fraction
         DispatchQueue.main.async {
             if self.progress[id] != nil { self.progress[id] = fraction }
@@ -227,6 +232,13 @@ extension DownloadStore: URLSessionDownloadDelegate {
             self.backgroundCompletion = nil
         }
     }
+}
+
+/// Download progress, apart from DownloadStore so that only the views showing
+/// it (the small ring beside a track, Settings) redraw as it moves.
+final class DownloadProgress: ObservableObject {
+    static let shared = DownloadProgress()
+    @Published fileprivate(set) var value: [Int: Double] = [:]
 }
 
 /// Whole copies of the tracks around the one playing (a few back, a few

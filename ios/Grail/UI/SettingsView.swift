@@ -4,6 +4,7 @@ struct SettingsView: View {
     @EnvironmentObject private var connectivity: Connectivity
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadStore
+    @ObservedObject private var live = DownloadProgress.shared
     @EnvironmentObject private var player: LocalPlayer
     @Environment(\.dismiss) private var dismiss
     @AppStorage(SilentCarrier.settingKey) private var lockScreen = true
@@ -170,8 +171,8 @@ struct SettingsView: View {
                 Section("On this phone") {
                     LabeledContent("Saved tracks", value: "\(downloads.saved.count)")
                     LabeledContent("Space used", value: ByteCountFormatter.string(fromByteCount: downloads.totalBytes, countStyle: .file))
-                    if !downloads.progress.isEmpty {
-                        LabeledContent("Downloading", value: "\(downloads.progress.count)")
+                    if !live.value.isEmpty {
+                        LabeledContent("Downloading", value: "\(live.value.count)")
                     }
                     if !downloads.failed.isEmpty {
                         Button("Retry \(downloads.failed.count) failed") {
@@ -184,7 +185,7 @@ struct SettingsView: View {
                     }
                     .disabled(!connectivity.isOnline)
                     Button("Remove all saved tracks", role: .destructive) { confirmRemoveAll = true }
-                        .disabled(downloads.saved.isEmpty && downloads.progress.isEmpty)
+                        .disabled(downloads.saved.isEmpty && live.value.isEmpty)
                 }
 
                 Section {

@@ -40,6 +40,9 @@ struct RootView: View {
         .environment(\.deckHeight, deckHeight)
         .overlay(alignment: .bottom) {
             RecorderDeck(selection: selection)
+                // Stays at the bottom when the keyboard opens, instead of
+                // riding up above it (and staying up, half the screen tall).
+                .ignoresSafeArea(.keyboard, edges: .bottom)
                 .background(GeometryReader { g in
                     Color.clear
                         .onAppear { deckHeight = g.size.height }

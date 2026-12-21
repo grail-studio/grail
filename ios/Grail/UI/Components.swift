@@ -39,11 +39,12 @@ struct CoverView: View {
 struct SaveStateIcon: View {
     let track: Track
     @EnvironmentObject private var downloads: DownloadStore
+    @ObservedObject private var live = DownloadProgress.shared
 
     var body: some View {
         if downloads.isSaved(track.id) {
             Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint)
-        } else if let p = downloads.progress[track.id] {
+        } else if let p = live.value[track.id] {
             ProgressView(value: p).progressViewStyle(.circular).controlSize(.mini)
                 .frame(width: 16, height: 16)
         } else if downloads.failed.contains(track.id) {
