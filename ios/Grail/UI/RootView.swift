@@ -160,11 +160,14 @@ struct ConnectionBadge: View {
             case .checking:
                 ProgressView().controlSize(.small)
             case .offline:
-                Label("Offline", systemImage: "icloud.slash").labelStyle(.titleAndIcon).foregroundStyle(.orange)
+                Image(systemName: "icloud.slash").foregroundStyle(.orange)
+                    .accessibilityLabel("Offline")
             case .signedOut:
-                Label("Sign in", systemImage: "person.crop.circle.badge.exclamationmark").foregroundStyle(.orange)
+                Image(systemName: "person.crop.circle.badge.exclamationmark").foregroundStyle(.orange)
+                    .accessibilityLabel("Sign in")
             case .notConfigured:
-                Label("Set up", systemImage: "gearshape").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.icloud").foregroundStyle(.orange)
+                    .accessibilityLabel("Set up")
             }
             }
             .grailChip()
