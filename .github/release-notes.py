@@ -1,0 +1,45 @@
+"""Release notes from the commits since the previous release, grouped by what
+they touch: the subject's "iOS:" / "Web:" / "Android:" in front says where;
+the rest is the server. Commits about the build itself (Mirror:, Image:,
+CI:) are left out. Usage: python3 .github/release-notes.py v1.2.3 > notes.md
+"""
+import re
+import subprocess
+import sys
+
+tag = sys.argv[1]
+repo = sys.argv[2] if len(sys.argv) > 2 else ""
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+
+
+prev = git("describe", "--tags", "--abbrev=0", "--match", "v*", f"{tag}^")
+span = f"{prev}..{tag}" if prev else tag
+subjects = [s for s in git("log", "--no-merges", "--format=%s", span).splitlines() if s.strip()]
+
+GROUPS = [("iPhone", ("ios",)), ("Android", ("android",)), ("Web", ("web",)), ("Server", ())]
+SKIP = ("mirror", "image", "ci", "readme", "release")
+out: dict[str, list[str]] = {g: [] for g, _ in GROUPS}
+for s in reversed(subjects):           # oldest first, as it happened
+    m = re.match(r"^([A-Za-z][\w /+-]{0,20}):\s+(.*)$", s)
+    area, text = (m.group(1).lower(), m.group(2)) if m else ("", s)
+    if area in SKIP:
+        continue
+    group = next((g for g, keys in GROUPS if area in keys), "Server")
+    if group == "Server":
+        text = s                       # "YouTube: …" keeps saying what it is about
+    out[group].append(text[:1].upper() + text[1:])
+
+lines = []
+for g, _ in GROUPS:
+    if out[g]:
+        lines += [f"### {g}", ""] + [f"- {t}" for t in out[g]] + [""]
+if not lines:
+    lines = ["Fixes and improvements.", ""]
+lines.append("**Updating:** the server in Settings → Updates; the Android app offers it "
+             "in its Settings; on iPhone, SideStore updates Grail from its source.")
+if prev and repo:
+    lines += ["", f"All changes: https://github.com/{repo}/compare/{prev}...{tag}"]
+print("\n".join(lines))

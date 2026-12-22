@@ -111,10 +111,14 @@ jobs:
           json.dump(source, open("ios/build/apps.json", "w"), indent=2)
           PY
 
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python3 .github/release-notes.py "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" > release-notes.md
+
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           files: |
             ios/build/Grail.ipa
             ios/build/apps.json
-          generate_release_notes: true
+          body_path: release-notes.md

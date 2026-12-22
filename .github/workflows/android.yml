@@ -30,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # the tags, for the release notes
 
       - uses: actions/setup-java@v5
         with:
@@ -90,8 +92,12 @@ jobs:
           name: Grail-apk
           path: android/build/Grail.apk
 
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v') && env.SKIP_ANDROID != '1'
+        run: python3 .github/release-notes.py "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" > release-notes.md
+
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v') && env.SKIP_ANDROID != '1'
         with:
           files: android/build/Grail.apk
-          generate_release_notes: true
+          body_path: release-notes.md
