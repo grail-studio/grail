@@ -1993,6 +1993,19 @@ def api_discover_releases():
         return _err("New releases are unavailable right now", 502)
 
 
+@app.route("/api/moods")
+def api_moods():
+    """Playlists by mood from the library (moods.py: the sound analysis)."""
+    import discover_home
+    import moods
+    try:
+        played = _hub.get(f"u:{_uid()}").played_times()
+        return jsonify({"moods": moods.playlists(discover_home._library_items(), played)})
+    except Exception as exc:
+        logger.warning("Moods failed: %s", exc)
+        return jsonify({"moods": []})
+
+
 # ── Beets streaming & cover art ───────────────────────────────────────────────
 # /api/stream/<id> now lives in player/routes.py, registered as a blueprint
 # below — it's part of the player's public HTTP surface, used by both

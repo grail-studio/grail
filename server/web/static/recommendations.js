@@ -255,9 +255,10 @@ function _renderHome(feed, key) {
   const parts = feed.sections.map(_homeSectionHtml);
   // New releases load on their own (a slower, background-scanned list) and
   // sit right after the mix.
-  parts.splice(Math.min(1, parts.length), 0, '<div id="home-releases"></div>');
+  parts.splice(Math.min(1, parts.length), 0, '<div id="home-releases"></div><div id="home-moods"></div>');
   el.innerHTML = parts.join('');
   _loadHomeReleases();
+  _loadHomeMoods();
   const chart = feed.sections.find(s => s.id === 'chart');
   if (chart) _checkTracksInLibrary('home-chart-', '', chart.items);
 }
@@ -297,6 +298,70 @@ async function _loadHomeReleases() {
   } catch {
     if (req === _homeRelReq && !cached) { const el = document.getElementById('home-releases'); if (el) el.innerHTML = ''; }
   }
+}
+
+// ── Moods: playlists from the library by how it sounds (moods.py) ──
+let _homeMoods = null, _homeMood = null;
+const _MOOD_COLORS = {yours: '#fdf6e3', calm: '#7fb8c9', happy: '#f6f276', sad: '#9aa9c4', energy: '#e46a87', party: '#f2a65a', dark: '#4a3428'};
+
+async function _loadHomeMoods() {
+  try {
+    const d = await (await fetch('/api/moods')).json();
+    _homeMoods = d.moods || [];
+  } catch { _homeMoods = []; }
+  _renderHomeMoods();
+}
+
+function _renderHomeMoods() {
+  const el = document.getElementById('home-moods');
+  if (!el) return;
+  if (!_homeMoods?.length) { el.innerHTML = ''; return; }
+  const cur = _homeMoods.find(m => m.id === _homeMood);
+  el.innerHTML = `<div class="disc-home-sec">
+    <div class="disc-sec-head"><div><h3>Moods</h3>
+      <div class="disc-sec-sub">From your library, by how it sounds</div></div></div>
+    <div class="mood-cards">${_homeMoods.map(m => `
+      <button class="mood-card${m.id === _homeMood ? ' active' : ''}" style="--mood:${_MOOD_COLORS[m.id] || 'var(--pink)'}"
+              onclick="discoverPickMood('${m.id}')">
+        <span class="mood-card-title">${escHtmlR(m.title)}</span>
+        <span class="mood-card-sub">${escHtmlR(m.subtitle)} · ${m.items.length}</span>
+      </button>`).join('')}</div>
+    ${cur ? `<div class="mood-actions">
+        <button class="btn btn-primary btn-sm" onclick="discoverPlayMood()">▶︎ Play all</button>
+        <button class="btn btn-ghost btn-sm" onclick="discoverSaveMood(this)">Save as playlist</button></div>
+      <div class="info-track-list">${cur.items.map(t => trackCardHtml(
+        {title: t.title, artist: t.artist, album: t.album, cover_url: `/api/cover/${t.id}`},
+        {menuId: t.id, rowOnclick: `playerPlayById(${t.id})`,
+         extraBtns: [{label: '+', onclick: `playerEnqueueById(${t.id})`}]},
+      )).join('')}</div>` : ''}
+  </div>`;
+}
+
+function discoverPickMood(id) {
+  _homeMood = _homeMood === id ? null : id;
+  _renderHomeMoods();
+}
+
+async function discoverPlayMood() {
+  const m = _homeMoods?.find(x => x.id === _homeMood);
+  if (!m) return;
+  const songs = (await Promise.all(m.items.map(t => _fetchSong(t.id)))).filter(Boolean);
+  if (songs.length) playerPlayTracks(songs);
+}
+
+async function discoverSaveMood(btn) {
+  const m = _homeMoods?.find(x => x.id === _homeMood);
+  if (!m) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/library/playlists', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                   body: JSON.stringify({name: `${m.title} mood`})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    await fetch(`/api/library/playlists/${d.id}/tracks`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                         body: JSON.stringify({song_ids: m.items.map(t => t.id)})});
+    btn.textContent = 'Saved ✓';
+  } catch { btn.disabled = false; btn.textContent = 'Could not save'; }
 }
 
 async function discoverHomePlayLibrary(si) {
