@@ -7,6 +7,7 @@ from pathlib import Path
 import settings
 
 APP_NAME = "grail"
+PROJECT_URL = "https://github.com/grail-studio/grail"
 
 # ── Directories ───────────────────────────────────────────────────────────────
 
@@ -49,8 +50,9 @@ class MusicBrainzConfig:
 
     @property
     def contact(self) -> str:
-        # MusicBrainz asks for one (an email or URL); optional.
-        return settings.get("musicbrainz_contact")
+        # MusicBrainz asks every client for a contact (an email or URL). The
+        # project's page unless the owner gives their own.
+        return settings.get("musicbrainz_contact") or PROJECT_URL
 
 
 # ── ListenBrainz ──────────────────────────────────────────────────────────────
@@ -121,13 +123,18 @@ class BandcampConfig:
 
 # ── AcoustID ─────────────────────────────────────────────────────────────────
 
+# Grail's own application key (acoustid.org → My applications). Application
+# keys identify the program, not the person, and are public by design (Picard
+# ships its own the same way), so every install can recognise files by sound
+# without signing up. An owner's own key in Settings takes its place.
+ACOUSTID_APP_KEY = ""
+
+
 @dataclass
 class AcoustIDConfig:
-    # Free API key from https://acoustid.org/login
-
     @property
     def api_key(self) -> str:
-        return settings.get("acoustid_api_key")
+        return settings.get("acoustid_api_key") or ACOUSTID_APP_KEY
 
 
 # ── Beets ─────────────────────────────────────────────────────────────────────

@@ -64,7 +64,7 @@ SETTINGS: tuple[Setting, ...] = (
             "Artist biographies. The shared free key works; a personal one is faster.",
             env="THEAUDIODB_API_KEY", default="123"),
     Setting("musicbrainz_contact", "metadata", "Contact for MusicBrainz",
-            "MusicBrainz asks API clients for a contact (an email or a URL). Optional.",
+            "Optional: Grail's project page is sent when empty. MusicBrainz asks every client for a contact (an email or a URL).",
             env="MUSICBRAINZ_CONTACT"),
     # ── Recommendations ──
     Setting("blocked_countries", "discover", "Also hide artists from these countries",
