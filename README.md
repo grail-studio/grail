@@ -14,10 +14,14 @@ Android phone, or on speakers around the house.
   lyrics, and are filed as `Artist/Year - Album/NN - Title`.
 - **Listen:** web player with queue, radio, synced lyrics;
   [iPhone](ios/README.md) and [Android](android/README.md) apps that work
-  offline; speakers (any Linux box with a sound card, a Raspberry Pi say) that
-  several people can play to.
+  offline; speakers that several people can play to: network (UPnP/DLNA) and
+  Bluetooth speakers, or the server's own sound card, found and added from
+  the admin page.
 - **Similar tracks:** heard, not guessed: each track's sound and mood are
   analysed once on the server, so a list or the radio keeps the mood.
+- **Moods:** playlists from your own library by how it sounds (calm, happy,
+  sad, energy, party, dark), and *Your mood*: more like what you played these
+  days. Play them or keep them as playlists.
 - **People:** accounts with their own likes, playlists and history.
 
 Made in Ukraine <img src="docs/ua.svg" width="21" height="14" alt="Ukraine" align="absmiddle"> by Grail Studio.
@@ -172,19 +176,13 @@ Building it yourself and the signing key: [android/README.md](android/README.md)
 
 ## Speakers
 
-```sh
-docker compose --profile speaker up -d
-```
-
-Then, as an admin, open **Users & speakers → Search for speakers** (in the
-iPhone app: Settings → Server admin → Speakers) and tap **Add**. It finds:
+Nothing to run: as an admin, open **Users & speakers → Search for speakers**
+(in the apps: Settings → Server admin → Speakers) and tap **Add**. It finds:
 
 - **Speakers on your network** that support UPnP/DLNA: many network speakers,
   amplifiers and streamers. They have to be on and in the same network. AirPlay
   or Chromecast alone isn't enough.
 - **This machine's own sound outputs**: a USB DAC, the headphone jack, HDMI.
-  Without a sound card, remove the `devices:` lines of `speaker` in
-  `docker-compose.yml`.
 
 - **Bluetooth speakers** near this machine, if it has Bluetooth. Allow it once,
   then put the speaker in pairing mode and search:
@@ -192,8 +190,12 @@ iPhone app: Settings → Server admin → Speakers) and tap **Add**. It finds:
   ```sh
   sudo install -m 644 server/docker/bluealsa.conf /etc/dbus-1/system.d/
   sudo systemctl reload dbus
-  docker compose --profile speaker up -d --force-recreate speaker
+  docker compose up -d --force-recreate speaker
   ```
+
+Installed before speakers ran by themselves (Grail 0.1.11)? Run the installer
+once more in Grail's folder: it brings `docker-compose.yml` up to date and keeps
+your settings and music.
 
 With a firewall on the Grail machine, let your home network in (example for
 `ufw` and a 192.168.1.x network):

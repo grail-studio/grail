@@ -120,7 +120,8 @@ function admShowFound(res, done) {
   const el = document.getElementById('admin-found-list');
   if (!el) return;
   if (!res.finder) {
-    el.innerHTML = '<div class="disc-msg">The speaker finder isn\'t running on the server.</div>';
+    el.innerHTML = '<div class="disc-msg">The speaker finder isn\'t running on the server. ' +
+      'Run the installer once more in Grail\'s folder: it brings the setup up to date and keeps your music.</div>';
     return;
   }
   const fresh = res.speakers.filter(s => !s.added);

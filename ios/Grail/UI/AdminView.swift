@@ -354,7 +354,7 @@ private struct AdminSpeakersView: View {
             } footer: {
                 if let found, !searching {
                     if !found.finder {
-                        Text("The speaker finder isn't running on the server.")
+                        Text("The speaker finder isn't running on the server. Run the installer once more in Grail's folder: it brings the setup up to date and keeps your music.")
                     } else if fresh.isEmpty {
                         Text("Nothing new found. The speaker has to be on and in the same network as the server; a Bluetooth one in pairing mode and near the server.")
                     }

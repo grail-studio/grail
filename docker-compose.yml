@@ -71,23 +71,25 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
 
-  # Optional: speakers. Finds the ones on your network (UPnP/DLNA) and this
-  # machine's own sound outputs; add them in Grail (Users & speakers → Search
-  # for speakers). Start it with:  docker compose --profile speaker up -d
+  # Speakers: finds the ones on your network (UPnP/DLNA), this machine's own
+  # sound outputs and Bluetooth; add them in Grail (Users & speakers → Search
+  # for speakers). Runs always: with nothing to find it just waits.
   # It needs the machine's own network: a container's private one has no speakers.
   speaker:
-    profiles: ["speaker"]
     image: ${GRAIL_IMAGE:-grail:latest}
     restart: unless-stopped
     network_mode: host
     command: ["python", "-m", "player.finder", "--server", "http://localhost:${GRAIL_PORT:-8080}"]
     labels:
       com.centurylinklabs.watchtower.enable: "true"
-    devices:
-      - /dev/snd:/dev/snd                  # no sound card? remove this line and "devices:"
+    # The sound card, if there is one: mounted (an empty folder without one,
+    # where "devices:" would stop the container) and allowed (ALSA is 116).
+    device_cgroup_rules:
+      - "c 116:* rmw"
     group_add:
       - audio
     volumes:
+      - /dev/snd:/dev/snd
       - finder:/finder
       - /run/dbus:/run/dbus                # Bluetooth speakers, through this machine's Bluetooth
     cap_add: [NET_RAW, NET_ADMIN]
