@@ -18,6 +18,9 @@ from search.bandcamp import BandcampSearcher
 
 logger = logging.getLogger(__name__)
 
+# Longest wait for MusicBrainz before a search goes on without it.
+_MB_WAIT = 8
+
 
 def _duration_type(seconds: int | None) -> str | None:
     if seconds is None:
@@ -96,8 +99,11 @@ class SearchEngine:
         reference = mb_reference
         if reference is None and artist:
             try:
-                reference = await self._enricher.find_reference(
-                    artist=artist, title=track, album=album
+                # MusicBrainz only sharpens the search: when it is slow or
+                # busy (503s, retried for half a minute) go on without it.
+                reference = await asyncio.wait_for(
+                    self._enricher.find_reference(artist=artist, title=track, album=album),
+                    timeout=_MB_WAIT,
                 )
                 if reference:
                     logger.info(
@@ -105,6 +111,8 @@ class SearchEngine:
                         reference.artist, reference.title,
                         reference.duration_ms or 0, reference.score,
                     )
+            except asyncio.TimeoutError:
+                logger.warning("MB lookup took over %ss, proceeding without reference", _MB_WAIT)
             except Exception as exc:
                 logger.warning("MB lookup failed, proceeding without reference: %s", exc)
 
