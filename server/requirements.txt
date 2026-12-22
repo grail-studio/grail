@@ -1,6 +1,9 @@
 aiohttp>=3.9
 flask>=3.0
 yt-dlp>=2026.8.19
+# Solves YouTube's JavaScript challenge (with Deno, see the Dockerfile): without it
+# downloads with cookies fail with 403.
+yt-dlp-ejs
 scipy>=1.10.0
 beautifulsoup4>=4.12
 mutagen>=1.47

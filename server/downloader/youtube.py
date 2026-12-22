@@ -94,10 +94,23 @@ def _ytdlp_download(
     if os.path.exists(cookies_file) and os.path.getsize(cookies_file) > 0:
         ydl_opts["cookiefile"] = cookies_file
 
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        try:
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
-        except yt_dlp.utils.DownloadError as exc:
+    except yt_dlp.utils.DownloadError as exc:
+        # Signed in, YouTube serves the web player, whose streams need a
+        # solved JavaScript challenge; when that fails they answer 403. The
+        # signed-out players don't need it, so try once more without cookies.
+        if "cookiefile" in ydl_opts and "403" in str(exc):
+            logger.warning("yt-dlp: 403 with cookies, once more without: %s", exc)
+            ydl_opts.pop("cookiefile")
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    ydl.download([url])
+            except yt_dlp.utils.DownloadError as exc2:
+                logger.error("yt-dlp download error: %s", exc2)
+                return None, str(exc2)
+        else:
             logger.error("yt-dlp download error: %s", exc)
             return None, str(exc)
 
