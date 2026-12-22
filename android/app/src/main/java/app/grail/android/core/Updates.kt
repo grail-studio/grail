@@ -60,17 +60,25 @@ class Updates(private val context: Context, http: OkHttpClient, private val sett
     suspend fun check(force: Boolean = false): Release? = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         if (!force && now - settings.lastUpdateCheck < 24 * 3600_000L) return@withContext null
-        val release = runCatching {
-            val req = Request.Builder()
-                .url("https://api.github.com/repos/$repo/releases/latest")
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "Grail-Android")
-                .build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@runCatching null
-                GrailJson.decodeFromString(Release.serializer(), resp.body!!.string())
-            }
-        }.getOrNull()
+        // GitHub, else the same repository on Codeberg (releases are copied
+        // there too), so a blocked GitHub doesn't cut off updates.
+        val release = listOf(
+            "https://api.github.com/repos/$repo/releases/latest",
+            "https://codeberg.org/api/v1/repos/$repo/releases/latest",
+        ).firstNotNullOfOrNull { url ->
+            runCatching {
+                val req = Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "Grail-Android")
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching null
+                    GrailJson.decodeFromString(Release.serializer(), resp.body!!.string())
+                        .takeIf { it.tag.isNotEmpty() }
+                }
+            }.getOrNull()
+        }
         settings.lastUpdateCheck = now
         if (release != null && !release.draft && release.apk != null && isNewer(release.version, currentVersion) &&
             (force || settings.skippedUpdate != release.tag)

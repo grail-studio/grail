@@ -1,0 +1,100 @@
+# Keeps a copy of Grail on Codeberg (codeberg.org/<owner>/<repo>), so that
+# a GitHub that blocks or loses the repository doesn't take Grail with it:
+# - every push: the branches and tags;
+# - once a release's apps are built: the release with its files (Grail.apk,
+#   Grail.ipa, apps.json), which the server and the Android app fall back to.
+# The image is copied by image.yml. Needs two secrets: CODEBERG_USER (the
+# Codeberg account) and CODEBERG_TOKEN (its token: write:repository,
+# write:package). Without them this does nothing.
+name: Mirror
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_run:
+    workflows: ["iOS app", "Android app"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+env:
+  CODEBERG_USER: ${{ secrets.CODEBERG_USER }}
+  CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+
+jobs:
+  code:
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Push branches and tags
+        if: env.CODEBERG_TOKEN != ''
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          url="https://${CODEBERG_USER}:${CODEBERG_TOKEN}@codeberg.org/${repo}.git"
+          git fetch --tags --force origin '+refs/heads/*:refs/remotes/origin/*'
+          for b in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin | grep -v '^HEAD$'); do
+            git push --force "$url" "refs/remotes/origin/$b:refs/heads/$b"
+          done
+          git push --force "$url" --tags
+
+  release:
+    # After an app build for a tag: copy that release, files and all. Runs
+    # after each app, and only adds what is missing, so the order is free.
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+      && startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Copy the release
+        if: env.CODEBERG_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY,,}"
+          api="https://codeberg.org/api/v1/repos/${repo}"
+          auth=(-H "Authorization: token ${CODEBERG_TOKEN}")
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json name,body > rel.json || { echo "No release $TAG yet"; exit 0; }
+          mkdir files && gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D files || true
+          # The SideStore source points at Codeberg's copies, not GitHub's.
+          if [ -f files/apps.json ]; then
+            sed -i -e "s#https://github.com/${GITHUB_REPOSITORY}/releases/download/#https://codeberg.org/${repo}/releases/download/#g" \
+                   -e "s#https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/#https://codeberg.org/${repo}/raw/tag/${TAG}/#g" \
+                   files/apps.json
+          fi
+
+          id=$(curl -sf "${auth[@]}" "$api/releases/tags/$TAG" | jq -r '.id // empty' || true)
+          if [ -z "$id" ]; then
+            body=$(jq -c --arg t "$TAG" '{tag_name: $t, name: (.name // $t), body: (.body // "")}' rel.json)
+            id=$(curl -sf "${auth[@]}" -H 'Content-Type: application/json' -d "$body" "$api/releases" | jq -r .id)
+          fi
+          have=$(curl -sf "${auth[@]}" "$api/releases/$id/assets" | jq -r '.[].name')
+          for f in files/*; do
+            [ -e "$f" ] || continue
+            n=$(basename "$f")
+            if grep -qx "$n" <<< "$have"; then continue; fi
+            curl -sf "${auth[@]}" -F "attachment=@$f" "$api/releases/$id/assets?name=$n" > /dev/null
+            echo "copied $n"
+          done
+          # Codeberg has no stable "latest release" file link, so the newest
+          # apps.json also lives on the branch "sidestore", at
+          # https://codeberg.org/<owner>/<repo>/raw/branch/sidestore/apps.json
+          latest=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          if [ "$TAG" = "$latest" ] && [ -f files/apps.json ]; then
+            mkdir side && cp files/apps.json side/ && cd side
+            git init -q -b sidestore
+            git add apps.json
+            git -c user.name="Grail Studio" -c user.email="grailstudio.dev@gmail.com" commit -qm "SideStore source: $TAG"
+            git push --force "https://${CODEBERG_USER}:${CODEBERG_TOKEN}@codeberg.org/${repo}.git" sidestore
+          fi

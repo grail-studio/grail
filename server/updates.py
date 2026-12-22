@@ -33,6 +33,9 @@ import settings
 logger = logging.getLogger(__name__)
 
 REPO = os.environ.get("GRAIL_REPO", "grail-studio/grail")
+# The same repository on Codeberg, asked when GitHub doesn't answer (blocked,
+# down): releases are copied there too (.github/workflows/mirror.yml).
+MIRROR = os.environ.get("GRAIL_MIRROR", "codeberg.org/" + REPO).rstrip("/")
 UPDATER_URL = os.environ.get("GRAIL_UPDATER_URL", "").rstrip("/")
 UPDATER_TOKEN = os.environ.get("GRAIL_UPDATER_TOKEN", "")
 # A release image says which (v1.2.3), one from main says main-<commit>, a
@@ -63,21 +66,27 @@ def newer(latest: str, current: str) -> bool | None:
 
 
 def latest_release(force: bool = False) -> dict | None:
-    """The newest release on GitHub: {version, url, notes, published}, cached."""
+    """The newest release: {version, url, notes, published}, cached. From
+    GitHub, else from the Codeberg mirror (same answer format)."""
     global _release, _release_at
     with _lock:
         if not force and _release is not None and time.time() - _release_at < _RELEASE_TTL:
             return _release
-    try:
-        req = urllib.request.Request(
-            f"https://api.github.com/repos/{REPO}/releases/latest",
-            headers={"Accept": "application/vnd.github+json", "User-Agent": "Grail"})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            d = json.load(r)
-        rel = {"version": d.get("tag_name", ""), "url": d.get("html_url", ""),
-               "notes": (d.get("body") or "")[:4000], "published": d.get("published_at", "")}
-    except Exception as e:                                  # offline, rate-limited
-        logger.info("update check: no answer from GitHub (%s)", e)
+    host, _, path = MIRROR.partition("/")
+    rel = None
+    for name, url in (("GitHub", f"https://api.github.com/repos/{REPO}/releases/latest"),
+                      (host, f"https://{host}/api/v1/repos/{path}/releases/latest")):
+        try:
+            req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "Grail"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                d = json.load(r)
+            if d.get("tag_name"):
+                rel = {"version": d.get("tag_name", ""), "url": d.get("html_url", ""),
+                       "notes": (d.get("body") or "")[:4000], "published": d.get("published_at", "")}
+                break
+        except Exception as e:                              # offline, rate-limited, blocked
+            logger.info("update check: no answer from %s (%s)", name, e)
+    if rel is None:
         with _lock:
             return _release
     with _lock:

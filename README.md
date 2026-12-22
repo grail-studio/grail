@@ -260,6 +260,24 @@ From a git clone (built here): `git pull && ./install.sh`.
 Your music, `data/` and the Soulseek login survive updates. `:latest` is the
 newest release; `:edge` follows `main`, for trying what isn't released yet.
 
+## If GitHub is out of reach
+
+Grail has a copy on Codeberg: <https://codeberg.org/grail-studio/grail>.
+Every push, release and server image is copied there automatically, and
+Grail itself checks both places for updates, so the server's **Update** key and
+the Android app keep working when GitHub doesn't answer.
+
+To pull the server from Codeberg instead, put this in Grail's `.env` and run
+`docker compose up -d`:
+
+```
+GRAIL_IMAGE=codeberg.org/grail-studio/grail:latest
+```
+
+SideStore: add the source
+`https://codeberg.org/grail-studio/grail/raw/branch/sidestore/apps.json`
+(the same app, from Codeberg's copies).
+
 ## Publishing your fork's image
 
 Pushing to `main` (or a tag `v1.2.3`) makes GitHub Actions build the image for

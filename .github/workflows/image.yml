@@ -66,6 +66,8 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-24.04
+    env:
+      CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -99,3 +101,15 @@ jobs:
             $(printf '${{ steps.name.outputs.image }}@sha256:%s ' *)
       - name: Show it
         run: docker buildx imagetools inspect ${{ steps.name.outputs.image }}:${{ steps.meta.outputs.version }}
+      # A copy on Codeberg (mirror.yml copies the code and releases), for
+      # when GitHub's registry is out of reach. Only with the CODEBERG_* secrets.
+      - name: Copy to Codeberg
+        if: env.CODEBERG_TOKEN != ''
+        env:
+          CODEBERG_USER: ${{ secrets.CODEBERG_USER }}
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+        run: |
+          echo "$CODEBERG_TOKEN" | docker login codeberg.org -u "$CODEBERG_USER" --password-stdin
+          for t in $(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON"); do
+            docker buildx imagetools create -t "codeberg.org/${t#ghcr.io/}" "$t"
+          done
