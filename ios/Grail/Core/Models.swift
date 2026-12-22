@@ -468,13 +468,8 @@ struct CatalogAlbumDetail: Decodable {
 struct CatalogPage<T: Decodable>: Decodable {
     let items: [T]
     let total: Int?
-    /// Set when what was searched for is from a blocked country: the admin's message.
-    let blockedNotice: String?
-
-    enum CodingKeys: String, CodingKey {
-        case items, total
-        case blockedNotice = "blocked_notice"
-    }
+    /// What was searched for is from a blocked country.
+    let blocked: Bool?
 }
 
 /// A one-tap download (/api/get): the server searches and takes the best result.

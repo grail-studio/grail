@@ -29,8 +29,8 @@ class DiscoverStore(
         val artists: List<CatalogArtist> = emptyList(),
         val loading: Boolean = false,
         val error: String? = null,
-        /** What was searched for is from a blocked country: the admin's message. */
-        val blockedNotice: String? = null,
+        /** What was searched for is from a blocked country. */
+        val blocked: Boolean = false,
     )
 
     private val _results = MutableStateFlow(Results())
@@ -76,7 +76,7 @@ class DiscoverStore(
                     t.getOrNull()?.items.orEmpty(), a.getOrNull()?.items.orEmpty(), r.getOrNull()?.items.orEmpty(),
                     loading = false,
                     error = if (t.isFailure && a.isFailure && r.isFailure) err?.message ?: "Search failed" else null,
-                    blockedNotice = listOf(t, a, r).firstNotNullOfOrNull { it.getOrNull()?.blockedNotice },
+                    blocked = listOf(t, a, r).any { it.getOrNull()?.blocked == true },
                 )
             }
         }

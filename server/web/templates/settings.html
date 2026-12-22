@@ -124,7 +124,7 @@ function stRender(d) {
   const groups = {};
   d.settings.filter(s => s.group !== 'soulseek' && s.group !== 'updates').forEach(s => (groups[s.group] ||= []).push(s));
   form.innerHTML = Object.entries(groups).map(([g, list]) => `
-    <div class="admin-section"><h2>${esc(d.groups[g])}</h2>
+    <div class="admin-section" id="st-${esc(g)}"><h2>${esc(d.groups[g])}</h2>
       ${list.map(s => {
         const dis = s.from_env ? 'disabled' : '';
         let input;
@@ -147,6 +147,8 @@ function stRender(d) {
 
   document.getElementById('st-file').textContent = d.file;
   document.getElementById('st-raw').value = d.raw || '# (empty: every setting is at its default)\n';
+  // Opened from a link to one group (search's "blocked" banner): show it.
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({block: 'start'});
 }
 
 // ── Updates (updates.py) ──

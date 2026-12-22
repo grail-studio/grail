@@ -200,8 +200,8 @@ data class CatalogArtist(
 data class CatalogPage<T>(
     val items: List<T> = emptyList(),
     val total: Int? = null,
-    /** Set when what was searched for is from a blocked country: the admin's message. */
-    @SerialName("blocked_notice") val blockedNotice: String? = null,
+    /** What was searched for is from a blocked country. */
+    val blocked: Boolean = false,
 )
 
 /** A one-tap download (/api/get): the server searches and takes the best copy. */

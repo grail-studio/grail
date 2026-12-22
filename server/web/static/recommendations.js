@@ -670,7 +670,7 @@ async function _loadSearchKind(entry, kind) {
     const d = await _fetchJson(`/api/search/catalog?type=${kind}&offset=${from}` +
                                `&limit=${_SEARCH_PAGE}&q=${encodeURIComponent(entry.q)}`);
     const page = d.items || [];
-    if (!from) st.notice = d.blocked_notice || '';
+    if (!from) st.blocked = !!d.blocked;
     st.items = st.items.concat(page);
     // The server leaves blocked artists out, so a page can be shorter than
     // asked: paging goes by next_offset, not by how many items are shown.
@@ -744,8 +744,8 @@ function _renderSearchBody(entry) {
     return;
   }
   // What was searched for is from a blocked country (the server says so).
-  const notice = st.notice ? `<div class="disc-blocked-banner"><b>Looks like what you're looking for is blocked here.</b>
-    <span>${escHtmlR(st.notice)}</span></div>` : '';
+  const notice = st.blocked ? `<div class="disc-blocked-banner"><b>Looks like what you're looking for is blocked here.</b>
+    ${document.body.dataset.admin ? '<a href="/settings#st-discover">Blocked countries are in Settings →</a>' : ''}</div>` : '';
   if (!st.items.length) {
     el.innerHTML = notice || `<div class="disc-msg">No ${_SEARCH_LABELS[kind].toLowerCase()} found</div>`;
     return;

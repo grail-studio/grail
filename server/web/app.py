@@ -1271,8 +1271,7 @@ def api_search_catalog():
         return {w for w in re.findall(r"\w+", t.casefold()) if len(w) > 2} - {"the", "and", "feat", "band"}
     typed = _ws(q)
     if hidden and offset == 0 and (not page["items"] or any(_ws(h) & typed for h in hidden)):
-        import settings
-        page["blocked_notice"] = settings.get("blocked_message")
+        page["blocked"] = True
     return jsonify(page)
 
 

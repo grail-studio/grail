@@ -144,6 +144,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         artist = { nav.navigate("artist/${Uri.encode(it)}") },
         playlist = { nav.navigate("playlist/$it") },
         back = { nav.popBackStack() },
+        admin = { nav.navigate("admin") },
     )
     val settingsButton: @Composable () -> Unit = {
         IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, "Settings") }

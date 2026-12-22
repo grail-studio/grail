@@ -59,6 +59,7 @@ class Nav(
     val artist: (String) -> Unit,
     val playlist: (Int) -> Unit,
     val back: () -> Unit,
+    val admin: () -> Unit = {},
 ) {
     @androidx.compose.runtime.Composable
     fun actions(onAddToPlaylist: (Track) -> Unit, removeFrom: Int? = null): TrackActions {

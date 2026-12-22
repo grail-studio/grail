@@ -21,7 +21,7 @@
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='grail/icon-64.png') }}?v=cassette" />
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='grail/apple-touch-icon.png') }}" />
 </head>
-<body class="dark {% block body_class %}{% endblock %}">
+<body class="dark {% block body_class %}{% endblock %}"{% if current_user and current_user.is_admin %} data-admin="1"{% endif %}>
 
 <div class="grain-overlay" aria-hidden="true"></div>
 

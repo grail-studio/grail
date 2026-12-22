@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grail.android.GrailApp
@@ -47,7 +48,7 @@ import app.grail.android.core.GetJob
 
 /** Search: what was asked for is from a blocked country. */
 @Composable
-private fun BlockedBanner(message: String) {
+private fun BlockedBanner(isAdmin: Boolean, onAdmin: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             .background(Grail.Pink, RoundedCornerShape(12.dp))
@@ -55,7 +56,13 @@ private fun BlockedBanner(message: String) {
             .padding(12.dp),
     ) {
         Text("Looks like what you're looking for is blocked here.", color = Grail.Ink, fontWeight = FontWeight.SemiBold)
-        if (message.isNotBlank()) Text(message, color = Grail.Ink, style = MaterialTheme.typography.bodySmall)
+        if (isAdmin) Text(
+            "Blocked countries are in Server admin →",
+            color = Grail.Ink,
+            style = MaterialTheme.typography.bodySmall,
+            textDecoration = TextDecoration.Underline,
+            modifier = Modifier.padding(top = 6.dp).clickable(onClick = onAdmin),
+        )
     }
 }
 
@@ -70,6 +77,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
     val jobs by g.discover.jobs.collectAsState()
     val queue by g.discover.queue.collectAsState()
     val snap by g.library.snapshot.collectAsState()
+    val user by g.connectivity.user.collectAsState()
     var q by rememberSaveable { mutableStateOf(results.query) }
     LaunchedEffect(Unit) { g.discover.refreshQueue() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
@@ -77,7 +85,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
         item { SearchField(q, { q = it; g.discover.search(it) }, "Artists, albums, songs") }
         if (results.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
         results.error?.let { e -> item { Empty("Can't search", e) } }
-        if (results.query.length >= 2) results.blockedNotice?.let { m -> item { BlockedBanner(m) } }
+        if (results.query.length >= 2 && results.blocked) item { BlockedBanner(user?.isAdmin == true, nav.admin) }
 
         if (results.query.length < 2) {
             val active = queue.filter { it.isActive }

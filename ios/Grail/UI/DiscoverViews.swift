@@ -78,7 +78,7 @@ struct DiscoverView: View {
     @State private var artists: [CatalogArtist] = []
     @State private var failed: String?
     /// The server's word that what was searched for is blocked here.
-    @State private var blockedNotice: String?
+    @State private var blocked = false
     /// What the lists on screen answer ("query|kind"). Until it matches the
     /// field, the search is still going: no "Nothing found" yet.
     @State private var answered = ""
@@ -139,8 +139,8 @@ struct DiscoverView: View {
                 .frame(maxWidth: .infinity).listRowSeparator(.hidden)
         } else if answered != request && currentIsEmpty {
             HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
-        } else if let blockedNotice, answered == request {
-            BlockedBanner(message: blockedNotice)
+        } else if blocked, answered == request {
+            BlockedBanner(isAdmin: connectivity.user?.isAdmin == true)
         } else if currentIsEmpty {
             Note(title: "Nothing found", text: nil)
         }
@@ -193,7 +193,7 @@ struct DiscoverView: View {
     private func search() async {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard connectivity.isOnline, q.count >= 2 else {
-            tracks = []; albums = []; artists = []; failed = nil; blockedNotice = nil; answered = ""
+            tracks = []; albums = []; artists = []; failed = nil; blocked = false; answered = ""
             return
         }
         let asked = request, what = kind
@@ -208,18 +208,18 @@ struct DiscoverView: View {
                 case .tracks:
                     let page = try await APIClient.shared.catalogTracks(q)
                     guard asked == request else { return }
-                    tracks = page.items; empty = page.items.isEmpty; blockedNotice = page.blockedNotice
+                    tracks = page.items; empty = page.items.isEmpty; blocked = page.blocked == true
                 case .albums:
                     let page = try await APIClient.shared.catalogAlbums(q)
                     guard asked == request else { return }
-                    albums = page.items; empty = page.items.isEmpty; blockedNotice = page.blockedNotice
+                    albums = page.items; empty = page.items.isEmpty; blocked = page.blocked == true
                 case .artists:
                     let page = try await APIClient.shared.catalogArtists(q)
                     guard asked == request else { return }
-                    artists = page.items; empty = page.items.isEmpty; blockedNotice = page.blockedNotice
+                    artists = page.items; empty = page.items.isEmpty; blocked = page.blocked == true
                 }
                 // Blocked: asking again won't change that.
-                if blockedNotice != nil { failed = nil; break }
+                if blocked { failed = nil; break }
                 failed = nil
                 if !empty { break }
             } catch is CancellationError {
@@ -393,12 +393,17 @@ struct BlockedView: View {
 
 /// Search: what was asked for is from a blocked country.
 struct BlockedBanner: View {
-    let message: String
+    let isAdmin: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("Looks like what you're looking for is blocked here.").font(.subheadline.weight(.semibold))
-            if !message.isEmpty { Text(message).font(.footnote).opacity(0.85) }
+            if isAdmin {
+                NavigationLink { AdminView() } label: {
+                    Text("Blocked countries are in Server admin → Sources and keys").font(.footnote).underline()
+                }
+                .buttonStyle(.plain)
+            }
         }
         .foregroundStyle(Color.grailInk)
         .frame(maxWidth: .infinity, alignment: .leading)
