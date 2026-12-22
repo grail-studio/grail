@@ -1,0 +1,30 @@
+# GitHub sometimes never hands the iPhone build a Mac: it waits in the queue
+# for 15 minutes and is dropped, though a build started a minute later gets
+# one at once. Such a build (no runner ever took it) is started again, once.
+name: iOS app retry
+
+on:
+  workflow_run:
+    workflows: ["iOS app"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Start it again if it never ran
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.runner_name != "")] | length')
+          if [ "$started" = "0" ]; then
+            echo "No Mac ever took run $RUN: starting it again."
+            gh run rerun "$RUN" -R "$GITHUB_REPOSITORY"
+          else
+            echo "Run $RUN did run and failed: nothing to retry."
+          fi
