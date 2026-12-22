@@ -103,8 +103,10 @@ jobs:
         run: docker buildx imagetools inspect ${{ steps.name.outputs.image }}:${{ steps.meta.outputs.version }}
       # A copy on Codeberg (mirror.yml copies the code and releases), for
       # when GitHub's registry is out of reach. Only with the CODEBERG_* secrets.
+      # Releases only: :edge changes on every push and would fill Codeberg's
+      # storage quota.
       - name: Copy to Codeberg
-        if: env.CODEBERG_TOKEN != ''
+        if: env.CODEBERG_TOKEN != '' && startsWith(github.ref, 'refs/tags/v')
         env:
           CODEBERG_USER: ${{ secrets.CODEBERG_USER }}
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
