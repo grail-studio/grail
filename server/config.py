@@ -127,7 +127,7 @@ class BandcampConfig:
 # keys identify the program, not the person, and are public by design (Picard
 # ships its own the same way), so every install can recognise files by sound
 # without signing up. An owner's own key in Settings takes its place.
-ACOUSTID_APP_KEY = ""
+ACOUSTID_APP_KEY = "bqVwHid9J3"
 
 
 @dataclass

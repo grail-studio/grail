@@ -58,7 +58,7 @@ SETTINGS: tuple[Setting, ...] = (
             env="YTDLP_AUDIO", default="m4a", kind="choice", choices=("m4a", "opus")),
     # ── Metadata ──
     Setting("acoustid_api_key", "metadata", "AcoustID API key",
-            "Optional: identifies untagged files by their sound. Free at https://acoustid.org/login",
+            "Optional: Grail has its own. Identifies untagged files by their sound; a key of your own (free at https://acoustid.org) is used instead when given.",
             env="ACOUSTID_API_KEY", secret=True),
     Setting("theaudiodb_api_key", "metadata", "TheAudioDB API key",
             "Artist biographies. The shared free key works; a personal one is faster.",
