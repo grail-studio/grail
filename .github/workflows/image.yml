@@ -107,6 +107,9 @@ jobs:
       # storage quota.
       - name: Copy to Codeberg
         if: env.CODEBERG_TOKEN != '' && startsWith(github.ref, 'refs/tags/v')
+        # A spare copy: if Codeberg refuses it (size, quota), the release on
+        # GitHub is still done.
+        continue-on-error: true
         env:
           CODEBERG_USER: ${{ secrets.CODEBERG_USER }}
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
