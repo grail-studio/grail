@@ -31,8 +31,32 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  # Your own Mac when it is on (a self-hosted runner labelled grail-mac: no
+  # queue, no minutes), else GitHub's. Asking GitHub which runners are online
+  # takes a token that may read the repository's administration
+  # (RUNNER_CHECK_TOKEN); without it, always GitHub's. Pull requests never go
+  # to your Mac: their code is anyone's.
+  pick:
+    runs-on: ubuntu-24.04
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN }}
+        run: |
+          runner='"macos-latest"'
+          if [ -n "$GH_TOKEN" ] && [ "${{ github.event_name }}" != pull_request ]; then
+            online=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" \
+              --jq '[.runners[] | select(.status == "online" and ([.labels[].name] | index("grail-mac")))] | length' || echo 0)
+            if [ "${online:-0}" -gt 0 ]; then runner='["self-hosted", "grail-mac"]'; fi
+          fi
+          echo "Building on: $runner"
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+
   build:
-    runs-on: macos-latest
+    needs: pick
+    runs-on: ${{ fromJSON(needs.pick.outputs.runner) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +67,7 @@ jobs:
           xcode-version: latest-stable
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
 
       - name: Version
         id: version

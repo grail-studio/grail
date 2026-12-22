@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.event.workflow_run.id }}
         run: |
-          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.runner_name != "")] | length')
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name == "build" and .runner_name != "")] | length')
           if [ "$started" = "0" ]; then
             echo "No Mac ever took run $RUN: starting it again."
             gh run rerun "$RUN" -R "$GITHUB_REPOSITORY"
