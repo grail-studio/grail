@@ -42,15 +42,27 @@ _RECENT_DAYS = 21
 _SEEDS = 8
 _RELEASE_DAYS = 180
 
-_SPLIT_RE = re.compile(r"\s*(?:,|&|\bfeat\.?\b|\bfeaturing\b|\bft\.?\b|\bwith\b|\bx\b)\s*", re.I)
 
 
 def _norm(s: str | None) -> str:
     return re.sub(r"\W+", " ", (s or "").lower()).strip()
 
 
+_FEAT_RE = re.compile(r"\s*\b(?:feat|featuring|ft|with)\b\.?\s*", re.I)
+_JOIN_RE = re.compile(r"\s*(?:,|&|\bx\b)\s*", re.I)
+
+
 def _split(raw: str) -> list[str]:
-    parts = [p.strip() for p in _SPLIT_RE.split(raw or "") if p.strip()]
+    """Artists of one credit: "A feat. B" and "A & B" are two. But "Hayes & Y"
+    is one duo: a part of one or two letters joined by & , or x isn't an
+    artist of its own (Deezer's "Y" is someone else). After "feat." it is
+    ("Kendrick Lamar ft. U2")."""
+    parts: list[str] = []
+    for chunk in _FEAT_RE.split(raw or ""):
+        sub = [p.strip() for p in _JOIN_RE.split(chunk) if p.strip()]
+        if len(sub) > 1 and any(len(re.sub(r"\W", "", p)) < 3 for p in sub):
+            sub = [chunk.strip()]
+        parts += [p for p in sub if p]
     return parts or ([raw.strip()] if raw and raw.strip() else [])
 
 

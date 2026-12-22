@@ -308,10 +308,12 @@ def _split_artist_names(raw: str) -> list[str]:
         piece = piece.strip()
         if not piece:
             continue
-        if artist_acts.is_act(piece):
+        parts = [p.strip() for p in _ARTIST_SPLIT_RE.split(piece) if p.strip()]
+        # "Hayes & Y" is one duo: a part of one or two letters isn't an artist.
+        if artist_acts.is_act(piece) or (len(parts) > 1 and any(len(re.sub(r"\W", "", p)) < 3 for p in parts)):
             out.append(piece)
         else:
-            out += [p.strip() for p in _ARTIST_SPLIT_RE.split(piece) if p.strip()]
+            out += parts
     return out or [raw.strip()]
 
 
