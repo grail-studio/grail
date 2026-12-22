@@ -23,14 +23,15 @@ GROUPS = [("iPhone", ("ios",)), ("Android", ("android",)), ("Web", ("web",)), ("
 SKIP = ("mirror", "image", "ci", "readme", "release")
 out: dict[str, list[str]] = {g: [] for g, _ in GROUPS}
 for s in reversed(subjects):           # oldest first, as it happened
-    m = re.match(r"^([A-Za-z][\w /+-]{0,20}):\s+(.*)$", s)
+    m = re.match(r"^([A-Za-z][\w ,/+-]{0,24}):\s+(.*)$", s)
     area, text = (m.group(1).lower(), m.group(2)) if m else ("", s)
     if area in SKIP:
         continue
-    group = next((g for g, keys in GROUPS if area in keys), "Server")
-    if group == "Server":
-        text = s                       # "YouTube: …" keeps saying what it is about
-    out[group].append(text[:1].upper() + text[1:])
+    areas = [x.strip() for x in area.split(",")]       # "iOS, Android: …" goes in both
+    groups = [g for g, keys in GROUPS if any(x in keys for x in areas)] or ["Server"]
+    for group in groups:
+        line = s if group == "Server" else text            # "YouTube: …" keeps saying what it is about
+        out[group].append(line[:1].upper() + line[1:])
 
 lines = []
 for g, _ in GROUPS:
