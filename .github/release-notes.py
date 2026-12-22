@@ -17,7 +17,8 @@ def git(*args: str) -> str:
 
 prev = git("describe", "--tags", "--abbrev=0", "--match", "v*", f"{tag}^")
 span = f"{prev}..{tag}" if prev else tag
-subjects = [s for s in git("log", "--no-merges", "--format=%s", span).splitlines() if s.strip()]
+subjects = [s for s in git("log", "--no-merges", "--format=%s", span).splitlines()
+            if s.strip() and not s.startswith("Release ")]      # the commit a tag sits on
 
 GROUPS = [("iPhone", ("ios",)), ("Android", ("android",)), ("Web", ("web",)), ("Server", ())]
 SKIP = ("mirror", "image", "ci", "readme", "release")
