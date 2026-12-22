@@ -282,6 +282,18 @@ def _search_arg(name: str) -> str:
 # password (signed session cookie); a shared speaker's cast client instead
 # presents its device token and can reach only the player endpoints.
 
+_lb_client = None
+
+
+def _listenbrainz():
+    """One ListenBrainz client (similar artists by MusicBrainz id)."""
+    global _lb_client
+    if _lb_client is None:
+        from search.listenbrainz import ListenBrainzClient
+        _lb_client = ListenBrainzClient()
+    return _lb_client
+
+
 _PUBLIC_PATHS = ("/login", "/api/auth/login", "/api/auth/setup", "/api/auth/status",
                  "/sw.js", "/static/", "/favicon.ico",
                  # Protocol v2: "is the server there?" with no database work, and
@@ -1876,7 +1888,7 @@ def api_library_similar(track_id: int):
                  and "\\" not in i["mbid"] and "␀" not in i["mbid"]), None)
     deezer_ok = True
     try:
-        related = _run(ls.related_artists(_catalog(), _rec()._lb, name, mbid, {i["artist"] for i in items}),
+        related = _run(ls.related_artists(_catalog(), _listenbrainz(), name, mbid, {i["artist"] for i in items}),
                        timeout=20)
     except Exception as exc:
         # Deezer away: genres alone still make a list.
