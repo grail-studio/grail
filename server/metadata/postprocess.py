@@ -163,9 +163,11 @@ def _fingerprint_lookup_sync(path: Path, apikey: str) -> list[dict] | None:
     if not apikey:
         return None
     try:
-        data = acoustid.match(
-            apikey, str(path), meta=["recordings", "releasegroups"], parse=False,
-        )
+        # fpcalc, a separate program, not the library inside Grail: a file
+        # Chromaprint can't take (a 5.1 FLAC tripped an assertion) then
+        # fails only that program instead of bringing the server down.
+        duration, fp = acoustid.fingerprint_file(str(path), force_fpcalc=True)
+        data = acoustid.lookup(apikey, fp, duration, meta=["recordings", "releasegroups"])
     except Exception as exc:
         logger.warning("AcoustID lookup failed for %s: %s", path.name, exc)
         return None
