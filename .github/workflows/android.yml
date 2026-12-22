@@ -25,6 +25,13 @@ on:
 permissions:
   contents: write   # to attach to the release
 
+# One build per branch at a time: a newer push to main drops the older build
+# still waiting (GitHub gives few Macs, and a queue of old builds held the
+# newest one for an hour). A release tag's build is never dropped.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
