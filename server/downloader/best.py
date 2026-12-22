@@ -86,13 +86,30 @@ _OTHER_VERSION = re.compile(
 _FORMAT_ORDER = {"FLAC": 0, "ALAC": 0, "WAV": 1, "AIFF": 1}
 
 
-def is_named(r, title: str) -> bool:
+_FREE_WORDS = frozenset({"the", "a", "an", "of", "and", "in", "on", "to", "my", "your", "me"})
+
+
+def is_named(r, title: str, artist: str = "") -> bool:
     """The song's name is in the file's own name: a folder called "Lost" holds
-    other songs too. Never download one that fails this unasked."""
+    other songs too. Never download one that fails this unasked.
+
+    And the file's song name is not a longer, other song that only contains
+    it: "FOOL" is not "Take The Hand Of A Fool". The part after the last
+    " - " (track number, brackets and "feat." dropped) may have at most one
+    word, or half as many as the title has, that is neither in the title nor
+    in the artist's name."""
     from search.soulseek import _words
     wanted = _words(re.sub(r"[\(\[].*?[\)\]]", " ", title), 1) or _words(title, 1)
-    have = set(_words(re.split(r"[\\/]", r.extra.get("remote_path") or r.title)[-1].replace("_", " "), 1))
-    return sum(w in have for w in wanted) >= 0.6 * len(wanted)
+    name = re.split(r"[\\/]", r.extra.get("remote_path") or r.title)[-1].replace("_", " ")
+    have = set(_words(name, 1))
+    if sum(w in have for w in wanted) < 0.6 * len(wanted):
+        return False
+    song = re.sub(r"\.[a-z0-9]{2,4}$", "", name, flags=re.I).split(" - ")[-1]
+    song = re.sub(r"[\(\[].*?[\)\]]", " ", song)
+    song = re.split(r"\b(?:feat|ft|featuring)\b\.?", song, flags=re.I)[0]
+    known = set(wanted) | set(_words(title, 1)) | set(_words(artist, 1)) | _FREE_WORDS
+    extra = [w for w in _words(song, 1) if w not in known and not w.isdigit()]
+    return len(extra) <= max(1, len(wanted) // 2)
 
 
 _VINYL = re.compile(r"vinyl|\b\d?lp\b|needle\s?drop|[\\/][a-d]\d-", re.I)
@@ -131,7 +148,7 @@ def rank(engine, results, ref, artist: str, title: str, youtube: bool = False) -
     def right_song(s, r) -> bool:
         name = " ".join(re.split(r"[\\/]", r.extra.get("remote_path") or r.title)[-2:]).replace("_", " ")
         other = {m.group(0).lower() for m in _OTHER_VERSION.finditer(name)} - asked
-        return is_named(r, title) and not s.is_transcoded and not other and s.total >= top - 25
+        return is_named(r, title, artist) and not s.is_transcoded and not other and s.total >= top - 25
 
     return sorted(scored, key=lambda x: (
         not right_song(*x), -_sound(x[1]), not x[1].extra.get("free_slot", True),
@@ -179,7 +196,7 @@ async def elsewhere(job_id: str, engine, manager, item: dict) -> None:
                                            filters=SearchFilters(sources=["soulseek"], flac_only=False))
     fresh = []
     for r in results:
-        if not is_named(r, title):
+        if not is_named(r, title, artist):
             continue
         # A copy whose first owner failed may still be had from another one.
         if r.extra.get("username") in failed:
@@ -243,7 +260,7 @@ async def track(job_id: str, engine, manager, beets, artist: str, title: str, al
                 filters=SearchFilters(sources=sources, flac_only=False),
             )
         if not youtube:
-            results = [r for r in results if is_named(r, title)]
+            results = [r for r in results if is_named(r, title, artist)]
         if results:
             break
     if not results:
