@@ -50,9 +50,11 @@ jobs:
   release:
     # After an app build for a tag: copy that release, files and all. Runs
     # after each app, and only adds what is missing, so the order is free.
+    # A push to main also fills in whatever the newest release still lacks.
     if: >-
-      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
-      && startsWith(github.event.workflow_run.head_branch, 'v')
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+       && startsWith(github.event.workflow_run.head_branch, 'v'))
+      || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     steps:
       - name: Copy the release
@@ -62,6 +64,8 @@ jobs:
           TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
+          [ -n "$TAG" ] || TAG=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          echo "Release $TAG"
           repo="${GITHUB_REPOSITORY,,}"
           api="https://codeberg.org/api/v1/repos/${repo}"
           auth=(-H "Authorization: token ${CODEBERG_TOKEN}")
@@ -77,15 +81,19 @@ jobs:
           id=$(curl -sf "${auth[@]}" "$api/releases/tags/$TAG" | jq -r '.id // empty' || true)
           if [ -z "$id" ]; then
             body=$(jq -c --arg t "$TAG" '{tag_name: $t, name: (.name // $t), body: (.body // "")}' rel.json)
-            id=$(curl -sf "${auth[@]}" -H 'Content-Type: application/json' -d "$body" "$api/releases" | jq -r .id)
+            id=$(curl -sS --fail-with-body "${auth[@]}" -H 'Content-Type: application/json' -d "$body" "$api/releases" | jq -r .id)
           fi
-          have=$(curl -sf "${auth[@]}" "$api/releases/$id/assets" | jq -r '.[].name')
+          have=$(curl -sS --fail-with-body "${auth[@]}" "$api/releases/$id" | jq -r '.assets[].name')
+          refused=0
           for f in files/*; do
             [ -e "$f" ] || continue
             n=$(basename "$f")
             if grep -qx "$n" <<< "$have"; then continue; fi
-            curl -sf "${auth[@]}" -F "attachment=@$f" "$api/releases/$id/assets?name=$n" > /dev/null
-            echo "copied $n"
+            if out=$(curl -sS --fail-with-body "${auth[@]}" -F "attachment=@$f" "$api/releases/$id/assets?name=$n"); then
+              echo "copied $n"
+            else
+              echo "::warning::Codeberg refused $n ($(du -h "$f" | cut -f1)): $out"; refused=1
+            fi
           done
           # Codeberg has no stable "latest release" file link, so the newest
           # apps.json also lives on the branch "sidestore", at
@@ -98,3 +106,4 @@ jobs:
             git -c user.name="Grail Studio" -c user.email="grailstudio.dev@gmail.com" commit -qm "SideStore source: $TAG"
             git push --force "https://${CODEBERG_USER}:${CODEBERG_TOKEN}@codeberg.org/${repo}.git" sidestore
           fi
+          exit $refused
