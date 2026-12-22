@@ -4,7 +4,8 @@ Russia is always blocked (ALWAYS_BLOCKED, not a setting). More countries can
 be added in the server settings (settings.py: blocked_countries, two-letter
 codes).
 
-Deezer has no artist country, so it comes from MusicBrainz: one Lucene query
+Deezer has no artist country, so it comes from MusicBrainz (Wikidata when
+MusicBrainz is away, by the same names, only entries with a MusicBrainz id): one Lucene query
 covers ~20 names (`artist:"A" OR artist:"B" …`), and the answer per name is
 kept for months in mb_cache, so only never-seen names cost a request. When
 MusicBrainz gives a city or region instead of a country (Moscow, Ufa), the
@@ -121,6 +122,39 @@ async def _lookup(names: list[str]) -> dict[str, str]:
     return {k: ",".join(sorted(v)) for k, v in found.items()}
 
 
+def _wikidata_countries(names: list[str]) -> dict[str, str]:
+    """Countries from Wikidata, for when MusicBrainz is away: entries whose
+    label or alias is exactly one of `names` and that have a MusicBrainz
+    artist id (P434; so a musician or band, not a namesake), by citizenship
+    (P27), country of origin (P495) or where the band was formed (P740).
+    {key: "RU,US"} for the names found; names it doesn't know are left out.
+    Synchronous; raises when Wikidata doesn't answer."""
+    import json
+    import urllib.parse
+    import urllib.request
+
+    def lit(n: str) -> str:
+        return '"' + n.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    values = " ".join(f"{lit(n)}@{lang}" for n in names for lang in ("en", "ru", "uk", "mul"))
+    query = f"""SELECT ?label ?code WHERE {{
+      VALUES ?label {{ {values} }}
+      {{ ?item rdfs:label ?label }} UNION {{ ?item skos:altLabel ?label }}
+      ?item wdt:P434 [] .
+      {{ ?item wdt:P27 ?c }} UNION {{ ?item wdt:P495 ?c }} UNION {{ ?item wdt:P740 ?l . ?l wdt:P17 ?c }}
+      ?c wdt:P297 ?code .
+    }}"""
+    req = urllib.request.Request(
+        "https://query.wikidata.org/sparql?format=json&query=" + urllib.parse.quote(query),
+        headers={"User-Agent": "Grail (https://github.com/grail-studio/grail)",
+                 "Accept": "application/sparql-results+json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        rows = json.load(r)["results"]["bindings"]
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        found.setdefault(_key(row["label"]["value"]), set()).add(row["code"]["value"].upper())
+    return {k: ",".join(sorted(v)) for k, v in found.items()}
+
+
 _pending: dict[str, None] = {}  # ordered: names asked about first are checked first
 _worker: asyncio.Task | None = None
 _failed_at = 0.0   # when a MusicBrainz lookup last failed
@@ -214,9 +248,19 @@ async def _work() -> None:
             ask = [n for n in batch if mb_cache_get(f"artist_country:{_key(n)}") is None]
             countries = await _lookup(ask) if ask else {}
         except Exception as exc:
-            _failed_at = time.monotonic()
-            logger.warning("MB country lookup failed: %s", exc)
-            countries = None  # dropped from the queue; asked again next time they show up
+            logger.warning("MB country lookup failed, asking Wikidata: %s", exc)
+            try:
+                # Only what Wikidata knows is kept; the rest is asked of
+                # MusicBrainz again next time they show up.
+                countries = await asyncio.to_thread(_wikidata_countries, ask)
+                for n in ask:
+                    if _key(n) in countries:
+                        mb_cache_set(f"artist_country:{_key(n)}", countries[_key(n)], days=_CACHE_DAYS)
+                ask = []
+            except Exception as exc2:
+                _failed_at = time.monotonic()
+                logger.warning("Wikidata country lookup failed too: %s", exc2)
+                countries = None  # dropped from the queue; asked again next time they show up
         for n in batch:
             if countries is not None and n in ask:
                 mb_cache_set(f"artist_country:{_key(n)}", countries.get(_key(n), ""), days=_CACHE_DAYS)
@@ -273,10 +317,10 @@ async def blocked(names: list[str], wait: float = 8.0) -> tuple[set[str], set[st
 async def hidden_names(names: list[str], wait: float = 8.0) -> set[str]:
     """Names to leave out of what is shown: from a blocked country, and also
     Cyrillic ones not checked yet after `wait` (they show up once checked),
-    unless MusicBrainz is failing. Latin names not checked yet stay."""
+    even while MusicBrainz and Wikidata are both away: Russia stays out in
+    any case. Ukrainian-singing artists show at once (blocked() asks Deezer).
+    Latin names not checked yet stay."""
     hidden, unchecked = await blocked(names, wait=wait)
-    if not lookups_work():
-        return hidden
     return hidden | {n for n in unchecked if re.search(r"[а-яёіїєґ]", n, re.I)}
 
 

@@ -1244,13 +1244,13 @@ def api_search_catalog():
     # Cyrillic (it shows on a later search once checked); Latin results of
     # unchecked artists stay, or a plain English search comes back empty.
     names = [(i.get("name") if kind == "artists" else i.get("artist")) or "" for i in items]
+    parts_all = list({p for n in names for p in country_block.split_artists(n)})
     try:
-        blocked, unchecked = _run(country_block.blocked(
-            list({p for n in names for p in country_block.split_artists(n)}), wait=6), timeout=9)
-        if not country_block.lookups_work():
-            unchecked = set()
+        blocked, unchecked = _run(country_block.blocked(parts_all, wait=6), timeout=9)
     except Exception:
-        blocked, unchecked = set(), set()
+        # Not even the check answered: Cyrillic results wait for a later
+        # search rather than let Russian ones through.
+        blocked, unchecked = set(), set(parts_all)
 
     def _hide(item: dict, name: str) -> bool:
         parts = country_block.split_artists(name)
