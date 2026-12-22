@@ -67,11 +67,33 @@ class SearchEngine:
         self._bandcamp = BandcampSearcher()
         self._mb = MBSearchClient()
         self._enricher = SearchEnricher(self._mb)
+        self._deezer = None          # made on first need (_deezer_reference)
         self._source_map: dict[str, Any] = {
             "soulseek": self._soulseek,
             "youtube": self._youtube,
             "bandcamp": self._bandcamp,
         }
+
+    async def _deezer_reference(self, artist: str, title: str) -> MBRecording | None:
+        """The same facts from Deezer when MusicBrainz has none or is away:
+        the exact names and the length, which sharpen the Soulseek search the
+        same way. No MusicBrainz id, so nothing is tagged from it."""
+        try:
+            if self._deezer is None:
+                from search.deezer import DeezerClient
+                self._deezer = DeezerClient()
+            t = await asyncio.wait_for(self._deezer.find_track(artist, title), timeout=_MB_WAIT)
+        except Exception as exc:
+            logger.info("Deezer reference failed too: %s", exc)
+            return None
+        if not t:
+            return None
+        same = _same_song(title, t["name"]) and artist.casefold() in t["artist"].casefold()
+        ref = MBRecording(mbid="", title=t["name"], artist=t["artist"], album=t.get("album", ""),
+                          duration_ms=(t.get("duration") or 0) * 1000 or None,
+                          score=90 if same else 60, cover_art_url=t.get("image_url"))
+        logger.info("Deezer reference: '%s - %s' (%ss)", ref.artist, ref.title, t.get("duration"))
+        return ref
 
     async def search(
         self,
@@ -115,6 +137,8 @@ class SearchEngine:
                 logger.warning("MB lookup took over %ss, proceeding without reference", _MB_WAIT)
             except Exception as exc:
                 logger.warning("MB lookup failed, proceeding without reference: %s", exc)
+            if reference is None and track:
+                reference = await self._deezer_reference(artist, track)
 
         # "Vhs" by Swimming Paul is not "VHS RAVE" by Tiësto: a reference to another
         # song would change the query and filter by the wrong length.
