@@ -273,6 +273,8 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
 
     // ── Discover & Get ──────────────────────────────────────────────────────
 
+    suspend fun moods(): List<MoodPlaylist> = get("/api/moods", MoodsAnswer.serializer(), 20).moods
+
     suspend fun catalogTracks(q: String, limit: Int = 40): CatalogPage<CatalogTrack> =
         get("/api/search/catalog?type=tracks&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogTrack.serializer()), 20)
 

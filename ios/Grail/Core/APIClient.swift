@@ -375,6 +375,11 @@ final class APIClient {
         try await get("/api/get/\(id)", as: GetJob.self, timeout: 5)
     }
 
+    func moods() async throws -> [MoodPlaylist] {
+        struct Answer: Decodable { let moods: [MoodPlaylist] }
+        return try await get("/api/moods", as: Answer.self, timeout: 20).moods
+    }
+
     func discoverHome(refresh: Bool = false) async throws -> DiscoverFeed {
         try await get("/api/discover/home?scope=me" + (refresh ? "&refresh=1" : ""), as: DiscoverFeed.self, timeout: 60)
     }

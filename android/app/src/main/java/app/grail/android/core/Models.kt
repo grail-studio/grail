@@ -196,6 +196,21 @@ data class CatalogArtist(
     @SerialName("in_library") val inLibrary: Boolean? = null,
 )
 
+/** A playlist by mood, from the library's own sound analysis (/api/moods). */
+@Serializable
+data class MoodPlaylist(
+    val id: String,
+    val title: String,
+    val subtitle: String = "",
+    val items: List<MoodItem> = emptyList(),
+)
+
+@Serializable
+data class MoodItem(val id: Int)
+
+@Serializable
+data class MoodsAnswer(val moods: List<MoodPlaylist> = emptyList())
+
 @Serializable
 data class CatalogPage<T>(
     val items: List<T> = emptyList(),

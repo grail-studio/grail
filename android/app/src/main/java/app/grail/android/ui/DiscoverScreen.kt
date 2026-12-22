@@ -3,6 +3,14 @@
 package app.grail.android.ui
 
 import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import app.grail.android.core.MoodPlaylist
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +54,17 @@ import app.grail.android.core.CatalogAlbum
 import app.grail.android.core.CatalogTrack
 import app.grail.android.core.GetJob
 
+/** A mood's colour, as on the web. */
+private fun moodColor(id: String): Color = when (id) {
+    "calm" -> Color(0xFF7FB8C9)
+    "happy" -> Grail.Yellow
+    "sad" -> Color(0xFF9AA9C4)
+    "energy" -> Grail.Pink
+    "party" -> Color(0xFFF2A65A)
+    "dark" -> Grail.Tape
+    else -> Grail.Window
+}
+
 /** Search: what was asked for is from a blocked country. */
 @Composable
 private fun BlockedBanner(isAdmin: Boolean, onAdmin: () -> Unit) {
@@ -78,6 +97,13 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
     val queue by g.discover.queue.collectAsState()
     val snap by g.library.snapshot.collectAsState()
     val user by g.connectivity.user.collectAsState()
+    val player by g.player.state.collectAsState()
+    var moods by remember { mutableStateOf<List<MoodPlaylist>>(emptyList()) }
+    var openMood by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedMood by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val actions = nav.actions({ g.player.say("Add it to a playlist from Tracks") })
+    LaunchedEffect(Unit) { runCatching { g.api.moods() }.onSuccess { moods = it } }
     var q by rememberSaveable { mutableStateOf(results.query) }
     LaunchedEffect(Unit) { g.discover.refreshQueue() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
@@ -98,6 +124,50 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                             progress = { ((d.progress ?: 0.0) / 100).toFloat() },
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         )
+                    }
+                }
+            }
+            if (moods.isNotEmpty()) {
+                item { Section("Moods") }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(moods, key = { "mood${it.id}" }) { m ->
+                            val ink = if (m.id == "dark") Grail.Window else Grail.Ink
+                            Column(
+                                Modifier.width(150.dp).height(92.dp)
+                                    .background(moodColor(m.id), RoundedCornerShape(12.dp))
+                                    .border(if (openMood == m.id) 3.dp else 2.dp, Grail.Ink, RoundedCornerShape(12.dp))
+                                    .clickable { openMood = if (openMood == m.id) null else m.id }
+                                    .padding(12.dp),
+                            ) {
+                                Text(m.title, color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("${m.subtitle} · ${m.items.size}", color = ink, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                            }
+                        }
+                    }
+                }
+                moods.firstOrNull { it.id == openMood }?.let { m ->
+                    val list = m.items.mapNotNull { snap.byId[it.id] }
+                    if (list.isNotEmpty()) {
+                        item { PlayButtons(list, save = false) }
+                        item {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    savedMood = m.id
+                                    scope.launch {
+                                        runCatching {
+                                            val id = g.playlists.create("${m.title} mood")
+                                            g.playlists.add(list.map { it.id }, id)
+                                        }.onFailure { savedMood = null; g.player.say(it.message ?: "Couldn't save the playlist") }
+                                    }
+                                },
+                                enabled = savedMood != m.id,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            ) { Text(if (savedMood == m.id) "Saved as a playlist" else "Save as playlist") }
+                        }
+                        itemsIndexed(list, key = { _, t -> "m${m.id}${t.id}" }) { i, t ->
+                            TrackRow(t, player.current?.id == t.id, actions) { g.player.play(list, i) }
+                        }
                     }
                 }
             }

@@ -465,6 +465,15 @@ struct CatalogAlbumDetail: Decodable {
     }
 }
 
+/// A playlist by mood, from the library's own sound analysis (/api/moods).
+struct MoodPlaylist: Codable, Identifiable, Hashable {
+    struct Item: Codable, Hashable { let id: Int }
+    let id: String
+    let title: String
+    let subtitle: String
+    let items: [Item]
+}
+
 struct CatalogPage<T: Decodable>: Decodable {
     let items: [T]
     let total: Int?

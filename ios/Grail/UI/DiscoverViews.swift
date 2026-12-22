@@ -288,6 +288,7 @@ private struct DiscoverHome: View {
     @EnvironmentObject private var player: LocalPlayer
 
     private static let preview = 5
+    @State private var moods: [MoodPlaylist] = []
 
     var body: some View {
         Group {
@@ -295,6 +296,11 @@ private struct DiscoverHome: View {
                 if !store.releases.isEmpty {
                     PageSection(title: "New releases", subtitle: "From artists in your library") {
                         AlbumShelf(albums: Array(store.releases.prefix(30)))
+                    }
+                }
+                if !moods.isEmpty {
+                    PageSection(title: "Moods", subtitle: "From your library, by how it sounds") {
+                        MoodShelf(moods: moods)
                     }
                 }
                 ForEach(feed.sections.filter { !$0.isEmpty }) { section in
@@ -314,7 +320,12 @@ private struct DiscoverHome: View {
                 Color.clear.frame(height: 1).listRowSeparator(.hidden)
             }
         }
-        .task(id: connectivity.isOnline) { if connectivity.isOnline { await store.load() } }
+        .task(id: connectivity.isOnline) {
+            guard connectivity.isOnline else { return }
+            async let feed: Void = store.load()
+            if let m = try? await APIClient.shared.moods() { moods = m }
+            await feed
+        }
     }
 
     @ViewBuilder private func sectionBody(_ section: FeedSection) -> some View {
@@ -337,6 +348,110 @@ private struct DiscoverHome: View {
                 }
             }
         }
+    }
+}
+
+// MARK: Moods
+
+/// A mood's colour, as on the web.
+private func moodColor(_ id: String) -> Color {
+    switch id {
+    case "calm": return Color(red: 0.50, green: 0.72, blue: 0.79)
+    case "happy": return .grailYellow
+    case "sad": return Color(red: 0.60, green: 0.66, blue: 0.77)
+    case "energy": return .grailPink
+    case "party": return Color(red: 0.95, green: 0.65, blue: 0.35)
+    case "dark": return .grailTape
+    default: return .grailWindow
+    }
+}
+
+private struct MoodShelf: View {
+    let moods: [MoodPlaylist]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(moods) { mood in
+                    NavigationLink { MoodView(mood: mood) } label: {
+                        let ink = mood.id == "dark" ? Color.grailWindow : Color.grailInk
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(mood.title).font(.grailHand(22))
+                            Text("\(mood.subtitle) · \(mood.items.count)").font(.caption).lineLimit(2)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(ink)
+                        .frame(width: 150, height: 92, alignment: .topLeading)
+                        .padding(12)
+                        .background(
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 12).fill(Color.grailInk).offset(x: 3, y: 3)
+                                RoundedRectangle(cornerRadius: 12).fill(moodColor(mood.id))
+                                RoundedRectangle(cornerRadius: 12).stroke(Color.grailInk, lineWidth: 2)
+                            }
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 4).padding(.vertical, 6)
+        }
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+    }
+}
+
+struct MoodView: View {
+    let mood: MoodPlaylist
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: LocalPlayer
+    @EnvironmentObject private var playlists: PlaylistStore
+    @EnvironmentObject private var connectivity: Connectivity
+    @State private var saved = false
+
+    var body: some View {
+        let tracks = mood.items.compactMap { library.track($0.id) }
+        let playable = tracks.filter { player.canPlay($0) }
+        List {
+            Group {
+                Text(mood.subtitle).font(.footnote).foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    Button { player.play(playable, startAt: 0, whole: true) } label: {
+                        Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(GrailButtonStyle(prominent: true))
+                    Button { player.playShuffled(tracks) } label: {
+                        Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(GrailButtonStyle(prominent: false))
+                }
+                .disabled(playable.isEmpty)
+                .listRowSeparator(.hidden)
+                if connectivity.isOnline {
+                    Button(saved ? "Saved as a playlist" : "Save as playlist") {
+                        saved = true
+                        Task {
+                            if let id = await playlists.create("\(mood.title) mood") {
+                                await playlists.add(tracks, to: id)
+                            }
+                        }
+                    }
+                    .disabled(saved || tracks.isEmpty)
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden)
+                }
+                ForEach(tracks) { t in
+                    TrackRow(track: t).onTapGesture {
+                        if let i = playable.firstIndex(of: t) { player.play(playable, startAt: i) }
+                    }
+                }
+            }
+            .listRowBackground(Color.clear)
+        }
+        .listStyle(.plain)
+        .navigationTitle(mood.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .withMiniPlayer()
     }
 }
 
