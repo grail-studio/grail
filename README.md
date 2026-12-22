@@ -263,15 +263,17 @@ newest release; `:edge` follows `main`, for trying what isn't released yet.
 ## If GitHub is out of reach
 
 Grail has a copy on Codeberg: <https://codeberg.org/grail-studio/grail>.
-Every push, release and server image is copied there automatically, and
+Every push and release (with the apps) is copied there automatically, and
 Grail itself checks both places for updates, so the server's **Update** key and
 the Android app keep working when GitHub doesn't answer.
 
-To pull the server from Codeberg instead, put this in Grail's `.env` and run
-`docker compose up -d`:
+The ready-made server image lives on GitHub only (it is too big for
+Codeberg's free space). Without GitHub, install from Codeberg's copy of the
+code and the installer builds Grail on your machine (10–20 minutes on a
+Raspberry Pi):
 
 ```
-GRAIL_IMAGE=codeberg.org/grail-studio/grail:latest
+git clone https://codeberg.org/grail-studio/grail && cd grail && ./install.sh
 ```
 
 SideStore: add the source
