@@ -135,7 +135,9 @@ def _wikidata_countries(names: list[str]) -> dict[str, str]:
 
     def lit(n: str) -> str:
         return '"' + n.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    values = " ".join(f"{lit(n)}@{lang}" for n in names for lang in ("en", "ru", "uk", "mul"))
+    # Names kept as keys are lower-case; labels are as written: "Little Big".
+    labels = {v for n in names for v in (n, n.title(), n.upper()) if v.strip()}
+    values = " ".join(f"{lit(n)}@{lang}" for n in sorted(labels) for lang in ("en", "ru", "uk", "mul"))
     query = f"""SELECT ?label ?code WHERE {{
       VALUES ?label {{ {values} }}
       {{ ?item rdfs:label ?label }} UNION {{ ?item skos:altLabel ?label }}
@@ -144,15 +146,49 @@ def _wikidata_countries(names: list[str]) -> dict[str, str]:
       ?c wdt:P297 ?code .
     }}"""
     req = urllib.request.Request(
-        "https://query.wikidata.org/sparql?format=json&query=" + urllib.parse.quote(query),
+        "https://query.wikidata.org/sparql",
+        data=urllib.parse.urlencode({"query": query, "format": "json"}).encode(),
         headers={"User-Agent": "Grail (https://github.com/grail-studio/grail)",
-                 "Accept": "application/sparql-results+json"})
+                 "Accept": "application/sparql-results+json",
+                 "Content-Type": "application/x-www-form-urlencoded"})
     with urllib.request.urlopen(req, timeout=20) as r:
         rows = json.load(r)["results"]["bindings"]
     found: dict[str, set[str]] = {}
     for row in rows:
         found.setdefault(_key(row["label"]["value"]), set()).add(row["code"]["value"].upper())
     return {k: ",".join(sorted(v)) for k, v in found.items()}
+
+
+def wikidata_sweep() -> None:
+    """Once: what MusicBrainz answered before Wikidata was asked too gets
+    Wikidata's countries added (MusicBrainz had only the American Little
+    Big). Runs in the background at start; synchronous."""
+    import time
+    from database import get_conn
+    if mb_cache_get("country_sweep:wikidata1") is not None:
+        return
+    with get_conn() as c:
+        rows = c.execute("SELECT key, data_json FROM mb_cache WHERE key LIKE 'artist_country:%'").fetchall()
+    cached = {r["key"].split(":", 1)[1]: r["data_json"] for r in rows}
+    names = list(cached)
+    added = 0
+    for i in range(0, len(names), 25):
+        batch = names[i:i + 25]
+        try:
+            more = _wikidata_countries(batch)
+        except Exception as exc:
+            logger.info("Wikidata sweep stopped (asked again at next start): %s", exc)
+            return
+        for k, v in more.items():
+            if k not in cached:
+                continue
+            joined = ",".join(sorted({x for x in (cached[k] + "," + v).split(",") if x}))
+            if joined != cached[k]:
+                mb_cache_set(f"artist_country:{k}", joined, days=_CACHE_DAYS)
+                added += 1
+        time.sleep(1)
+    mb_cache_set("country_sweep:wikidata1", "done", days=3650)
+    logger.info("Wikidata sweep: %d of %d known artists got countries added", added, len(names))
 
 
 _pending: dict[str, None] = {}  # ordered: names asked about first are checked first
@@ -247,6 +283,18 @@ async def _work() -> None:
             # Names MusicBrainz already answered for are waiting on their language only.
             ask = [n for n in batch if mb_cache_get(f"artist_country:{_key(n)}") is None]
             countries = await _lookup(ask) if ask else {}
+            if ask:
+                # Wikidata too: MusicBrainz can miss one of several artists of
+                # the same name (it knows only the American "Little Big").
+                # Either one saying a blocked country hides the name.
+                try:
+                    more = await asyncio.to_thread(_wikidata_countries, ask)
+                except Exception as exc:
+                    logger.info("Wikidata country lookup failed: %s", exc)
+                    more = {}
+                for k, v in more.items():
+                    if k in countries or countries.get(k) == "":
+                        countries[k] = ",".join(sorted({c for c in (countries.get(k, "") + "," + v).split(",") if c}))
         except Exception as exc:
             logger.warning("MB country lookup failed, asking Wikidata: %s", exc)
             try:

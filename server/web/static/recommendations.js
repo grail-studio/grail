@@ -670,6 +670,7 @@ async function _loadSearchKind(entry, kind) {
     const d = await _fetchJson(`/api/search/catalog?type=${kind}&offset=${from}` +
                                `&limit=${_SEARCH_PAGE}&q=${encodeURIComponent(entry.q)}`);
     const page = d.items || [];
+    if (!from) st.notice = d.blocked_notice || '';
     st.items = st.items.concat(page);
     // The server leaves blocked artists out, so a page can be shorter than
     // asked: paging goes by next_offset, not by how many items are shown.
@@ -742,8 +743,11 @@ function _renderSearchBody(entry) {
     el.innerHTML = '<div class="disc-msg">Search failed</div>';
     return;
   }
+  // What was searched for is from a blocked country (the server says so).
+  const notice = st.notice ? `<div class="disc-blocked-banner"><b>Looks like what you're looking for is blocked here.</b>
+    <span>${escHtmlR(st.notice)}</span></div>` : '';
   if (!st.items.length) {
-    el.innerHTML = `<div class="disc-msg">No ${_SEARCH_LABELS[kind].toLowerCase()} found</div>`;
+    el.innerHTML = notice || `<div class="disc-msg">No ${_SEARCH_LABELS[kind].toLowerCase()} found</div>`;
     return;
   }
   let list = '';
@@ -780,7 +784,7 @@ function _renderSearchBody(entry) {
          ${st.loading ? '<div class="spinner spinner-sm"></div>'
                       : '<button class="btn btn-ghost btn-sm" onclick="discoverSearchMore()">Load more</button>'}
        </div>` : '';
-  el.innerHTML = list + more;
+  el.innerHTML = notice + list + more;
   if (st.more) _observeLoadMore(discoverSearchMore);
   if (kind === 'tracks') _checkTracksInLibrary('srch-track-', '', st.items);
 }

@@ -77,6 +77,8 @@ struct DiscoverView: View {
     @State private var albums: [CatalogAlbum] = []
     @State private var artists: [CatalogArtist] = []
     @State private var failed: String?
+    /// The server's word that what was searched for is blocked here.
+    @State private var blockedNotice: String?
     /// What the lists on screen answer ("query|kind"). Until it matches the
     /// field, the search is still going: no "Nothing found" yet.
     @State private var answered = ""
@@ -137,6 +139,8 @@ struct DiscoverView: View {
                 .frame(maxWidth: .infinity).listRowSeparator(.hidden)
         } else if answered != request && currentIsEmpty {
             HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
+        } else if let blockedNotice, answered == request {
+            BlockedBanner(message: blockedNotice)
         } else if currentIsEmpty {
             Note(title: "Nothing found", text: nil)
         }
@@ -189,7 +193,7 @@ struct DiscoverView: View {
     private func search() async {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard connectivity.isOnline, q.count >= 2 else {
-            tracks = []; albums = []; artists = []; failed = nil; answered = ""
+            tracks = []; albums = []; artists = []; failed = nil; blockedNotice = nil; answered = ""
             return
         }
         let asked = request, what = kind
@@ -202,18 +206,20 @@ struct DiscoverView: View {
                 let empty: Bool
                 switch what {
                 case .tracks:
-                    let found = try await APIClient.shared.catalogTracks(q)
+                    let page = try await APIClient.shared.catalogTracks(q)
                     guard asked == request else { return }
-                    tracks = found; empty = found.isEmpty
+                    tracks = page.items; empty = page.items.isEmpty; blockedNotice = page.blockedNotice
                 case .albums:
-                    let found = try await APIClient.shared.catalogAlbums(q)
+                    let page = try await APIClient.shared.catalogAlbums(q)
                     guard asked == request else { return }
-                    albums = found; empty = found.isEmpty
+                    albums = page.items; empty = page.items.isEmpty; blockedNotice = page.blockedNotice
                 case .artists:
-                    let found = try await APIClient.shared.catalogArtists(q)
+                    let page = try await APIClient.shared.catalogArtists(q)
                     guard asked == request else { return }
-                    artists = found; empty = found.isEmpty
+                    artists = page.items; empty = page.items.isEmpty; blockedNotice = page.blockedNotice
                 }
+                // Blocked: asking again won't change that.
+                if blockedNotice != nil { failed = nil; break }
                 failed = nil
                 if !empty { break }
             } catch is CancellationError {
@@ -382,6 +388,30 @@ struct BlockedView: View {
         .frame(maxWidth: .infinity)
         .navigationBarTitleDisplayMode(.inline)
         .withMiniPlayer()
+    }
+}
+
+/// Search: what was asked for is from a blocked country.
+struct BlockedBanner: View {
+    let message: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Looks like what you're looking for is blocked here.").font(.subheadline.weight(.semibold))
+            if !message.isEmpty { Text(message).font(.footnote).opacity(0.85) }
+        }
+        .foregroundStyle(Color.grailInk)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            ZStack {
+                RoundedRectangle(cornerRadius: 12).fill(Color.grailInk).offset(x: 3, y: 3)
+                RoundedRectangle(cornerRadius: 12).fill(Color.grailPink)
+                RoundedRectangle(cornerRadius: 12).stroke(Color.grailInk, lineWidth: 2)
+            }
+        )
+        .padding(.vertical, 4)
+        .listRowSeparator(.hidden)
     }
 }
 

@@ -2,7 +2,10 @@
 
 package app.grail.android.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,12 +37,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grail.android.GrailApp
 import app.grail.android.core.CatalogAlbum
 import app.grail.android.core.CatalogTrack
 import app.grail.android.core.GetJob
+
+/** Search: what was asked for is from a blocked country. */
+@Composable
+private fun BlockedBanner(message: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(Grail.Pink, RoundedCornerShape(12.dp))
+            .border(2.dp, Grail.Ink, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+    ) {
+        Text("Looks like what you're looking for is blocked here.", color = Grail.Ink, fontWeight = FontWeight.SemiBold)
+        if (message.isNotBlank()) Text(message, color = Grail.Ink, style = MaterialTheme.typography.bodySmall)
+    }
+}
 
 /**
  * Discover: the whole catalog, not only the library. "Get" asks the server
@@ -59,6 +77,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
         item { SearchField(q, { q = it; g.discover.search(it) }, "Artists, albums, songs") }
         if (results.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
         results.error?.let { e -> item { Empty("Can't search", e) } }
+        if (results.query.length >= 2) results.blockedNotice?.let { m -> item { BlockedBanner(m) } }
 
         if (results.query.length < 2) {
             val active = queue.filter { it.isActive }

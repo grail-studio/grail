@@ -151,6 +151,10 @@ with __import__("database").get_conn() as _c:
 if _deleted:
     logger.info("Cleared %d stale MB cache entries on startup", _deleted)
 
+# Once: Wikidata's artist countries next to what MusicBrainz said before.
+threading.Thread(target=lambda: __import__("search.country_block", fromlist=["x"]).wikidata_sweep(),
+                 daemon=True, name="wikidata-sweep").start()
+
 
 def _auto_scan_library() -> None:
     """On startup, scan /music into beets DB if the library is empty."""
@@ -1260,6 +1264,15 @@ def api_search_catalog():
         return any(p in unchecked for p in parts) and re.search(r"[а-яё]", text, re.I) is not None
 
     page["items"] = [i for i, n in zip(items, names) if not _hide(i, n)]
+    # What was asked for is blocked: everything was hidden, or a hidden
+    # artist's name is in what was typed. A few hidden among many say nothing.
+    hidden = [n for i, n in zip(items, names) if _hide(i, n)]
+    def _ws(t: str) -> set[str]:
+        return {w for w in re.findall(r"\w+", t.casefold()) if len(w) > 2} - {"the", "and", "feat", "band"}
+    typed = _ws(q)
+    if hidden and offset == 0 and (not page["items"] or any(_ws(h) & typed for h in hidden)):
+        import settings
+        page["blocked_notice"] = settings.get("blocked_message")
     return jsonify(page)
 
 

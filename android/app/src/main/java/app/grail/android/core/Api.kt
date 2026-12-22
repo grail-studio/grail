@@ -273,14 +273,14 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
 
     // ── Discover & Get ──────────────────────────────────────────────────────
 
-    suspend fun catalogTracks(q: String, limit: Int = 40): List<CatalogTrack> =
-        get("/api/search/catalog?type=tracks&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogTrack.serializer()), 20).items
+    suspend fun catalogTracks(q: String, limit: Int = 40): CatalogPage<CatalogTrack> =
+        get("/api/search/catalog?type=tracks&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogTrack.serializer()), 20)
 
-    suspend fun catalogAlbums(q: String, limit: Int = 40): List<CatalogAlbum> =
-        get("/api/search/catalog?type=albums&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogAlbum.serializer()), 20).items
+    suspend fun catalogAlbums(q: String, limit: Int = 40): CatalogPage<CatalogAlbum> =
+        get("/api/search/catalog?type=albums&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogAlbum.serializer()), 20)
 
-    suspend fun catalogArtists(q: String, limit: Int = 30): List<CatalogArtist> =
-        get("/api/search/catalog?type=artists&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogArtist.serializer()), 20).items
+    suspend fun catalogArtists(q: String, limit: Int = 30): CatalogPage<CatalogArtist> =
+        get("/api/search/catalog?type=artists&limit=$limit&q=${query(q)}", CatalogPage.serializer(CatalogArtist.serializer()), 20)
 
     /** Start a one-tap download on the server; the answer is a job to poll. */
     suspend fun getBest(body: JsonObject): GetJob =
