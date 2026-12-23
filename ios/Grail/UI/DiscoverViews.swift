@@ -119,9 +119,9 @@ struct DiscoverView: View {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
                 if !Task.isCancelled { keepQuery() }
             }
-            .refreshable {
-                if isSearching { await search() } else { await store.load(refresh: true) }
-            }
+            // Pull to refresh only on the front page: in search the results
+            // follow the typing, and the system's spinner stayed stuck there.
+            .modifier(RefreshUnless(off: isSearching) { await store.load(refresh: true) })
             .grailTabHeader("Discover", search: $query, prompt: "Artists, albums, songs") { EmptyView() }
             .withMiniPlayer()
         }
@@ -398,6 +398,16 @@ private struct MoodShelf: View {
         }
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+    }
+}
+
+/// `.refreshable`, or nothing while `off`.
+private struct RefreshUnless: ViewModifier {
+    let off: Bool
+    let action: () async -> Void
+
+    func body(content: Content) -> some View {
+        if off { content } else { content.refreshable { await action() } }
     }
 }
 
