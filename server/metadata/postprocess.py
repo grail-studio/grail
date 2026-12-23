@@ -62,6 +62,7 @@ from beets_library import (
     set_item_quality,
 )
 from config import config
+from metadata.heavy import HEAVY
 from metadata.quality import analyze_quality, quality_comment
 from search.musicbrainz import MBSearchClient
 
@@ -203,6 +204,13 @@ def _pick_canonical_release_group(recording: dict, track_artist: str) -> dict | 
     return candidates[0]
 
 
+def _quality_in_turn(path: Path) -> dict:
+    """The quality check, one at a time with the other heavy audio jobs
+    (metadata/heavy.py)."""
+    with HEAVY:
+        return analyze_quality(path)
+
+
 class PostProcessor:
     """Owns the entire post-download step for one file."""
 
@@ -267,7 +275,7 @@ class PostProcessor:
         art, and register in the DB — using already-resolved fields."""
         loop = asyncio.get_event_loop()
         try:
-            quality = await loop.run_in_executor(None, analyze_quality, local_path)
+            quality = await loop.run_in_executor(None, _quality_in_turn, local_path)
         except Exception as exc:
             logger.warning("Quality analysis failed for %s: %s", local_path.name, exc)
             quality = None

@@ -30,6 +30,8 @@ from pathlib import Path
 
 import numpy as np
 
+from metadata.heavy import HEAVY
+
 logger = logging.getLogger(__name__)
 
 MOODS = ("aggressive", "happy", "sad", "relaxed", "party", "danceable", "valence", "arousal")
@@ -215,7 +217,11 @@ def _run() -> None:
             for n, tid in enumerate(todo, 1):
                 path, length = rows[tid]
                 try:
-                    heard = ear.hear(path, length) if Path(path).exists() else None
+                    if Path(path).exists():
+                        with HEAVY:     # one heavy audio job at a time (metadata/heavy.py)
+                            heard = ear.hear(path, length)
+                    else:
+                        heard = None
                 except Exception as exc:
                     logger.warning("Sound: couldn't listen to %s: %s", path, exc)
                     heard = None
