@@ -148,7 +148,7 @@ private struct Mixtape: View {
 /// The name on the printed band, the first ten songs in two columns on ruled
 /// lines, and Grail's signature. Drawn from the playlist itself, so it is
 /// always up to date and needs no network. Paper is paper: the same at night.
-private struct TrackListCard: View {
+struct TrackListCard: View {
     let name: String
     let tracks: [Track]
 

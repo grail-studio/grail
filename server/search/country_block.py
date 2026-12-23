@@ -171,24 +171,39 @@ def wikidata_sweep() -> None:
         rows = c.execute("SELECT key, data_json FROM mb_cache WHERE key LIKE 'artist_country:%'").fetchall()
     cached = {r["key"].split(":", 1)[1]: r["data_json"] for r in rows}
     names = list(cached)
-    added = 0
-    for i in range(0, len(names), 25):
-        batch = names[i:i + 25]
-        try:
-            more = _wikidata_countries(batch)
-        except Exception as exc:
-            logger.info("Wikidata sweep stopped (asked again at next start): %s", exc)
-            return
-        for k, v in more.items():
+    # Wikidata is slow at times: a batch is tried three times, then in
+    # halves, then skipped; where it got to is kept, so a restart goes on
+    # from there instead of starting over (or giving up after one timeout).
+    start = int(mb_cache_get("country_sweep:wikidata1_at") or 0)
+    added = skipped = 0
+
+    def ask(batch: list[str]) -> dict[str, str]:
+        nonlocal skipped
+        for wait in (0, 10, 30):
+            time.sleep(wait)
+            try:
+                return _wikidata_countries(batch)
+            except Exception as exc:
+                logger.info("Wikidata sweep: %d names not answered (%s)", len(batch), exc)
+        if len(batch) > 1:
+            half = len(batch) // 2
+            return {**ask(batch[:half]), **ask(batch[half:])}
+        skipped += 1
+        return {}
+
+    for i in range(start - start % 25, len(names), 25):
+        for k, v in ask(names[i:i + 25]).items():
             if k not in cached:
                 continue
             joined = ",".join(sorted({x for x in (cached[k] + "," + v).split(",") if x}))
             if joined != cached[k]:
                 mb_cache_set(f"artist_country:{k}", joined, days=_CACHE_DAYS)
                 added += 1
+        mb_cache_set("country_sweep:wikidata1_at", str(i + 25), days=30)
         time.sleep(1)
     mb_cache_set("country_sweep:wikidata1", "done", days=3650)
-    logger.info("Wikidata sweep: %d of %d known artists got countries added", added, len(names))
+    logger.info("Wikidata sweep: %d of %d known artists got countries added (%d not answered)",
+                added, len(names), skipped)
 
 
 _pending: dict[str, None] = {}  # ordered: names asked about first are checked first

@@ -407,50 +407,78 @@ struct MoodView: View {
     @EnvironmentObject private var player: LocalPlayer
     @EnvironmentObject private var playlists: PlaylistStore
     @EnvironmentObject private var connectivity: Connectivity
-    @State private var saved = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let tracks = mood.items.compactMap { library.track($0.id) }
         let playable = tracks.filter { player.canPlay($0) }
+        let name = "\(mood.title) mood"
         List {
             Group {
-                Text(mood.subtitle).font(.footnote).foregroundStyle(.secondary)
-                HStack(spacing: 12) {
-                    Button { player.play(playable, startAt: 0, whole: true) } label: {
-                        Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                // As Similar tracks: the card, Play and Shuffle; saving is in ⋯.
+                VStack(spacing: 10) {
+                    TrackListCard(name: name, tracks: tracks)
+                        .padding(.bottom, 8)
+                    Text(mood.subtitle).font(.callout).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        Button { player.play(playable, startAt: 0, whole: true) } label: {
+                            Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(GrailButtonStyle(prominent: true))
+                        Button { player.playShuffled(tracks) } label: {
+                            Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(GrailButtonStyle(prominent: false))
                     }
-                    .buttonStyle(GrailButtonStyle(prominent: true))
-                    Button { player.playShuffled(tracks) } label: {
-                        Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(GrailButtonStyle(prominent: false))
+                    .disabled(playable.isEmpty)
+                    .padding(.top, 4)
                 }
-                .disabled(playable.isEmpty)
+                .frame(maxWidth: .infinity)
                 .listRowSeparator(.hidden)
-                if connectivity.isOnline {
-                    Button(saved ? "Saved as a playlist" : "Save as playlist") {
-                        saved = true
-                        Task {
-                            if let id = await playlists.create("\(mood.title) mood") {
-                                await playlists.add(tracks, to: id)
+
+                ForEach(tracks) { track in
+                    TrackRow(track: track)
+                        .onTapGesture {
+                            if let i = playable.firstIndex(of: track) {
+                                player.play(playable, startAt: i, whole: true)
+                            } else {
+                                player.message = track.isPlayableOnDevice
+                                    ? "Not saved on this phone — connect to the server to stream it"
+                                    : "\(track.format) can't play on iPhone yet"
                             }
                         }
-                    }
-                    .disabled(saved || tracks.isEmpty)
-                    .frame(maxWidth: .infinity)
-                    .listRowSeparator(.hidden)
-                }
-                ForEach(tracks) { t in
-                    TrackRow(track: t).onTapGesture {
-                        if let i = playable.firstIndex(of: t) { player.play(playable, startAt: i) }
-                    }
                 }
             }
             .listRowBackground(Color.clear)
         }
         .listStyle(.plain)
-        .navigationTitle(mood.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .grailPaper()
+        // The same keys as the other pages: Grail's back chip and ⋯ chip.
+        .grailHeader(mood.title, leading: {
+            Button { dismiss() } label: { Image(systemName: "chevron.left").grailChip() }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+        }, trailing: {
+            Menu {
+                if connectivity.isOnline {
+                    Button {
+                        Task {
+                            if let id = await playlists.create(name) {
+                                await playlists.add(tracks, to: id)
+                            }
+                        }
+                    } label: {
+                        Label("Save as playlist", systemImage: "music.note.list")
+                    }
+                }
+                Button { player.enqueue(playable) } label: {
+                    Label("Add to queue", systemImage: "text.append")
+                }
+            } label: {
+                Image(systemName: "ellipsis").grailChip()
+            }
+            .accessibilityLabel("More")
+        })
         .withMiniPlayer()
     }
 }
