@@ -186,31 +186,6 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 sudo xcodebuild -license accept
 ```
 
-### Releases built on your own Mac
-
-GitHub's Macs are shared and sometimes keep a build waiting for long. If you
-have a Mac that is often on, the release build can run on it (no queue, no
-minutes used) and falls back to GitHub's Macs when yours is off. On the Mac,
-with Xcode and XcodeGen installed as above:
-
-1. On GitHub: the repository's **Settings → Actions → Runners → New
-   self-hosted runner → macOS**. Run the commands it shows in a new folder
-   (e.g. `~/actions-runner`); when `./config.sh` asks for labels, type
-   `grail-mac`.
-2. Keep it running, also after a restart:
-   ```sh
-   cd ~/actions-runner && ./svc.sh install && ./svc.sh start
-   ```
-3. A token for the check "is the Mac on?": **GitHub → Settings → Developer
-   settings → Fine-grained tokens → Generate**, owner the organization,
-   only this repository, permission **Administration: Read-only**. Save it in
-   the repository's **Settings → Secrets and variables → Actions** as
-   `RUNNER_CHECK_TOKEN`.
-
-Pull requests never build on your Mac (their code could be anyone's); in
-**Settings → Actions → General** keep "Require approval for all outside
-collaborators" on as well.
-
 ## Installing without the App Store
 
 **From Xcode.** Connect the iPhone by cable, choose it at the top of the Xcode

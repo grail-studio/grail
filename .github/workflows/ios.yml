@@ -31,8 +31,8 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
-  # Your own Mac when it is on (a self-hosted runner labelled grail-mac: no
-  # queue, no minutes), else GitHub's. Asking GitHub which runners are online
+  # A maintainer's Mac when it is on (a self-hosted runner labelled grail-mac:
+  # no queue, no minutes), else GitHub's. Asking GitHub which runners are online
   # takes a token that may read the repository's administration
   # (RUNNER_CHECK_TOKEN); without it, always GitHub's. Pull requests never go
   # to your Mac: their code is anyone's.
