@@ -43,6 +43,7 @@ _EFFNET = "discogs-effnet-bsdynamic-1"
 _DIR = Path(os.environ.get("SOUND_MODELS_DIR", "/data/models/essentia"))
 _IDLE_S = 60
 _SR, _N, _HOP, _BANDS = 16000, 512, 256, 96
+_BATCH = 8         # windows per model run
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS track_sound (
@@ -105,6 +106,9 @@ class _Ear:
         # Two cores: the speaker and the downloads keep the other two.
         opts.intra_op_num_threads = 2
         opts.inter_op_num_threads = 1
+        # No memory pool kept between runs: a pool grown on one big batch
+        # once took the server to 2.5 GB and the system stopped it.
+        opts.enable_cpu_mem_arena = False
         self._effnet = ort.InferenceSession(str(_DIR / f"{_EFFNET}.onnx"), opts)
         self._styles = json.loads((_DIR / f"{_EFFNET}.json").read_text())["classes"]
         self._heads = {}
@@ -143,11 +147,16 @@ class _Ear:
             return None
         batch = np.concatenate([np.stack([m[i:i + 128] for i in range(0, len(m) - 128 + 1, 64)]) for m in mels])
         cnn = np.concatenate([np.stack([m[i:i + 187] for i in range(0, len(m) - 187 + 1, 93)]) for m in mels])
-        styles, emb = self._effnet.run(None, {self._effnet.get_inputs()[0].name: batch})
+        # A few windows at a time: the models' working memory grows with the batch.
+        outs = [self._effnet.run(None, {self._effnet.get_inputs()[0].name: batch[i:i + _BATCH]})
+                for i in range(0, len(batch), _BATCH)]
+        styles = np.concatenate([o[0] for o in outs])
+        emb = np.concatenate([o[1] for o in outs])
         moods = {}
         for mood, (s, positive) in self._heads.items():
             moods[mood] = round(float(s.run(None, {s.get_inputs()[0].name: emb})[0].mean(0)[positive]), 3)
-        cnn_emb = self._musicnn.run(["embeddings"], {self._musicnn.get_inputs()[0].name: cnn})[0]
+        cnn_emb = np.concatenate([self._musicnn.run(["embeddings"], {self._musicnn.get_inputs()[0].name: cnn[i:i + _BATCH]})[0]
+                                  for i in range(0, len(cnn), _BATCH)])
         valence, arousal = self._deam.run(None, {self._deam.get_inputs()[0].name: cnn_emb})[0].mean(0)
         moods["valence"], moods["arousal"] = round(float(valence), 3), round(float(arousal), 3)
         top = [self._styles[i] for i in styles.mean(0).argsort()[::-1][:3]]
