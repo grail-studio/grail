@@ -178,7 +178,14 @@ class SoulseekDownloader:
             dest_dir.mkdir(parents=True, exist_ok=True)
             if found.resolve() == local_path.resolve():
                 return local_path
-            shutil.copy2(str(found), str(local_path))
+            # Moved, not copied: a copy left slskd's file behind for good
+            # (46 GB of them once). Its folder goes too when left empty.
+            shutil.move(str(found), str(local_path))
+            try:
+                if found.parent != config.download_dir and not any(found.parent.iterdir()):
+                    found.parent.rmdir()
+            except OSError:
+                pass
             return local_path
 
         logger.error("Completed transfer but file not found on disk: %s", filename)
@@ -347,14 +354,24 @@ class SoulseekDownloader:
         for form in ("NFC", "NFD"):
             name_variants.add(unicodedata.normalize(form, filename))
 
+        # Grail's own staging folders (download_dir/<source>) are not
+        # slskd's; and of several files with this name (another album's
+        # "01 - Intro.flac") the one just written is the newest.
+        staging = {str(base / "soulseek"), str(base / "youtube")}
+        found: list[tuple[float, Path]] = []
         try:
-            for dirpath, _dirs, files in os.walk(str(base)):
+            for dirpath, dirs, files in os.walk(str(base)):
+                dirs[:] = [d for d in dirs if os.path.join(dirpath, d) not in staging]
                 for name in files:
                     if name in name_variants:
-                        return Path(dirpath) / name
+                        p = Path(dirpath) / name
+                        try:
+                            found.append((p.stat().st_mtime, p))
+                        except OSError:
+                            pass
         except Exception as exc:
             logger.error("Error scanning download dir %s: %s", base, exc)
-        return None
+        return max(found)[1] if found else None
 
     async def close(self) -> None:
         if self._session and not self._session.closed:
