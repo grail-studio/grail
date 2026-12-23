@@ -191,15 +191,15 @@ def wikidata_sweep() -> None:
         skipped += 1
         return {}
 
-    for i in range(start - start % 25, len(names), 25):
-        for k, v in ask(names[i:i + 25]).items():
+    for i in range(start - start % 10, len(names), 10):
+        for k, v in ask(names[i:i + 10]).items():
             if k not in cached:
                 continue
             joined = ",".join(sorted({x for x in (cached[k] + "," + v).split(",") if x}))
             if joined != cached[k]:
                 mb_cache_set(f"artist_country:{k}", joined, days=_CACHE_DAYS)
                 added += 1
-        mb_cache_set("country_sweep:wikidata1_at", str(i + 25), days=30)
+        mb_cache_set("country_sweep:wikidata1_at", str(i + 10), days=30)
         time.sleep(1)
     mb_cache_set("country_sweep:wikidata1", "done", days=3650)
     logger.info("Wikidata sweep: %d of %d known artists got countries added (%d not answered)",

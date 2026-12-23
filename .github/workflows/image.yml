@@ -98,4 +98,11 @@ jobs:
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf '${{ steps.name.outputs.image }}@sha256:%s ' *)
       - name: Show it
-        run: docker buildx imagetools inspect ${{ steps.name.outputs.image }}:${{ steps.meta.outputs.version }}
+        # The registry can take a moment to serve a tag just made: asked a few
+        # times, and only a warning if still not there (it was published).
+        run: |
+          for i in 1 2 3 4 5 6; do
+            docker buildx imagetools inspect ${{ steps.name.outputs.image }}:${{ steps.meta.outputs.version }} && exit 0
+            sleep 10
+          done
+          echo "::warning::The registry doesn't show the new tag yet; it was published above."

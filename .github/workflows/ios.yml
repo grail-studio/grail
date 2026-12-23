@@ -57,6 +57,7 @@ jobs:
   build:
     needs: pick
     runs-on: ${{ fromJSON(needs.pick.outputs.runner) }}
+    timeout-minutes: 40        # a build takes ~5; a stuck one shouldn't burn Mac hours
     steps:
       - uses: actions/checkout@v4
         with:
