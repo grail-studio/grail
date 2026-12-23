@@ -373,7 +373,7 @@ private struct MoodShelf: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 ForEach(moods) { mood in
-                    NavigationLink { MoodView(mood: mood) } label: {
+                    NavigationLink(value: Route.mood(mood)) {
                         let ink = mood.id == "dark" ? Color.grailWindow : Color.grailInk
                         VStack(alignment: .leading, spacing: 4) {
                             Text(mood.title).font(.grailHand(22))
@@ -452,7 +452,6 @@ struct MoodView: View {
             .listRowBackground(Color.clear)
         }
         .listStyle(.plain)
-        .grailPaper()
         // The same keys as the other pages: Grail's back chip and ⋯ chip.
         .grailHeader(mood.title, leading: {
             Button { dismiss() } label: { Image(systemName: "chevron.left").grailChip() }

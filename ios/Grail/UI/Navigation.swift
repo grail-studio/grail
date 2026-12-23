@@ -25,6 +25,8 @@ enum Route: Hashable {
     case similar(Int)
     /// Everything known about one library track (Track.id).
     case trackInfo(Int)
+    /// A mood playlist from Discover.
+    case mood(MoodPlaylist)
 }
 
 /// Which tab is open and where each tab's stack is, so any screen can say
@@ -142,6 +144,7 @@ private struct RouteView: View {
         case .downloads: DownloadsView()
         case .similar(let id): SimilarView(trackID: id)
         case .trackInfo(let id): TrackInfoView(trackID: id)
+        case .mood(let mood): MoodView(mood: mood)
         }
     }
 }
