@@ -46,6 +46,10 @@ jobs:
           GH_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN }}
         run: |
           runner='"macos-latest"'
+          # GitHub's Apple-silicon Macs are sometimes all taken for long (the
+          # job is dropped unstarted after 15 minutes): a retry asks for an
+          # Intel one instead, which comes from another queue.
+          if [ "${{ github.run_attempt }}" -gt 1 ]; then runner='"macos-15-intel"'; fi
           if [ -n "$GH_TOKEN" ] && [ "${{ github.event_name }}" != pull_request ]; then
             online=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" \
               --jq '[.runners[] | select(.status == "online" and ([.labels[].name] | index("grail-mac")))] | length' || echo 0)
