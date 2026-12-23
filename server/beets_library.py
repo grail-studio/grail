@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import os
 import sqlite3
 import time
 import unicodedata
@@ -457,6 +458,35 @@ class BeetsLibrary:
                 return _decode(row["artpath"]) or None
         except Exception:
             return None
+
+    def album_mates(self, item_id: int, limit: int = 12) -> list[dict]:
+        """Other tracks of the same album: in the same folder, or by name
+        with an artist in common (not every "Greatest Hits"). Where a track
+        with no cover of its own borrows one; the same folder first."""
+        try:
+            with _conn() as conn:
+                row = conn.execute("SELECT album, path, artist, albumartist FROM items WHERE id = ?", (item_id,)).fetchone()
+                album = (row["album"] or "").strip() if row else ""
+                if not album:
+                    return []
+                rows = conn.execute(
+                    "SELECT i.id, i.path, i.artist, i.albumartist, a.artpath FROM items i"
+                    " LEFT JOIN albums a ON a.id = i.album_id"
+                    " WHERE i.id != ? AND lower(trim(i.album)) = lower(?) LIMIT 200",
+                    (item_id, album)).fetchall()
+        except Exception:
+            return []
+        folder = os.path.dirname(_decode(row["path"]) or "")
+        mine = [_fold(x) for x in (row["albumartist"], row["artist"]) if x]
+        mates = []
+        for r in rows:
+            path = _decode(r["path"]) or ""
+            same_folder = os.path.dirname(path) == folder
+            if not same_folder and not any(_artist_overlap(m, x) for m in mine for x in (r["albumartist"], r["artist"])):
+                continue
+            mates.append({"id": r["id"], "path": path, "artpath": _decode(r["artpath"]) or "", "near": same_folder})
+        mates.sort(key=lambda m: not m["near"])
+        return mates[:limit]
 
     def get_album_artpath(self, album_id: int) -> str | None:
         try:

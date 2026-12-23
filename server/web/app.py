@@ -2103,6 +2103,24 @@ def _serve_cover_for_item(item_id: int) -> Response:
     except Exception as exc:
         logger.debug("Cover extraction failed for %s: %s", path, exc)
 
+    # 3. No cover of its own (a download cut short before its cover was
+    # written, a single filed apart from its album): the album's.
+    from pathlib import Path as _Path
+    for mate in _beets().album_mates(item_id):
+        try:
+            if mate["artpath"] and _Path(mate["artpath"]).exists():
+                import mimetypes
+                resp = send_file(mate["artpath"], mimetype=mimetypes.guess_type(mate["artpath"])[0] or "image/jpeg")
+            else:
+                data, mime = _extract_embedded_cover(mate["path"])
+                if not data:
+                    continue
+                resp = Response(data, content_type=mime)
+        except Exception:
+            continue
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+
     return _cover_placeholder()
 
 
