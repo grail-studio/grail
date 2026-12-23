@@ -372,6 +372,14 @@ final class LocalPlayer: ObservableObject {
         advance(by: -1, autoplay: isPlaying)
     }
 
+    /// How close a seek has to land. To the frame, AVPlayer reads a streamed
+    /// file from the last seek point it knows (a FLAC without a seek table,
+    /// a VBR MP3: the whole file up to there), which kept a skip ahead
+    /// loading for seconds; half a second either way it jumps at once.
+    private var seekTolerance: CMTime {
+        streamingCurrent ? CMTime(seconds: 0.5, preferredTimescale: 600) : .zero
+    }
+
     func seek(to seconds: Double) {
         clock.position = seconds
         if let remote {
@@ -384,7 +392,7 @@ final class LocalPlayer: ObservableObject {
             pendingSeek = seconds
         } else {
             player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
-                        toleranceBefore: .zero, toleranceAfter: .zero)
+                        toleranceBefore: seekTolerance, toleranceAfter: seekTolerance)
         }
         lastTick = nil
         persist()
@@ -918,7 +926,7 @@ final class LocalPlayer: ObservableObject {
             if let target = pendingSeek {
                 pendingSeek = nil
                 player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
-                            toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+                            toleranceBefore: seekTolerance, toleranceAfter: seekTolerance) { [weak self] _ in
                     Task { @MainActor in
                         guard let self, self.playWhenReady, self.player.currentItem === item else { return }
                         self.player.play()
