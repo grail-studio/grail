@@ -388,7 +388,11 @@ final class LocalPlayer: ObservableObject {
             updateNowPlaying()
             return
         }
-        if needsLoad || player.currentItem?.status != .readyToPlay {
+        if streamingCurrent, let id = current?.id, cache.has(id) {
+            // The copy kept ahead is here by now: go on from it, where the
+            // seek lands at once and to the frame, not through the network.
+            swapToCopy()
+        } else if needsLoad || player.currentItem?.status != .readyToPlay {
             pendingSeek = seconds
         } else {
             player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
@@ -1117,7 +1121,7 @@ final class LocalPlayer: ObservableObject {
         endRescue()
         let heard = listened
         let pos = clock.position
-        let play = playWhenReady
+        let play = playWhenReady || isPlaying
         if loadCurrent(autoplay: play, at: pos) { listened = heard }
     }
 
