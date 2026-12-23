@@ -157,6 +157,7 @@ and is shown as locked in the UI.
 | `DATA_DIR` | `./data` | database, settings, caches |
 | `INBOX_DIR` | `./inbox` | music to add: identified, tagged and filed into `MUSIC_DIR` |
 | `GRAIL_PORT` | `8080` | the web UI |
+| `GRAIL_MEMORY` | about 40% of the machine's memory | the most memory Grail may take (`1536m`, `3g`). Past it only Grail restarts, not the whole machine; with more allowed it does more at once. After a change: `docker compose up -d` |
 | `SOULSEEK_PORT` | `50300` | Soulseek peers connect here; **forward it on your router (TCP)** for many more search results |
 | `TZ` | `UTC` | time zone |
 

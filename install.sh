@@ -87,6 +87,20 @@ if ! grep -q '^GRAIL_UPDATE_TOKEN=.' .env 2>/dev/null; then
   fi
 fi
 
+# How much memory Grail may take: about 40% of this machine's, 1–4 GB.
+if ! grep -q '^GRAIL_MEMORY=.' .env 2>/dev/null; then
+  kb=$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null)
+  [ -n "$kb" ] || kb=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 4294967296) / 1024 ))
+  mb=$(( kb / 1024 * 4 / 10 / 256 * 256 ))
+  [ "$mb" -lt 1024 ] && mb=1024
+  [ "$mb" -gt 4096 ] && mb=4096
+  if grep -q '^GRAIL_MEMORY=' .env; then
+    sed -i.bak "s|^GRAIL_MEMORY=.*|GRAIL_MEMORY=${mb}m|" .env && rm -f .env.bak
+  else
+    printf '\nGRAIL_MEMORY=%sm\n' "$mb" >> .env
+  fi
+fi
+
 . ./.env
 mkdir -p "${MUSIC_DIR:-./music}" "${DATA_DIR:-./data}" "${INBOX_DIR:-./inbox}"
 
