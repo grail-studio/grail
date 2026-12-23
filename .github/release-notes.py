@@ -24,7 +24,11 @@ subjects = [s for s in git("log", "--no-merges", "--format=%s", span).splitlines
 GROUPS = [("iPhone", ("ios",)), ("Android", ("android",)), ("Web", ("web",)), ("Server", ())]
 SKIP = ("mirror", "image", "ci", "readme", "release")
 out: dict[str, list[str]] = {g: [] for g, _ in GROUPS}
-for s in reversed(subjects):           # oldest first, as it happened
+# "iOS: …; Server: …; CI: …" is several notes: split where an area starts.
+AREA_AT = re.compile(r";\s+(?=(?:iOS|Android|Web|Server|CI|Image|Mirror)(?:, ?\w+)*:\s)")
+parts = [p.strip() for s in reversed(subjects) for p in AREA_AT.split(s)]   # oldest first
+for s in parts:
+    s = re.sub(r"^Server:\s+", "", s)     # Server is where a note goes by default
     m = re.match(r"^([A-Za-z][\w ,/+-]{0,24}):\s+(.*)$", s)
     area, text = (m.group(1).lower(), m.group(2)) if m else ("", s)
     if area in SKIP:
