@@ -5,6 +5,7 @@ import json
 import logging
 import queue as _queue_mod
 import re
+import unicodedata
 import signal
 import re
 import sys
@@ -1226,6 +1227,13 @@ def api_suggest():
     return jsonify({"artists": artists, "tracks": tracks})
 
 
+_BY_QUERY = re.compile(r"^(.{2,}?)\s+by\s+(.{2,})$", re.I)
+
+
+def _fold_name(s: str) -> str:
+    return re.sub(r"\W+", "", unicodedata.normalize("NFKD", s).casefold())
+
+
 @app.route("/api/search/catalog")
 def api_search_catalog():
     """Full results for the Discover search page — one kind per call
@@ -1247,8 +1255,29 @@ def api_search_catalog():
 
     from search import country_block
 
+    async def _by_first(page_task):
+        """"Let it Happen by Ares Wraich": Deezer reads it as words and misses
+        the song. The first page also asks "<artist> <title>" and puts that
+        artist's results first; "Stand by Me" finds no artist "Me" and stays."""
+        m = _BY_QUERY.match(q) if kind in ("tracks", "albums") and offset == 0 else None
+        if not m:
+            return await page_task
+        title, artist = m.group(1).strip(), m.group(2).strip()
+        alt_task = asyncio.ensure_future(_deezer().search(kind, f"{artist} {title}", 0, 10))
+        page = await page_task
+        try:
+            alt = await alt_task
+        except Exception:
+            return page
+        want = _fold_name(artist)
+        first = [i for i in alt.get("items") or [] if want and want in _fold_name(i.get("artist") or "")]
+        if first:
+            seen = {(i.get("artist"), i.get("title")) for i in first}
+            page["items"] = first + [i for i in page.get("items") or [] if (i.get("artist"), i.get("title")) not in seen]
+        return page
+
     async def _both():
-        dz = _deezer().search(kind, q, offset, limit)
+        dz = _by_first(asyncio.ensure_future(_deezer().search(kind, q, offset, limit)))
         if not also_yt:
             return await dz, []
         from search import youtube as yt

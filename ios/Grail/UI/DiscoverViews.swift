@@ -1462,7 +1462,7 @@ struct SourcePickerView: View {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("\(r.score)").font(.caption.monospacedDigit().bold())
                             .foregroundStyle(r.score >= 70 ? Color.green : r.score >= 40 ? Color.orange : Color.secondary)
-                        if let c = r.confidence { Text(c).font(.caption2).foregroundStyle(.secondary) }
+                        if let c = r.confidence { Text(L(c.prefix(1).uppercased() + c.dropFirst())).font(.caption2).foregroundStyle(.secondary) }
                     }
                 }
             }
