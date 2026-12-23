@@ -288,8 +288,8 @@ final class LocalPlayer: ObservableObject {
         repeatMode = switch repeatMode { case .off: .all; case .all: .one; case .one: .off }
         message = switch repeatMode {
         case .off: L("Repeat off")
-        case .all: "Repeat: the whole queue"
-        case .one: "Repeat: this track"
+        case .all: L("Repeat: the whole queue")
+        case .one: L("Repeat: this track")
         }
     }
 

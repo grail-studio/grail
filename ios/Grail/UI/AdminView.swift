@@ -6,20 +6,24 @@ import UIKit
 struct AdminView: View {
     @StateObject private var runner = AdminRunner()
     @State private var settings: ServerSettings?
-    @State private var hasSources = false
+    @State private var hasSources: Bool?
     @State private var update: APIClient.UpdateStatus?
 
+    // Every row is there from the start (greyed until what it needs has
+    // loaded), so the menu doesn't grow and jump while it loads.
     var body: some View {
         AdminPage(L("Server admin"), runner) {
-            if let update {
-                Section {
-                    NavigationLink { AdminUpdateView() } label: {
-                        LabeledContent {
-                            Text(update.available ? L("{0} is out", update.latest) : update.version == "dev" ? L("from source") : update.version == "unknown" ? "older" : update.version)
+            Section {
+                NavigationLink { AdminUpdateView() } label: {
+                    LabeledContent {
+                        if let update {
+                            Text(update.available ? L("{0} is out", update.latest) : update.version == "dev" ? L("from source") : update.version == "unknown" ? L("an older version") : update.version)
                                 .foregroundStyle(update.available ? Color.accentColor : .secondary)
-                        } label: {
-                            Label(L("Updates"), systemImage: "arrow.triangle.2.circlepath")
+                        } else {
+                            ProgressView().controlSize(.small)
                         }
+                    } label: {
+                        Label(L("Updates"), systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
             }
@@ -27,30 +31,33 @@ struct AdminView: View {
                 NavigationLink { AdminPeopleView() } label: { Label(L("People"), systemImage: "person.2") }
                 NavigationLink { AdminSpeakersView() } label: { Label(L("Speakers"), systemImage: "hifispeaker") }
             }
-            if hasSources {
+            if hasSources != false {
                 Section {
-                    NavigationLink { AdminSourcesView() } label: { Label("Sources: Soulseek and YouTube", systemImage: "arrow.down.circle") }
+                    NavigationLink { AdminSourcesView() } label: { Label(L("Sources: Soulseek and YouTube"), systemImage: "arrow.down.circle") }
+                        .disabled(hasSources == nil)
                 }
             }
             Section {
                 NavigationLink { AdminSharingView() } label: { Label(L("Sharing on Soulseek"), systemImage: "arrow.up.circle") }
                 NavigationLink { AdminLyricsView() } label: { Label(L("Lyrics for the library"), systemImage: "text.quote") }
                 NavigationLink { AdminBlockedView() } label: { Label(L("Blocked artists"), systemImage: "nosign") }
-                if settings != nil {
-                    NavigationLink { AdminScanView() } label: { Label(L("Scan the music folder"), systemImage: "folder") }
-                }
+                NavigationLink { AdminScanView() } label: { Label(L("Scan the music folder"), systemImage: "folder") }
+                    .disabled(settings == nil)
             }
-            if let settings {
-                Section {
-                    NavigationLink { AdminSoulseekView(settings: settings) } label: { Label(L("Soulseek account"), systemImage: "person.badge.key") }
-                    NavigationLink { AdminSettingsView(settings: settings) } label: { Label(L("Sources and keys"), systemImage: "key") }
-                    NavigationLink { AdminFileView(settings: settings) } label: { Label(L("Settings file"), systemImage: "doc.text") }
-                }
+            Section {
+                NavigationLink { if let settings { AdminSoulseekView(settings: settings) } } label: { Label(L("Soulseek account"), systemImage: "person.badge.key") }
+                NavigationLink { if let settings { AdminSettingsView(settings: settings) } } label: { Label(L("Sources and keys"), systemImage: "key") }
+                NavigationLink { if let settings { AdminFileView(settings: settings) } } label: { Label(L("Settings file"), systemImage: "doc.text") }
             }
+            .disabled(settings == nil)
         } load: {
-            hasSources = (try? await APIClient.shared.sources()) != nil
-            update = try? await APIClient.shared.updateStatus()
-            settings = try await APIClient.shared.serverSettings()
+            // All three at once: the slowest one sets how long it takes.
+            async let sources = try? APIClient.shared.sources()
+            async let status = try? APIClient.shared.updateStatus()
+            async let loaded = APIClient.shared.serverSettings()
+            hasSources = await sources != nil
+            update = await status
+            settings = try await loaded
         }
     }
 }
