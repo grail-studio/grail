@@ -21,27 +21,27 @@ struct OutputPicker: View {
             List {
                 if let host = player.remote?.speakerName, player.jamHostID != nil {
                     Section {
-                        Label("You're in \(host)", systemImage: "person.2.fill").foregroundStyle(.tint)
-                        Text(canPick ? "Choose where it plays for everyone."
-                                     : "The host chooses where it plays. Leave the jam to play your own music here or on a speaker.")
+                        Label(L("You're in {0}", host), systemImage: "person.2.fill").foregroundStyle(.tint)
+                        Text(canPick ? L("Choose where it plays for everyone.")
+                                     : L("The host chooses where it plays. Leave the jam to play your own music here or on a speaker."))
                             .font(.footnote).foregroundStyle(.secondary)
                         Button(role: .destructive) {
                             Task { await jam.leave(); dismiss() }
                         } label: {
-                            Label("Leave the jam", systemImage: "rectangle.portrait.and.arrow.right")
+                            Label(L("Leave the jam"), systemImage: "rectangle.portrait.and.arrow.right")
                         }
                     }
                     if canPick {
-                        Section("Speakers") {
+                        Section(L("Speakers")) {
                             if speakers.isEmpty {
-                                Text(loading ? "Looking for speakers…" : "No speakers here.").foregroundStyle(.secondary)
+                                Text(loading ? L("Looking for speakers…") : L("No speakers here.")).foregroundStyle(.secondary)
                             }
                             ForEach(speakers) { sp in
                                 Button {
                                     pick(sp)
                                 } label: {
                                     row(icon: "hifispeaker", name: sp.name,
-                                        detail: sp.here == true ? "Playing this jam" : detail(sp),
+                                        detail: sp.here == true ? L("Playing this jam") : detail(sp),
                                         selected: sp.here == true, working: busy == sp.id)
                                 }
                                 .disabled(!sp.online || sp.here == true || busy != nil)
@@ -65,7 +65,7 @@ struct OutputPicker: View {
                 }
 
                 if !devices.isEmpty {
-                    Section("Your devices") {
+                    Section(L("Your devices")) {
                         ForEach(devices) { d in
                             Button {
                                 Task {
@@ -76,7 +76,7 @@ struct OutputPicker: View {
                                 }
                             } label: {
                                 row(icon: "laptopcomputer", name: d.name,
-                                    detail: d.isActive ? "Playing" : "Browser",
+                                    detail: d.isActive ? L("Playing") : L("Browser"),
                                     selected: player.remote?.speakerID == "device:\(d.id)", working: busy == d.id)
                             }
                             .disabled(busy != nil)
@@ -84,13 +84,13 @@ struct OutputPicker: View {
                     }
                 }
 
-                Section("Speakers") {
+                Section(L("Speakers")) {
                     if !connectivity.isOnline {
-                        Text("Speakers show up when the server is reachable.").foregroundStyle(.secondary)
+                        Text(L("Speakers show up when the server is reachable.")).foregroundStyle(.secondary)
                     } else if loading && speakers.isEmpty {
-                        HStack { ProgressView(); Text("Looking for speakers…").foregroundStyle(.secondary) }
+                        HStack { ProgressView(); Text(L("Looking for speakers…")).foregroundStyle(.secondary) }
                     } else if speakers.isEmpty {
-                        Text("No speakers yet. Start one on a computer with speakers; an admin adds it from the web app's device list.")
+                        Text(L("No speakers yet. Start one on a computer with speakers; an admin adds it from the web app's device list."))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     ForEach(speakers) { sp in
@@ -105,15 +105,15 @@ struct OutputPicker: View {
                 }
                 }
             }
-            .navigationTitle("Play on")
+            .navigationTitle(L("Play on"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } }
             }
-            .confirmationDialog(asking.map { "\($0.busyWith ?? "Someone") is listening on \($0.name)" } ?? "",
+            .confirmationDialog(asking.map { L("{0} is listening on {1}", $0.busyWith ?? L("Someone"), $0.name) } ?? "",
                                 isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
                                 titleVisibility: .visible, presenting: asking) { sp in
-                Button(sp.busyWith.map { "Join \($0)'s jam" } ?? "Join their jam") {
+                Button(sp.busyWith.map { L("Join {0}'s jam", $0) } ?? L("Join their jam")) {
                     Task {
                         busy = sp.id
                         await jam.join(speaker: sp)
@@ -121,10 +121,10 @@ struct OutputPicker: View {
                         if player.jamHostID != nil { dismiss() } else { await load() }
                     }
                 }
-                Button("Stop their music, play mine", role: .destructive) { play(sp, take: true) }
-                Button("Cancel", role: .cancel) {}
+                Button(L("Stop their music, play mine"), role: .destructive) { play(sp, take: true) }
+                Button(L("Cancel"), role: .cancel) {}
             } message: { _ in
-                Text("In a jam you share one queue and both control it. Your own queue waits until you leave.")
+                Text(L("In a jam you share one queue and both control it. Your own queue waits until you leave."))
             }
             .task { await load() }
             .refreshable { await load() }
@@ -169,10 +169,10 @@ struct OutputPicker: View {
     }
 
     private func detail(_ sp: Speaker) -> String {
-        if !sp.online { return "Offline" }
-        if player.remote?.speakerID == sp.id { return "Playing your music" }
-        if let who = sp.playingFor { return "Playing for \(who)" }
-        return "Ready"
+        if !sp.online { return L("Offline") }
+        if player.remote?.speakerID == sp.id { return L("Playing your music") }
+        if let who = sp.playingFor { return L("Playing for {0}", who) }
+        return L("Ready")
     }
 
     private func row(icon: String, name: String, detail: String?, selected: Bool, working: Bool) -> some View {
@@ -207,7 +207,7 @@ struct OutputButton: View {
                     .font(.title3)
                     .foregroundStyle(player.remote == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
             }
-            .accessibilityLabel("Play on a speaker")
+            .accessibilityLabel(L("Play on a speaker"))
             .sheet(isPresented: $open) { OutputPicker().grailSheet() }
         }
     }

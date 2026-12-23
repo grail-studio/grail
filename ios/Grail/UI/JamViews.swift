@@ -22,7 +22,7 @@ struct JamButton: View {
                         }
                     }
             }
-            .accessibilityLabel("Jam")
+            .accessibilityLabel(L("Jam"))
             .sheet(isPresented: $open) { JamSheet().grailSheet() }
         }
     }
@@ -47,39 +47,39 @@ struct JamSheet: View {
                 // You're a guest.
                 if let joined = jam.state.joined {
                     Section {
-                        Label("You're in \(joined.hostName)'s jam", systemImage: "person.2.fill")
+                        Label(L("You're in {0}'s jam", joined.hostName), systemImage: "person.2.fill")
                             .foregroundStyle(.tint)
                         if player.jamHostID == joined.hostID {
-                            Text("What you pick plays next for everyone.")
+                            Text(L("What you pick plays next for everyone."))
                                 .font(.footnote).foregroundStyle(.secondary)
                             Button { pickOutput = true } label: {
-                                Label("Where it plays…", systemImage: "hifispeaker")
+                                Label(L("Where it plays…"), systemImage: "hifispeaker")
                             }
                         } else {
                             Button {
                                 Task { await player.joinJam(hostID: joined.hostID, hostName: joined.hostName); dismiss() }
                             } label: {
-                                Label("Control it from this phone", systemImage: "iphone")
+                                Label(L("Control it from this phone"), systemImage: "iphone")
                             }
                         }
                         Button(role: .destructive) {
                             Task { busy = true; await jam.leave(); busy = false }
                         } label: {
-                            Label("Leave the jam", systemImage: "rectangle.portrait.and.arrow.right")
+                            Label(L("Leave the jam"), systemImage: "rectangle.portrait.and.arrow.right")
                         }
                     }
                 }
 
                 // Invitations to other people's jams.
                 if !jam.state.invites.isEmpty {
-                    Section("Invitations") {
+                    Section(L("Invitations")) {
                         ForEach(jam.state.invites) { inv in
                             HStack {
-                                Text("\(inv.hostName) invites you")
+                                Text(L("{0} invites you", inv.hostName))
                                 Spacer()
-                                Button("Decline") { Task { await jam.decline(inv) } }
+                                Button(L("Decline")) { Task { await jam.decline(inv) } }
                                     .buttonStyle(.bordered)
-                                Button("Join") { Task { await jam.join(inv); dismiss() } }
+                                Button(L("Join")) { Task { await jam.join(inv); dismiss() } }
                                     .buttonStyle(.borderedProminent)
                             }
                         }
@@ -90,7 +90,7 @@ struct JamSheet: View {
                 if jam.state.joined == nil {
                     Section {
                         if jam.state.guests.isEmpty {
-                            Text("Invite people below. They see your queue and add to it from their phone or browser; the music plays where you play it.")
+                            Text(L("Invite people below. They see your queue and add to it from their phone or browser; the music plays where you play it."))
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         ForEach(jam.state.guests) { g in
@@ -100,40 +100,40 @@ struct JamSheet: View {
                                     .frame(width: 26)
                                 Text(g.username)
                                 Spacer()
-                                Text(g.joined ? "In" : "Invited").font(.caption).foregroundStyle(.secondary)
+                                Text(g.joined ? L("In") : L("Invited")).font(.caption).foregroundStyle(.secondary)
                             }
                             .swipeActions {
                                 Button(role: .destructive) { Task { await jam.removeGuest(g) } } label: {
-                                    Label(g.joined ? "Remove" : "Withdraw", systemImage: "person.badge.minus")
+                                    Label(g.joined ? L("Remove") : L("Withdraw"), systemImage: "person.badge.minus")
                                 }
                             }
                         }
                     } header: {
-                        Text("Your jam")
+                        Text(L("Your jam"))
                     }
 
                     if !jam.state.guests.isEmpty {
                         Section {
-                            Toggle("Guests can choose the speaker", isOn: Binding(
+                            Toggle(L("Guests can choose the speaker"), isOn: Binding(
                                 get: { jam.state.guestsCanPick },
                                 set: { on in Task { await jam.setGuestsCanPick(on) } }))
                         } footer: {
-                            Text("They see your speakers and theirs, only while they're in the jam.")
+                            Text(L("They see your speakers and theirs, only while they're in the jam."))
                         }
                     }
 
                     if jam.hosting && player.remote == nil {
                         Section {
-                            Text("Your guests add to your player on the server, not to this phone. Play it on a speaker or a browser so everyone hears it all.")
+                            Text(L("Your guests add to your player on the server, not to this phone. Play it on a speaker or a browser so everyone hears it all."))
                                 .font(.footnote)
                             Button { pickOutput = true } label: {
-                                Label("Play on…", systemImage: "hifispeaker")
+                                Label(L("Play on…"), systemImage: "hifispeaker")
                             }
                         }
                     }
 
                     if !jam.invitable.isEmpty {
-                        Section("Invite") {
+                        Section(L("Invite")) {
                             ForEach(jam.invitable) { u in
                                 Button {
                                     Task { await jam.invite(u) }
@@ -148,9 +148,9 @@ struct JamSheet: View {
                         Section {
                             if jam.hosting {
                                 Button { leaving = true } label: {
-                                    Label("Leave, keep it playing", systemImage: "rectangle.portrait.and.arrow.right")
+                                    Label(L("Leave, keep it playing"), systemImage: "rectangle.portrait.and.arrow.right")
                                 }
-                                .confirmationDialog("Who keeps the music?", isPresented: $leaving, titleVisibility: .visible) {
+                                .confirmationDialog(L("Who keeps the music?"), isPresented: $leaving, titleVisibility: .visible) {
                                     ForEach(jam.joinedGuests) { g in
                                         Button(g.username) {
                                             Task {
@@ -161,27 +161,27 @@ struct JamSheet: View {
                                             }
                                         }
                                     }
-                                    Button("Cancel", role: .cancel) {}
+                                    Button(L("Cancel"), role: .cancel) {}
                                 } message: {
-                                    Text("The speaker plays on and they run the jam. This queue replaces their own.")
+                                    Text(L("The speaker plays on and they run the jam. This queue replaces their own."))
                                 }
                             }
                             Button(role: .destructive) { Task { await jam.end() } } label: {
-                                Label("End the jam", systemImage: "xmark.circle")
+                                Label(L("End the jam"), systemImage: "xmark.circle")
                             }
                         } footer: {
                             if jam.hosting {
-                                Text("End the jam: your guests go, the music stays yours.")
+                                Text(L("End the jam: your guests go, the music stays yours."))
                             }
                         }
                     }
                 }
             }
             .disabled(busy)
-            .navigationTitle("Jam")
+            .navigationTitle(L("Jam"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } }
             }
             .task { await jam.refresh() }
             .refreshable { await jam.refresh() }
@@ -197,16 +197,16 @@ struct JamInviteAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert(
-            jam.pendingInvite.map { "\($0.hostName) invites you to a jam" } ?? "",
+            jam.pendingInvite.map { L("{0} invites you to a jam", $0.hostName) } ?? "",
             isPresented: Binding(get: { jam.pendingInvite != nil },
                                  set: { if !$0 { jam.pendingInvite = nil } }),
             presenting: jam.pendingInvite
         ) { inv in
-            Button("Join") { Task { await jam.join(inv) } }
-            Button("Not now", role: .cancel) { jam.pendingInvite = nil }
-            Button("Decline", role: .destructive) { Task { await jam.decline(inv) } }
+            Button(L("Join")) { Task { await jam.join(inv) } }
+            Button(L("Not now"), role: .cancel) { jam.pendingInvite = nil }
+            Button(L("Decline"), role: .destructive) { Task { await jam.decline(inv) } }
         } message: { inv in
-            Text("You'll control \(inv.hostName)'s player from this phone and add to their queue. Your own music pauses until you leave.\(jam.hosting ? " Your own jam ends: one jam at a time." : "")")
+            Text(L("You'll control {0}'s player from this phone and add to their queue. Your own music pauses until you leave.{1}", inv.hostName, jam.hosting ? L(" Your own jam ends: one jam at a time.") : ""))
         }
     }
 }

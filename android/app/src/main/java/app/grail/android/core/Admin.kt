@@ -41,11 +41,11 @@ data class ServerSettings(
         val error: String = "",
     ) {
         val status: String get() = when {
-            !reachable -> "slskd is not reachable"
-            loggedIn -> "Connected as $username"
-            connecting -> "Connecting…"
+            !reachable -> tr("slskd is not reachable")
+            loggedIn -> tr("Connected as {0}", username)
+            connecting -> tr("Connecting…")
             error.isNotBlank() -> error
-            else -> "Not connected"
+            else -> tr("Not connected")
         }
     }
 

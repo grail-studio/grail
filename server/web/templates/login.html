@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Grail — Sign in</title>
+  <title>{{ _("Grail — Sign in") }}</title>
+  <script src="/i18n/{{ lang }}.js?v={{ i18n_v }}"></script>
+  <script src="{{ url_for('static', filename='i18n.js') }}?v={{ i18n_v }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}" />
   <script>(function () { try { var t = localStorage.getItem('grail_theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='grail-theme.css') }}?v={{ app_version }}" />
@@ -25,15 +27,15 @@
   </div>
   <form class="login-card" onsubmit="return submitLogin(event)">
     {% if setup %}
-      <h1>Create the admin account</h1>
-      <p>Welcome to Grail. This first account is the admin: it sets up music sources, adds other people and shared speakers.</p>
+      <h1>{{ _("Create the admin account") }}</h1>
+      <p>{{ _("Welcome to Grail. This first account is the admin: it sets up music sources, adds other people and shared speakers.") }}</p>
     {% else %}
-      <h1>Sign in</h1>
+      <h1>{{ _("Sign in") }}</h1>
     {% endif %}
-    <input id="lg-user" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" required autofocus />
-    <input id="lg-pass" type="password" placeholder="Password" autocomplete="{{ 'new-password' if setup else 'current-password' }}" required />
+    <input id="lg-user" type="text" placeholder="{{ _("Username") }}" autocomplete="username" autocapitalize="none" required autofocus />
+    <input id="lg-pass" type="password" placeholder="{{ _("Password") }}" autocomplete="{{ 'new-password' if setup else 'current-password' }}" required />
     <div class="login-err" id="lg-err"></div>
-    <button class="btn btn-primary" type="submit">{{ 'Create account' if setup else 'Sign in' }}</button>
+    <button class="btn btn-primary" type="submit">{{ _('Create account') if setup else _('Sign in') }}</button>
   </form>
 </div>
 <script>
@@ -48,9 +50,9 @@ async function submitLogin(e) {
       body: JSON.stringify({username: document.getElementById('lg-user').value, password: document.getElementById('lg-pass').value}),
     });
     const d = await r.json();
-    if (!r.ok) { err.textContent = d.error || 'Failed'; return false; }
+    if (!r.ok) { err.textContent = d.error || tr('Failed'); return false; }
     location.href = '{{ "/setup" if setup else "/" }}';
-  } catch { err.textContent = 'Network error'; }
+  } catch { err.textContent = tr('Network error'); }
   return false;
 }
 </script>

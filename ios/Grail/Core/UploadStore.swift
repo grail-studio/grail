@@ -22,10 +22,10 @@ final class UploadStore: ObservableObject {
 
         var label: String {
             switch status {
-            case "added": return "Added"
-            case "duplicate": return "Already had"
-            case "blocked": return "Not added"
-            default: return "Failed"
+            case "added": return L("Added")
+            case "duplicate": return L("Already had")
+            case "blocked": return L("Not added")
+            default: return L("Failed")
             }
         }
         var name: String {
@@ -59,7 +59,7 @@ final class UploadStore: ObservableObject {
         let n = min(total, done + failed + 1)
         let sent = ByteCountFormatter.string(fromByteCount: bytesSent, countStyle: .file)
         let all = ByteCountFormatter.string(fromByteCount: bytesTotal, countStyle: .file)
-        return "Sending \(n) of \(total) · \(sent) of \(all)"
+        return L("Sending {0} of {1} · {2} of {3}", n, total, sent, all)
     }
 
     var fraction: Double { bytesTotal > 0 ? min(1, Double(bytesSent) / Double(bytesTotal)) : 0 }
@@ -84,7 +84,7 @@ final class UploadStore: ObservableObject {
     // MARK: Sending
 
     func send(_ picked: [URL]) {
-        guard !sending else { message = "Still sending the last batch."; return }
+        guard !sending else { message = L("Still sending the last batch."); return }
         let scoped = picked.filter { $0.startAccessingSecurityScopedResource() }
         sending = true
         message = nil
@@ -97,7 +97,7 @@ final class UploadStore: ObservableObject {
             let items = await Task.detached { Self.collect(picked) }.value
             total = items.count
             bytesTotal = items.reduce(0) { $0 + $1.size }
-            guard !items.isEmpty else { message = "No music files there."; return }
+            guard !items.isEmpty else { message = L("No music files there."); return }
 
             let batch = Self.batchName()
             var sentBefore: Int64 = 0
@@ -109,7 +109,7 @@ final class UploadStore: ObservableObject {
                     }
                     done += 1
                 } catch APIError.http(let code, _) where code == 404 {
-                    message = "This server can't take music yet: it needs updating."
+                    message = L("This server can't take music yet: it needs updating.")
                     return
                 } catch {
                     failed += 1
@@ -118,7 +118,7 @@ final class UploadStore: ObservableObject {
                 sentBefore += item.size
                 bytesSent = sentBefore
             }
-            message = "Sent \(done) file\(done == 1 ? "" : "s")" + (failed > 0 ? ", \(failed) failed" : "")
+            message = L("Sent {0} files", done) + (failed > 0 ? L(", {0} failed", failed) : "")
                 + ". Grail is filing them now."
             _ = try? await APIClient.shared.request("/api/inbox/scan", method: "POST")
             await follow()

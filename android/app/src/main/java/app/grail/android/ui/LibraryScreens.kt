@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import app.grail.android.GrailApp
 import app.grail.android.core.Track
 import kotlinx.coroutines.launch
+import app.grail.android.core.tr
 
 /** How the screens move between each other. */
 class Nav(
@@ -71,7 +72,7 @@ class Nav(
             addToPlaylist = onAddToPlaylist,
             removeFromPlaylist = removeFrom?.let { id ->
                 { t: Track ->
-                    scope.launch { runCatching { g.playlists.remove(t.id, id) }.onFailure { g.player.say(it.message ?: "Couldn't change the playlist") } }
+                    scope.launch { runCatching { g.playlists.remove(t.id, id) }.onFailure { g.player.say(it.message ?: tr("Couldn't change the playlist")) } }
                     Unit
                 }
             },
@@ -88,7 +89,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         placeholder = { Text(hint) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
-        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, "Clear") } },
+        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, tr("Clear")) } },
         singleLine = true,
         shape = MaterialTheme.shapes.large,
     )
@@ -108,14 +109,14 @@ fun PlayButtons(tracks: List<Track>, save: Boolean = true) {
     val g = GrailApp.graph
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(onClick = { g.player.play(tracks) }, Modifier.weight(1f)) {
-            Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Play")
+            Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(tr("Play"))
         }
         OutlinedButton(onClick = { g.player.play(tracks, shuffle = true) }, Modifier.weight(1f)) {
-            Icon(Icons.Filled.Shuffle, null); Spacer(Modifier.width(4.dp)); Text("Shuffle")
+            Icon(Icons.Filled.Shuffle, null); Spacer(Modifier.width(4.dp)); Text(tr("Shuffle"))
         }
         if (save) {
-            IconButton(onClick = { g.saves.save(tracks); g.player.say("Saving ${tracks.size} tracks on this phone") }) {
-                Icon(Icons.Filled.Download, "Save on phone")
+            IconButton(onClick = { g.saves.save(tracks); g.player.say(tr("Saving {0} tracks on this phone", tracks.size)) }) {
+                Icon(Icons.Filled.Download, tr("Save on phone"))
             }
         }
     }
@@ -134,16 +135,16 @@ fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> U
     val list = remember(snap, q, likedOnly) { snap.search(q).let { l -> if (likedOnly) l.filter { it.id in snap.liked } else l } }
     val actions = nav.actions(onAddToPlaylist)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-        item { ScreenTitle("Tracks") { onSettings() } }
-        item { SearchField(q, { q = it }, "Search your library") }
+        item { ScreenTitle(tr("Tracks")) { onSettings() } }
+        item { SearchField(q, { q = it }, tr("Search your library")) }
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilterChip(likedOnly, { likedOnly = !likedOnly }, label = { Text("Liked") })
+                androidx.compose.material3.FilterChip(likedOnly, { likedOnly = !likedOnly }, label = { Text(tr("Liked")) })
                 Text("${list.size} tracks", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (list.isNotEmpty()) item { PlayButtons(list, save = false) }
-        if (loaded && snap.tracks.isEmpty()) item { Empty("No music yet", "Find some in Discover, or add your own files in Settings → Add music.") }
+        if (loaded && snap.tracks.isEmpty()) item { Empty(tr("No music yet"), tr("Find some in Discover, or add your own files in Settings → Add music.")) }
         itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(list, i) }
         }
@@ -160,7 +161,7 @@ fun AlbumsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () ->
     val list = remember(snap, q) { snap.searchAlbums(q) }
     LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = padding) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Column { ScreenTitle("Albums") { onSettings() }; SearchField(q, { q = it }, "Search albums") }
+            Column { ScreenTitle(tr("Albums")) { onSettings() }; SearchField(q, { q = it }, tr("Search albums")) }
         }
         items(list, key = { it.id }) { a ->
             Column(Modifier.clickable { nav.album(a.id) }.padding(10.dp)) {
@@ -185,7 +186,7 @@ fun AlbumScreen(key: String, nav: Nav, padding: PaddingValues, onAddToPlaylist: 
     val actions = nav.actions(onAddToPlaylist)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         if (album == null) {
-            item { Empty("Not in the library", "This album isn't here any more.") }
+            item { Empty(tr("Not in the library"), tr("This album isn't here any more.")) }
             return@LazyColumn
         }
         item {
@@ -218,8 +219,8 @@ fun ArtistsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () -
     var q by rememberSaveable { mutableStateOf("") }
     val list = remember(snap, q) { snap.searchArtists(q) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-        item { ScreenTitle("Artists") { onSettings() } }
-        item { SearchField(q, { q = it }, "Search artists") }
+        item { ScreenTitle(tr("Artists")) { onSettings() } }
+        item { SearchField(q, { q = it }, tr("Search artists")) }
         items(list, key = { it.name.lowercase() }) { a ->
             Row(
                 Modifier.fillMaxWidth().clickable { nav.artist(a.name) }.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -230,7 +231,7 @@ fun ArtistsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () -
                 Column(Modifier.weight(1f)) {
                     Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${a.albumCount} album${if (a.albumCount == 1) "" else "s"} · ${a.tracks.size} tracks",
+                        tr("{0} albums", a.albumCount) + " · " + tr("{0} tracks", a.tracks.size),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -250,12 +251,12 @@ fun ArtistScreen(name: String, nav: Nav, padding: PaddingValues, onAddToPlaylist
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item { ScreenTitle(name) }
         if (artist == null) {
-            item { Empty("Not in the library", "Nothing by $name here any more.") }
+            item { Empty(tr("Not in the library"), tr("Nothing by {0} here any more.", name)) }
             return@LazyColumn
         }
         item { PlayButtons(artist.tracks) }
         if (albums.isNotEmpty()) {
-            item { Text("Albums", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+            item { Text(tr("Albums"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
             item {
                 androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                     items(albums, key = { it.id }) { a ->
@@ -267,7 +268,7 @@ fun ArtistScreen(name: String, nav: Nav, padding: PaddingValues, onAddToPlaylist
                 }
             }
         }
-        item { Text("Tracks", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+        item { Text(tr("Tracks"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
         itemsIndexed(artist.tracks, key = { _, t -> t.id }) { i, t ->
             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(artist.tracks, i) }
         }
@@ -285,12 +286,12 @@ fun PlaylistsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable ()
     var creating by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item {
-            ScreenTitle("Playlists") {
-                IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "New playlist") }
+            ScreenTitle(tr("Playlists")) {
+                IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, tr("New playlist")) }
                 onSettings()
             }
         }
-        if (lists.isEmpty()) item { Empty("No playlists", "Make one with +, or add tracks from their menu.") }
+        if (lists.isEmpty()) item { Empty(tr("No playlists"), tr("Make one with +, or add tracks from their menu.")) }
         items(lists, key = { it.id }) { p ->
             Row(
                 Modifier.fillMaxWidth().clickable { nav.playlist(p.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -306,9 +307,9 @@ fun PlaylistsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable ()
         }
     }
     if (creating) {
-        NameDialog("New playlist", "", { creating = false }) { name ->
+        NameDialog(tr("New playlist"), "", { creating = false }) { name ->
             creating = false
-            scope.launch { runCatching { g.playlists.create(name) }.onFailure { g.player.say(it.message ?: "Couldn't make the playlist") } }
+            scope.launch { runCatching { g.playlists.create(name) }.onFailure { g.player.say(it.message ?: tr("Couldn't make the playlist")) } }
         }
     }
 }
@@ -328,7 +329,7 @@ fun PlaylistScreen(id: Int, nav: Nav, padding: PaddingValues, onAddToPlaylist: (
     val actions = nav.actions(onAddToPlaylist, removeFrom = id)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         if (playlist == null) {
-            item { Empty("Gone", "This playlist isn't here any more.") }
+            item { Empty(tr("Gone"), tr("This playlist isn't here any more.")) }
             return@LazyColumn
         }
         item {
@@ -336,37 +337,37 @@ fun PlaylistScreen(id: Int, nav: Nav, padding: PaddingValues, onAddToPlaylist: (
                 Cassette(false, 0f, Modifier.width(240.dp), blank = true)
                 Text(playlist.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
                 Row {
-                    TextButton(onClick = { renaming = true }) { Text("Rename") }
-                    TextButton(onClick = { deleting = true }) { Text("Delete") }
+                    TextButton(onClick = { renaming = true }) { Text(tr("Rename")) }
+                    TextButton(onClick = { deleting = true }) { Text(tr("Delete")) }
                 }
             }
         }
         if (tracks.isNotEmpty()) item { PlayButtons(tracks) }
-        else item { Empty("Empty", "Add tracks from their menu: Add to playlist…") }
+        else item { Empty(tr("Empty"), tr("Add tracks from their menu: Add to playlist…")) }
         itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(tracks, i) }
         }
     }
     if (renaming && playlist != null) {
-        NameDialog("Rename playlist", playlist.name, { renaming = false }) { name ->
+        NameDialog(tr("Rename playlist"), playlist.name, { renaming = false }) { name ->
             renaming = false
-            scope.launch { runCatching { g.playlists.rename(id, name) }.onFailure { g.player.say(it.message ?: "Couldn't rename") } }
+            scope.launch { runCatching { g.playlists.rename(id, name) }.onFailure { g.player.say(it.message ?: tr("Couldn't rename")) } }
         }
     }
     if (deleting && playlist != null) {
         AlertDialog(
             onDismissRequest = { deleting = false },
-            title = { Text("Delete “${playlist.name}”?") },
-            text = { Text("The tracks stay in your library.") },
+            title = { Text(tr("Delete “{0}”?", playlist.name)) },
+            text = { Text(tr("The tracks stay in your library.")) },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = false
                     scope.launch {
-                        runCatching { g.playlists.delete(id) }.onSuccess { nav.back() }.onFailure { g.player.say(it.message ?: "Couldn't delete") }
+                        runCatching { g.playlists.delete(id) }.onSuccess { nav.back() }.onFailure { g.player.say(it.message ?: tr("Couldn't delete")) }
                     }
-                }) { Text("Delete") }
+                }) { Text(tr("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -377,9 +378,9 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (S
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(tr("Name")) }) },
         confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onDone(name.trim()) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -394,26 +395,26 @@ fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
         onDismiss()
         scope.launch {
             runCatching { g.playlists.add(listOf(track.id), id) }
-                .onSuccess { g.player.say("Added to ${g.playlists.playlist(id)?.name ?: "the playlist"}") }
-                .onFailure { g.player.say(it.message ?: "Playlists need the server") }
+                .onSuccess { g.player.say(tr("Added to {0}", g.playlists.playlist(id)?.name ?: tr("the playlist"))) }
+                .onFailure { g.player.say(it.message ?: tr("Playlists need the server")) }
         }
     }
     if (creating) {
-        NameDialog("New playlist", "", onDismiss) { name ->
+        NameDialog(tr("New playlist"), "", onDismiss) { name ->
             scope.launch {
-                runCatching { g.playlists.create(name) }.onSuccess { add(it) }.onFailure { onDismiss(); g.player.say(it.message ?: "Couldn't make the playlist") }
+                runCatching { g.playlists.create(name) }.onSuccess { add(it) }.onFailure { onDismiss(); g.player.say(it.message ?: tr("Couldn't make the playlist")) }
             }
         }
         return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add to playlist") },
+        title = { Text(tr("Add to playlist")) },
         text = {
             LazyColumn {
                 item {
                     Row(Modifier.fillMaxWidth().clickable { creating = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("New playlist…")
+                        Icon(Icons.Filled.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(tr("New playlist…"))
                     }
                 }
                 items(lists, key = { it.id }) { p ->
@@ -422,6 +423,6 @@ fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

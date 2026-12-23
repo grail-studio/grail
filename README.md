@@ -23,6 +23,8 @@ Android phone, or on speakers around the house.
   sad, energy, party, dark), and *Your mood*: more like what you played these
   days. Play them or keep them as playlists.
 - **People:** accounts with their own likes, playlists and history.
+- **Languages:** English and Ukrainian, as the phone or browser is set or
+  picked in Settings (web: the account menu). See [Languages](#languages).
 
 Made in Ukraine <img src="docs/ua.svg" width="21" height="14" alt="Ukraine" align="absmiddle"> by Grail Studio.
 
@@ -217,6 +219,17 @@ It shows a 4-digit code and appears in Grail's device list (speaker icon) as a
 new speaker; an admin adds it there.
 
 Who may play to each speaker is set in **Users & speakers**.
+
+## Languages
+
+The web, both apps and the server's own messages share one set of words:
+[`server/locales`](server/locales). Each language is one file, with the
+English text as the key and the translation as the value; a text that
+changes with a number (1 трек, 2 треки, 5 треків) has its forms
+`one`, `few`, `many` (`other` in English). To add a language, copy
+`uk.json` to `<code>.json`, translate the values and add a line to
+`languages.json`. `python server/i18n_keys.py <code>` lists what is still
+missing, and the tests fail while something is.
 
 ## Reaching it from outside your home
 

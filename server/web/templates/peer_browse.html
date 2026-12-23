@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% block title %}{{ username }} — Grail{% endblock %}
+{% block title %}{{ _("{0} — Grail", username) }}{% endblock %}
 {% block body_class %}page-peer-browse{% endblock %}
 
 {% block content %}
 
 <!-- ── Page wrapper (peers panel + main) ─────────────────────────────────── -->
 <div class="slsk-offline-banner" hidden>
-  <span>Soulseek isn't connected, so peers can't be browsed or downloaded from.</span>
-  <a class="btn btn-primary btn-sm" href="/settings">Connect Soulseek</a>
+  <span>{{ _("Soulseek isn't connected, so peers can't be browsed or downloaded from.") }}</span>
+  <a class="btn btn-primary btn-sm" href="/settings">{{ _("Connect Soulseek") }}</a>
 </div>
 <script>
 fetch('/api/settings/sources').then(r => r.json()).then(d => {
   const off = d.sources && d.sources.soulseek === false;
   if (!(d.soulseek && d.soulseek.connected) || off) document.querySelectorAll('.slsk-offline-banner').forEach(b => {
-    if (off) b.querySelector('span').textContent = 'Soulseek is turned off in Settings.';
+    if (off) b.querySelector('span').textContent = tr('Soulseek is turned off in Settings.');
     b.hidden = false;
   });
 }).catch(() => {});
@@ -23,12 +23,12 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
   <!-- ── Left: Peers panel ──────────────────────────────────────────────── -->
   <div class="pb-peers-panel">
     <div class="pb-pp-head">
-      <span class="pb-pp-title">Peers</span>
+      <span class="pb-pp-title">{{ _("Peers") }}</span>
       <span class="pb-pp-count" id="pbOnlineCount"></span>
     </div>
     <div class="pb-pp-search-wrap">
       <svg class="pb-pp-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-      <input class="pb-pp-search" id="pbPeersFilter" type="text" placeholder="Filter peers…" oninput="_filterPeersList()" autocomplete="off">
+      <input class="pb-pp-search" id="pbPeersFilter" type="text" placeholder="{{ _("Filter peers…") }}" oninput="_filterPeersList()" autocomplete="off">
     </div>
     <div class="pb-pp-scroll">
       <div id="pbOnlineSection" style="display:none">
@@ -48,14 +48,14 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
     <!-- Loading -->
     <div class="pb-loading" id="pbLoading">
       <div class="pb-spinner"></div>
-      <p class="pb-loading-msg">Fetching shared files from <strong>{{ username }}</strong>…</p>
-      <p class="pb-loading-hint">May take up to 90 seconds</p>
+      <p class="pb-loading-msg">{{ _("Fetching shared files from") }} <strong>{{ username }}</strong>…</p>
+      <p class="pb-loading-hint">{{ _("May take up to 90 seconds") }}</p>
     </div>
 
     <!-- Error -->
     <div class="pb-error" id="pbError" style="display:none">
-      <p id="pbErrorMsg" class="pb-error-msg">Could not load shared files.</p>
-      <button class="btn btn-ghost" onclick="startBrowse()">Retry</button>
+      <p id="pbErrorMsg" class="pb-error-msg">{{ _("Could not load shared files.") }}</p>
+      <button class="btn btn-ghost" onclick="startBrowse()">{{ _("Retry") }}</button>
     </div>
 
     <!-- Browse layout -->
@@ -68,7 +68,7 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
           <div class="pb-name-row">
             <span class="pb-username">{{ username }}</span>
             {% if stats and stats.last_speed_kbps and stats.last_speed_kbps > 0 %}
-            <span class="pb-online-badge">● Online</span>
+            <span class="pb-online-badge">{{ _("● Online") }}</span>
             {% endif %}
           </div>
           <div class="pb-header-stats">
@@ -77,8 +77,8 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
             {% endif %}
             {% if stats and stats.avg_speed_kbps and stats.avg_speed_kbps > 0 %}
             <span class="pb-hstat-speed">
-              {% if stats.avg_speed_kbps >= 1024 %}{{ "%.1f"|format(stats.avg_speed_kbps/1024) }} MB/s avg
-              {% else %}{{ "%.0f"|format(stats.avg_speed_kbps) }} kB/s avg{% endif %}
+              {% if stats.avg_speed_kbps >= 1024 %}{{ _("{0} MB/s avg", "%.1f"|format(stats.avg_speed_kbps/1024)) }}
+              {% else %}{{ _("{0} kB/s avg", "%.0f"|format(stats.avg_speed_kbps)) }}{% endif %}
             </span>
             {% endif %}
             <span id="pbSharedCount">—</span>
@@ -92,7 +92,7 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            Download folder
+            {{ _("Download folder") }}
           </button>
         </div>
       </div>
@@ -100,22 +100,22 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
       <!-- Breadcrumb + filter -->
       <div class="pb-nav">
         <div class="pb-breadcrumb" id="pbBreadcrumb">
-          <span class="pb-bc-item pb-bc-root" onclick="selectNode(null)">Shares</span>
+          <span class="pb-bc-item pb-bc-root" onclick="selectNode(null)">{{ _("Shares") }}</span>
         </div>
         <div class="pb-filter-wrap">
           <svg class="pb-filter-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <input type="text" class="pb-filter" id="pbFilter" placeholder="Filter files…" oninput="filterFiles()" autocomplete="off">
+          <input type="text" class="pb-filter" id="pbFilter" placeholder="{{ _("Filter files…") }}" oninput="filterFiles()" autocomplete="off">
         </div>
       </div>
 
       <!-- Split body: tree + files -->
       <div class="pb-body">
         <div class="pb-sidebar" id="pbSidebar">
-          <div class="pb-sidebar-label">SHARED FOLDERS</div>
+          <div class="pb-sidebar-label">{{ _("SHARED FOLDERS") }}</div>
           <div class="pb-tree" id="pbTree"></div>
         </div>
         <div class="pb-content" id="pbContent">
-          <div class="pb-empty-hint">Select a folder to view files</div>
+          <div class="pb-empty-hint">{{ _("Select a folder to view files") }}</div>
         </div>
       </div>
 
@@ -136,7 +136,7 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
       <polyline points="7 10 12 15 17 10"/>
       <line x1="12" y1="15" x2="12" y2="3"/>
     </svg>
-    <span id="pbMobileBarText">Download all</span>
+    <span id="pbMobileBarText">{{ _("Download all") }}</span>
   </button>
 </div>
 
@@ -545,7 +545,7 @@ function _renderPeersList(peers) {
   const offline = peers.filter(p => !(p.last_speed_kbps && p.last_speed_kbps > 0));
 
   const countEl = document.getElementById('pbOnlineCount');
-  if (countEl) countEl.textContent = online.length ? online.length + ' online' : '';
+  if (countEl) countEl.textContent = online.length ? tr('{0} online', online.length) : '';
 
   const onlineSecEl = document.getElementById('pbOnlineSection');
   const offlineSecEl = document.getElementById('pbOfflineSection');
@@ -577,7 +577,7 @@ function _peerItemHTML(p, isOnline) {
       : Math.round(p.avg_speed_kbps) + ' kB/s';
     sub = `<div class="pb-pp-sub online">● ${spd}</div>`;
   } else if (!isOnline && p.last_seen_at) {
-    sub = `<div class="pb-pp-sub">Last seen ${_reltime(p.last_seen_at)}</div>`;
+    sub = `<div class="pb-pp-sub">${tr('Last seen {0}', _reltime(p.last_seen_at))}</div>`;
   }
 
   return `<a href="/peers/${encodeURIComponent(p.username)}"
@@ -603,12 +603,12 @@ function _reltime(ts) {
   if (!ts) return '—';
   const diff = Date.now() - new Date(ts).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 2) return 'just now';
-  if (mins < 60) return mins + 'm ago';
+  if (mins < 2) return tr('just now');
+  if (mins < 60) return mins + tr('m ago');
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return hrs + 'h ago';
+  if (hrs < 24) return hrs + tr('h ago');
   const days = Math.floor(hrs / 24);
-  return days + 'd ago';
+  return days + tr('d ago');
 }
 
 // ── Browse ─────────────────────────────────────────────────────────────────
@@ -620,10 +620,10 @@ function startBrowse() {
   fetch(`/api/peers/${encodeURIComponent(_username)}/browse?timeout=90`)
     .then(r => r.json())
     .then(dirs => {
-      if (!dirs || !dirs.length) { _showError('No shared audio files found.'); return; }
+      if (!dirs || !dirs.length) { _showError(tr('No shared audio files found.')); return; }
       const totalFiles = dirs.reduce((s, d) => s + (d.files || []).length, 0);
       document.getElementById('pbSharedCount').textContent =
-        totalFiles.toLocaleString() + ' shared files';
+        totalFiles.toLocaleString() + tr(' shared files');
 
       _root = _buildTree(dirs);
       _flatEntries = _buildFlatEntries(dirs);
@@ -770,7 +770,7 @@ function selectNode(node) {
   } else {
     _allFiles = [];
     document.getElementById('pbContent').innerHTML =
-      '<div class="pb-empty-hint">Select a folder to view files</div>';
+      '<div class="pb-empty-hint">' + tr('Select a folder to view files') + '</div>';
     document.getElementById('pbDlFolderBtn').style.display = 'none';
     document.getElementById('pbFooter').style.display = 'none';
     document.getElementById('pbMobileBar').style.display = 'none';
@@ -780,7 +780,7 @@ function selectNode(node) {
 // ── Breadcrumb ─────────────────────────────────────────────────────────────
 function _updateBreadcrumb(node) {
   const el = document.getElementById('pbBreadcrumb');
-  let html = '<span class="pb-bc-item pb-bc-root" onclick="selectNode(null)">Shares</span>';
+  let html = '<span class="pb-bc-item pb-bc-root" onclick="selectNode(null)">' + tr('Shares') + '</span>';
   if (node) {
     const parts = node.fullPath.split('/').filter(Boolean);
     let path = '';
@@ -860,7 +860,7 @@ function _renderFiles(files, alreadyFiltered = false) {
   const q = _filterQ.toLowerCase().trim();
   const shown = (!alreadyFiltered && q) ? files.filter(f => (_basename(f.filename) || '').toLowerCase().includes(q)) : files;
   const el = document.getElementById('pbContent');
-  if (!shown.length) { el.innerHTML = '<div class="pb-empty-hint">No audio files found</div>'; return; }
+  if (!shown.length) { el.innerHTML = '<div class="pb-empty-hint">' + tr('No audio files found') + '</div>'; return; }
 
   let rows = '';
   shown.forEach((f, i) => {
@@ -884,22 +884,22 @@ function _renderFiles(files, alreadyFiltered = false) {
       <td class="pb-col-actions">
         <div class="pb-actions-wrap" data-status="${status}">
           <div class="pb-act-idle">
-            <button class="pb-btn-play" title="Preview">
+            <button class="pb-btn-play" title="${tr('Preview')}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"/></svg>
             </button>
-            <button class="pb-btn-dl" title="Download">
+            <button class="pb-btn-dl" title="${tr('Download')}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8m-4-4 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
           </div>
-          <div class="pb-act-inlib"><span class="pb-inlib">✓ In library</span></div>
+          <div class="pb-act-inlib"><span class="pb-inlib">${tr('✓ In library')}</span></div>
           <div class="pb-act-dl">
             <div class="pb-progress-bar"><div class="pb-progress-fill"></div></div>
             <span class="pb-pct">0%</span>
-            <button class="pb-btn-cancel" title="Cancel">
+            <button class="pb-btn-cancel" title="${tr('Cancel')}">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
-          <div class="pb-act-done"><span class="pb-done-text">✓ Done</span></div>
+          <div class="pb-act-done"><span class="pb-done-text">${tr('✓ Done')}</span></div>
         </div>
       </td>
     </tr>`;
@@ -966,12 +966,12 @@ function downloadFileByFilename(filename) {
 function downloadCurrentFolder() {
   if (!_allFiles.length) return;
   const btn = document.getElementById('pbDlFolderBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Queuing…'; }
+  if (btn) { btn.disabled = true; btn.textContent = tr('Queuing…'); }
   _allFiles.forEach(f => _setRowStatus(f.filename, 'dl'));
   _doDownload(_allFiles, () => {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download folder`;
+      btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> ${tr('Download folder')}`;
     }
   });
 }
@@ -991,13 +991,13 @@ function _doDownload(files, onDone, dirPathOverride) {
   })
   .then(r => r.json())
   .then(d => {
-    if (typeof showToast === 'function') showToast(`${d.queued || files.length} files queued`, 'success');
+    if (typeof showToast === 'function') showToast(`${tr('{0} files queued', d.queued || files.length)}`, 'success');
     _startQueuePolling();
     if (onDone) onDone();
   })
   .catch(e => {
     files.forEach(f => _setRowStatus(f.filename, 'idle'));
-    if (typeof showToast === 'function') showToast('Download failed: ' + e.message, 'error');
+    if (typeof showToast === 'function') showToast(tr('Download failed: ') + e.message, 'error');
     if (onDone) onDone();
   });
 }
@@ -1070,7 +1070,7 @@ function _updateMobileBar(dirData) {
   const files = dirData.files || [];
   const totalBytes = files.reduce((s, f) => s + (f.size || 0), 0);
   const sizeStr = totalBytes ? ' · ' + _fmtSize(totalBytes) : '';
-  document.getElementById('pbMobileBarText').textContent = `Download all${sizeStr}`;
+  document.getElementById('pbMobileBarText').textContent = `${tr('Download all{0}', sizeStr)}`;
   document.getElementById('pbMobileBar').style.display = '';
 }
 

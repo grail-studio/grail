@@ -415,8 +415,8 @@ struct SourceResult: Identifiable {
     /// YouTube: "Explicit" for the original words, "Censored" for the cut version.
     var wording: String? {
         let extra = raw["extra"] as? [String: Any]
-        if (extra?["censored"] as? Bool) == true { return "Censored" }
-        return (extra?["explicit"] as? Bool) == true ? "Explicit" : nil
+        if (extra?["censored"] as? Bool) == true { return L("Censored") }
+        return (extra?["explicit"] as? Bool) == true ? L("Explicit") : nil
     }
     var fileName: String? {
         ((raw["extra"] as? [String: Any])?["remote_path"] as? String)?

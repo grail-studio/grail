@@ -108,7 +108,7 @@ class Updates(private val context: Context, http: OkHttpClient, private val sett
         }
         _state.value = State.Downloading(release, 0f)
         val file = runCatching { download(asset, release) }.getOrElse {
-            _state.value = State.Failed("Couldn't download the update: ${it.message}")
+            _state.value = State.Failed(tr("Couldn't download the update: {0}", it.message))
             return
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)

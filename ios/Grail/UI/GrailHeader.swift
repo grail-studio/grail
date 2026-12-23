@@ -36,7 +36,7 @@ extension View {
     }
 
     func grailHeader<Leading: View, Trailing: View>(_ title: String, search: Binding<String>? = nil,
-                                                    prompt: String = "Search",
+                                                    prompt: String = L("Search"),
                                                     @ViewBuilder leading: () -> Leading,
                                                     @ViewBuilder trailing: () -> Trailing) -> some View {
         grailHeader(title, search: search, prompt: prompt, leading: leading, trailing: trailing,
@@ -44,7 +44,7 @@ extension View {
     }
 
     func grailHeader<Leading: View, Trailing: View, Tools: View>(
-        _ title: String, search: Binding<String>? = nil, prompt: String = "Search",
+        _ title: String, search: Binding<String>? = nil, prompt: String = L("Search"),
         @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing,
         @ViewBuilder tools: () -> Tools) -> some View {
         let header = GrailHeader(title: title, search: search, prompt: prompt,
@@ -130,7 +130,7 @@ private struct SearchField: View {
                     Image(systemName: "keyboard.chevron.compact.down").grailChip()
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Hide keyboard")
+                .accessibilityLabel(L("Hide keyboard"))
             }
         }
         // Another tab or a screen on top: the keyboard doesn't follow.
@@ -156,7 +156,7 @@ private struct SearchField: View {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Color.grailInk.opacity(0.5))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear")
+                .accessibilityLabel(L("Clear"))
             }
         }
         .padding(.horizontal, 12)

@@ -39,7 +39,7 @@ struct ArtistsView: View {
             }
             List {
                 Group {
-                    if rows.isEmpty { Note(title: query.isEmpty ? "No artists yet" : "Nothing found", text: nil) }
+                    if rows.isEmpty { Note(title: query.isEmpty ? L("No artists yet") : L("Nothing found"), text: nil) }
                     ForEach(rows) { a in
                         NavigationLink(value: Route.libraryArtist(a.name)) {
                             // Each artist as a pin badge: round photo in an ink ring
@@ -50,7 +50,7 @@ struct ArtistsView: View {
                                     .background(Circle().fill(Color.grailInk).offset(x: 2, y: 2))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(a.name).font(.grailHand(18)).foregroundStyle(Color.grailText).lineLimit(1)
-                                    Text("\(a.albums) album\(a.albums == 1 ? "" : "s") · \(a.tracks) tracks")
+                                    Text(L("{0} albums", a.albums) + " · " + L("{0} tracks", a.tracks))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
@@ -62,16 +62,16 @@ struct ArtistsView: View {
                 .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
-            .grailTabHeader("Artists", search: $query, prompt: "Artist") {
+            .grailTabHeader(L("Artists"), search: $query, prompt: L("Artist")) {
                 Menu {
-                    Picker("Sort", selection: $sort) {
+                    Picker(L("Sort"), selection: $sort) {
                         ForEach(ArtistSort.allCases) { Text($0.rawValue).tag($0) }
                     }
-                    Toggle("Only saved on phone", isOn: $savedOnly)
+                    Toggle(L("Only saved on phone"), isOn: $savedOnly)
                 } label: {
                     Image(systemName: "arrow.up.arrow.down").grailChip()
                 }
-                .accessibilityLabel("Sort")
+                .accessibilityLabel(L("Sort"))
             }
             .refreshable { await library.sync(force: true) }
             .withMiniPlayer()
@@ -110,10 +110,10 @@ struct LibraryArtistView: View {
                     HStack(spacing: 12) {
                         Button {
                             if !playable.isEmpty { player.play(playable, startAt: 0, whole: true) }
-                        } label: { Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity) }
+                        } label: { Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity) }
                         .buttonStyle(GrailButtonStyle(prominent: true))
                         Button { player.playShuffled(tracks) } label: {
-                            Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                            Label(L("Shuffle"), systemImage: "shuffle").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(GrailButtonStyle(prominent: false))
                     }
@@ -121,7 +121,7 @@ struct LibraryArtistView: View {
                     if connectivity.isOnline {
                         Button { router.go(.artist(name)) } label: {
                             HStack(spacing: 6) {
-                                Text("Find more by \(name)").lineLimit(1)
+                                Text(L("Find more by {0}", name)).lineLimit(1)
                                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
                             }
                             .font(.grailHand(16))
@@ -136,7 +136,7 @@ struct LibraryArtistView: View {
                 .listRowSeparator(.hidden)
     
                 if !albums.isEmpty {
-                    PageSection(title: "Albums", subtitle: nil) {
+                    PageSection(title: L("Albums"), subtitle: nil) {
                         ForEach(albums) { album in
                             // On the shelf, as on the Albums tab.
                             AlbumSpine(album: album)
@@ -146,11 +146,11 @@ struct LibraryArtistView: View {
                         }
                     }
                 }
-                PageSection(title: "Tracks", subtitle: nil) {
+                PageSection(title: L("Tracks"), subtitle: nil) {
                     ForEach(tracks) { t in
                         TrackRow(track: t).onTapGesture {
                             if let i = playable.firstIndex(of: t) { player.play(playable, startAt: i) }
-                            else { player.message = "Not saved on this phone — connect to the server to stream it" }
+                            else { player.message = L("Not saved on this phone — connect to the server to stream it") }
                         }
                     }
                 }
@@ -172,10 +172,10 @@ struct LibraryArtistView: View {
                 Menu {
                     if connectivity.isOnline {
                         Button { downloads.save(tracks) } label: {
-                            Label("Save all to phone", systemImage: "arrow.down.circle")
+                            Label(L("Save all to phone"), systemImage: "arrow.down.circle")
                         }
                     }
-                    Button { player.enqueue(playable) } label: { Label("Add to queue", systemImage: "text.append") }
+                    Button { player.enqueue(playable) } label: { Label(L("Add to queue"), systemImage: "text.append") }
                     AddToPlaylistMenu(tracks: tracks)
                 } label: {
                     Image(systemName: "ellipsis.circle")

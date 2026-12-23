@@ -152,10 +152,10 @@ final class LocalPlayer: ObservableObject {
             // A guest doesn't replace the jam's queue: what they pick plays next.
             if whole {
                 remote.send("play_next", ["track_ids": tracks[startAt...].map(\.id)])
-                message = "\(tracks.count - startAt) tracks play next in the jam"
+                message = L("{0} tracks play next in the jam", tracks.count - startAt)
             } else {
                 remote.send("play_next", ["track_id": tracks[startAt].id])
-                message = "Plays next in the jam"
+                message = L("Plays next in the jam")
             }
             return
         }
@@ -181,7 +181,7 @@ final class LocalPlayer: ObservableObject {
     func playSimilar(to track: Track, _ found: [Track]) {
         let similar = found.filter { $0.id != track.id && canPlay($0) }
         guard !similar.isEmpty else {
-            message = "Nothing like it in the library yet"
+            message = L("Nothing like it in the library yet")
             return
         }
         if current?.id == track.id {
@@ -200,13 +200,13 @@ final class LocalPlayer: ObservableObject {
         } else {
             play([track] + similar, startAt: 0, whole: true)
         }
-        message = "\(similar.count) similar tracks next"
+        message = L("{0} similar tracks next", similar.count)
     }
 
     func playShuffled(_ tracks: [Track]) {
         let playable = tracks.filter { canPlay($0) }.shuffled()
         guard !playable.isEmpty else {
-            message = "Nothing here can play offline"
+            message = L("Nothing here can play offline")
             return
         }
         if let remote, remote.room == "me" {
@@ -232,7 +232,7 @@ final class LocalPlayer: ObservableObject {
         if let remote {
             remote.send("shuffle", ["on": !shuffleOn])
             shuffleOn.toggle()   // the speaker's next state confirms it
-            message = shuffleOn ? "Shuffle on" : "Shuffle off"
+            message = shuffleOn ? L("Shuffle on") : L("Shuffle off")
             return
         }
         guard index >= 0 else { return }
@@ -255,14 +255,14 @@ final class LocalPlayer: ObservableObject {
             queue = head + ordered + left
             shuffleOn = false
             unshuffled = nil
-            message = "Shuffle off"
+            message = L("Shuffle off")
         } else {
             let radioPicks = ahead.filter { radioQueued.contains($0.id) }
             let mine = ahead.filter { !radioQueued.contains($0.id) }
             unshuffled = queue
             queue = head + mine.shuffled() + radioPicks
             shuffleOn = true
-            message = mine.count > 1 ? "Shuffle on" : "Shuffle on: nothing else queued yet"
+            message = mine.count > 1 ? L("Shuffle on") : L("Shuffle on: nothing else queued yet")
         }
         persist()
     }
@@ -271,13 +271,13 @@ final class LocalPlayer: ObservableObject {
     func reshuffle() {
         if shuffleOn, let remote {
             remote.send("shuffle", ["on": true])
-            message = "Shuffled again"
+            message = L("Shuffled again")
         } else if shuffleOn {
             shuffleOn = false          // toggleShuffle keeps the order from before
             let before = unshuffled
             toggleShuffle()
             if let before { unshuffled = before }
-            message = "Shuffled again"
+            message = L("Shuffled again")
         } else {
             toggleShuffle()
         }
@@ -287,7 +287,7 @@ final class LocalPlayer: ObservableObject {
     func cycleRepeat() {
         repeatMode = switch repeatMode { case .off: .all; case .all: .one; case .one: .off }
         message = switch repeatMode {
-        case .off: "Repeat off"
+        case .off: L("Repeat off")
         case .all: "Repeat: the whole queue"
         case .one: "Repeat: this track"
         }
@@ -305,7 +305,7 @@ final class LocalPlayer: ObservableObject {
         unshuffled = nil
         shuffleOn = false
         topUpRadio()
-        message = "Up next cleared"
+        message = L("Up next cleared")
         persist()
     }
 
@@ -326,7 +326,7 @@ final class LocalPlayer: ObservableObject {
         }
         if needsLoad {
             if !loadCurrent(autoplay: true, at: clock.position) {
-                message = "Not saved on this phone — connect to the server to stream it"
+                message = L("Not saved on this phone — connect to the server to stream it")
             }
             return
         }
@@ -479,7 +479,7 @@ final class LocalPlayer: ObservableObject {
     private func handOver(to target: Speaker, start: () async throws -> PlayerSnapshot) async {
         guard connectivity.isOnline else { return }
         if jamHostID != nil {
-            message = "Leave the jam first: the host picks where it plays"
+            message = L("Leave the jam first: the host picks where it plays")
             return
         }
         // The music leaves this phone: no taking it back on the next "here".
@@ -520,7 +520,7 @@ final class LocalPlayer: ObservableObject {
             applyRemote(snap)
             session.start()
             startRemoteTicker()
-            message = "Playing on \(target.name)"
+            message = L("Playing on {0}", target.name)
         } catch {
             message = error.localizedDescription
         }
@@ -561,7 +561,7 @@ final class LocalPlayer: ObservableObject {
             applyRemote(snap)
             session.start()
             startRemoteTicker()
-            message = "In \(hostName)'s jam"
+            message = L("In {0}'s jam", hostName)
         } catch {
             message = error.localizedDescription
         }
@@ -572,7 +572,7 @@ final class LocalPlayer: ObservableObject {
         guard let session = remote, jamHostID != nil else { return }
         do {
             session.accept(try await APIClient.shared.speakerPlayHere(speaker.id, room: session.room, take: take))
-            message = "The jam plays on \(speaker.name)"
+            message = L("The jam plays on {0}", speaker.name)
         } catch {
             message = error.localizedDescription
         }
@@ -582,10 +582,10 @@ final class LocalPlayer: ObservableObject {
     private func nameSpeaker(of session: RemoteSession, deviceID: String) async {
         let device = (try? await APIClient.shared.devices())?.first { $0.deviceID == deviceID }
         guard remote === session, session.speakerDeviceID == deviceID else { return }
-        session.rename(device?.name ?? "Another device", speakerID: device?.sharedID)
+        session.rename(device?.name ?? L("Another device"), speakerID: device?.sharedID)
         objectWillChange.send()
         updateNowPlaying()
-        message = "Now on \(session.speakerName)"
+        message = L("Now on {0}", session.speakerName)
     }
 
     /// Out of the jam: back to what this phone played before, paused.
@@ -674,7 +674,7 @@ final class LocalPlayer: ObservableObject {
         guard let snap = try? await api.playerState(), snap.status == "playing",
               let dev = snap.activeDeviceID else { return false }
         let device = (try? await api.devices())?.first { $0.deviceID == dev }
-        let name = device?.name ?? "Speaker"
+        let name = device?.name ?? L("Speaker")
         // Something may have changed while we asked.
         guard remote == nil, !isPlaying else { return false }
         // A shared speaker by its own id, so "Play on" ticks it in the list.
@@ -684,7 +684,7 @@ final class LocalPlayer: ObservableObject {
         applyRemote(snap)
         session.start()
         startRemoteTicker()
-        message = "Back on \(name)"
+        message = L("Back on {0}", name)
         return true
     }
 
@@ -748,7 +748,7 @@ final class LocalPlayer: ObservableObject {
         if jamHostID != nil, snap.activeDeviceID == nil { jamLostSpeaker?() }
         if let dev = session.speakerDeviceID, snap.activeDeviceID != dev {
             guard let next = snap.activeDeviceID, next != AppConfig.deviceID else {
-                endRemote(reason: "\(session.speakerName) stopped playing for you")
+                endRemote(reason: L("{0} stopped playing for you", session.speakerName))
                 return
             }
             session.moved(to: next)
@@ -813,7 +813,7 @@ final class LocalPlayer: ObservableObject {
             guard !picks.isEmpty else {
                 radio = nil
                 message = source == .saved || !connectivity.isOnline
-                    ? "Nothing saved on this phone to play" : "Nothing to play from \(source.title.lowercased())"
+                    ? L("Nothing saved on this phone to play") : L("Nothing to play from {0}", source.title.lowercased())
                 return
             }
             // The picks themselves are the radio's: play them without a top-up on top.
@@ -942,7 +942,7 @@ final class LocalPlayer: ObservableObject {
             if isPlaying, streamingCurrent {
                 streamTrouble(broken: true)
             } else {
-                message = "Can't play \(current?.displayTitle ?? "this track")"
+                message = L("Can't play {0}", current?.displayTitle ?? L("this track"))
                 if isPlaying { advance(by: 1, autoplay: true) }
             }
         default:
@@ -1155,7 +1155,7 @@ final class LocalPlayer: ObservableObject {
                 if self.streamingCurrent {
                     self.streamTrouble(broken: true)
                 } else {
-                    self.message = "Playback stopped: the track could not be read"
+                    self.message = L("Playback stopped: the track could not be read")
                     self.advance(by: 1, autoplay: true)
                 }
             }
@@ -1421,7 +1421,7 @@ extension LocalPlayer {
             hosting = false
             if isPlaying {
                 pause(via: "elsewhere")
-                message = "Playing on another device now"
+                message = L("Playing on another device now")
             }
         }
     }
@@ -1442,9 +1442,9 @@ extension LocalPlayer {
         mirrored = Mirror(trackID: current?.id, playing: playing)
         hosting = true
         if loadCurrent(autoplay: playing, at: snap.position) {
-            message = "Playing on this \(UIDevice.current.model)"
+            message = L("Playing on this {0}", UIDevice.current.model)
         } else {
-            message = "Can't play it here: not saved on this phone"
+            message = L("Can't play it here: not saved on this phone")
         }
         persist()
     }

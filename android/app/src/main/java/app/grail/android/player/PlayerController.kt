@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import app.grail.android.core.tr
 
 /**
  * What the screens talk to. Locally it drives the [PlaybackService] through a
@@ -161,7 +162,7 @@ class PlayerController(
     fun play(tracks: List<Track>, startAt: Int = 0, shuffle: Boolean = false) {
         val playable = tracks.withIndex().filter { canPlay(it.value) }
         if (playable.isEmpty()) {
-            _message.value = if (connectivity.isOnline) "Nothing here can play" else "Not saved on this phone, and the server isn't reachable"
+            _message.value = if (connectivity.isOnline) tr("Nothing here can play") else tr("Not saved on this phone, and the server isn't reachable")
             return
         }
         val first = if (shuffle) playable.indices.random() else playable.indexOfFirst { it.index >= startAt }.coerceAtLeast(0)
@@ -223,12 +224,12 @@ class PlayerController(
     }
 
     fun playNext(t: Track) {
-        if (!canPlay(t)) { _message.value = "Can't play that offline"; return }
+        if (!canPlay(t)) { _message.value = tr("Can't play that offline"); return }
         remote?.let { it.send("play_next", mapOf("track_id" to JsonPrimitive(t.id))); return }
         withController { c ->
             if (c.mediaItemCount == 0) play(listOf(t)) else c.addMediaItem(c.currentMediaItemIndex + 1, Items.of(t, api))
         }
-        _message.value = "Plays next: ${t.displayTitle}"
+        _message.value = tr("Plays next: {0}", t.displayTitle)
     }
 
     fun enqueue(tracks: List<Track>) {
@@ -238,7 +239,7 @@ class PlayerController(
         withController { c ->
             if (c.mediaItemCount == 0) play(list) else c.addMediaItems(list.map { Items.of(it, api) })
         }
-        _message.value = if (list.size == 1) "Added to the queue" else "Added ${list.size} tracks to the queue"
+        _message.value = if (list.size == 1) tr("Added to the queue") else tr("Added {0} tracks to the queue", list.size)
     }
 
     fun removeAt(index: Int) {
@@ -278,7 +279,7 @@ class PlayerController(
      * remote. [take]: even if someone else is listening on it.
      */
     suspend fun playOn(speaker: Speaker, take: Boolean = false) {
-        if (!connectivity.isOnline) { _message.value = "Speakers need the server"; return }
+        if (!connectivity.isOnline) { _message.value = tr("Speakers need the server"); return }
         try {
             val st = _state.value
             val c = controller
@@ -296,9 +297,9 @@ class PlayerController(
             remote = session
             session.start()
             watchRemote(session)
-            _message.value = "Playing on ${speaker.name}"
+            _message.value = tr("Playing on {0}", speaker.name)
         } catch (e: Exception) {
-            _message.value = e.message ?: "Couldn't reach the speaker"
+            _message.value = e.message ?: tr("Couldn't reach the speaker")
         }
     }
 
@@ -353,6 +354,6 @@ class PlayerController(
 
     /** Server gone: a remote has nothing to control. */
     fun onOffline() {
-        if (remote != null) endRemote("The server isn't reachable: back to this phone")
+        if (remote != null) endRemote(tr("The server isn't reachable: back to this phone"))
     }
 }

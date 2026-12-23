@@ -56,9 +56,11 @@ import app.grail.android.BuildConfig
 import app.grail.android.GrailApp
 import app.grail.android.core.ApiException
 import app.grail.android.core.Connectivity
+import app.grail.android.core.I18n
 import app.grail.android.core.Settings
 import app.grail.android.core.Updates
 import kotlinx.coroutines.launch
+import app.grail.android.core.tr
 
 object About {
     const val DEVELOPER = "Grail Studio"
@@ -83,7 +85,7 @@ fun WelcomeScreen(state: Connectivity.State) {
 
     fun connect() {
         val url = Settings.normalize(address)
-        if (url == null) { error = "That isn't a web address"; return }
+        if (url == null) { error = tr("That isn't a web address"); return }
         busy = true; error = null
         scope.launch {
             val before = g.settings.serverUrl
@@ -99,7 +101,7 @@ fun WelcomeScreen(state: Connectivity.State) {
             busy = false
             g.connectivity.check()
             if (g.connectivity.state.value == Connectivity.State.Offline) {
-                error = "Can't reach $url. On the same network (or VPN) as the server?"
+                error = tr("Can't reach {0}. On the same network (or VPN) as the server?", url)
                 // Stay here: an address that never answered isn't a server yet.
                 g.settings.serverUrl = before
                 g.connectivity.setSignedIn(null)
@@ -117,7 +119,7 @@ fun WelcomeScreen(state: Connectivity.State) {
             } catch (e: ApiException) {
                 error = e.message
             } catch (e: Exception) {
-                error = "Can't reach the server: ${e.message}"
+                error = tr("Can't reach the server: {0}", e.message)
             } finally {
                 busy = false
             }
@@ -133,31 +135,31 @@ fun WelcomeScreen(state: Connectivity.State) {
         Cassette(busy, 0.3f, Modifier.fillMaxWidth(0.8f))
         Text("Grail", style = MaterialTheme.typography.displaySmall)
         if (askAddress) {
-            Text("Your music, on your own server. Where is it?", style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Your music, on your own server. Where is it?"), style = MaterialTheme.typography.bodyMedium)
             OutlinedTextField(
                 address, { address = it }, Modifier.fillMaxWidth(),
-                label = { Text("Server address") }, placeholder = { Text("music.example.org or http://192.168.1.10:8088") },
+                label = { Text(tr("Server address")) }, placeholder = { Text("music.example.org or http://192.168.1.10:8088") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { connect() }),
             )
-            Button(onClick = ::connect, enabled = !busy && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Connect") }
+            Button(onClick = ::connect, enabled = !busy && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(tr("Connect")) }
         } else {
             Text(g.settings.serverUrl ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true)
+            OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text(tr("Username")) }, singleLine = true)
             OutlinedTextField(
-                password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true,
+                password, { password = it }, Modifier.fillMaxWidth(), label = { Text(tr("Password")) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { signIn() }),
             )
             Button(onClick = ::signIn, enabled = !busy && username.isNotBlank() && password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                Text("Sign in")
+                Text(tr("Sign in"))
             }
             TextButton(onClick = {
                 g.settings.serverUrl = null
                 g.connectivity.setSignedIn(null)
-            }) { Text("Another server") }
+            }) { Text(tr("Another server")) }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = Grail.Pink) }
@@ -182,82 +184,99 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
-        ScreenTitle("Settings")
+        ScreenTitle(tr("Settings"))
 
-        Group("Server") {
-            Line(g.settings.serverUrl ?: "Not set", when (state) {
-                Connectivity.State.Online -> "Connected" + (user?.let { " as ${it.username}" } ?: "")
-                Connectivity.State.Offline -> "Not reachable: playing what is saved on this phone"
-                Connectivity.State.SignedOut -> "Signed out"
-                Connectivity.State.Checking -> "Checking…"
-                Connectivity.State.NotConfigured -> "No server"
+        Group(tr("Server")) {
+            Line(g.settings.serverUrl ?: tr("Not set"), when (state) {
+                Connectivity.State.Online -> tr("Connected") + (user?.let { " as ${it.username}" } ?: "")
+                Connectivity.State.Offline -> tr("Not reachable: playing what is saved on this phone")
+                Connectivity.State.SignedOut -> tr("Signed out")
+                Connectivity.State.Checking -> tr("Checking…")
+                Connectivity.State.NotConfigured -> tr("No server")
             })
             note?.let { Text(it, color = Grail.Pink, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     scope.launch {
                         g.connectivity.check()
-                        runCatching { g.library.sync() }.onFailure { g.player.say(it.message ?: "Couldn't sync") }
+                        runCatching { g.library.sync() }.onFailure { g.player.say(it.message ?: tr("Couldn't sync")) }
                         runCatching { g.playlists.sync() }
                     }
-                }, enabled = !syncing) { Text(if (syncing) "Syncing…" else "Sync now") }
-                OutlinedButton(onClick = { confirmSignOut = true }) { Text("Sign out") }
+                }, enabled = !syncing) { Text(if (syncing) tr("Syncing…") else tr("Sync now")) }
+                OutlinedButton(onClick = { confirmSignOut = true }) { Text(tr("Sign out")) }
             }
         }
 
         if (state == Connectivity.State.Online && user?.isAdmin == true) {
-            Group("Server admin") {
-                Link("Open server admin", "Sources, the Soulseek account, settings, people") { onAdmin() }
+            Group(tr("Server admin")) {
+                Link(tr("Open server admin"), tr("Sources, the Soulseek account, settings, people")) { onAdmin() }
             }
         }
 
-        Group("Theme") {
+        Group(tr("Theme")) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("System", "Light", "Dark").forEach { t ->
-                    FilterChip(theme.equals(t, ignoreCase = true), { onTheme(t.lowercase()) }, label = { Text(t) })
+                    FilterChip(theme.equals(t, ignoreCase = true), { onTheme(t.lowercase()) }, label = { Text(tr(t)) })
                 }
             }
         }
 
-        Group("On this phone") {
-            Line("${saved.size} tracks saved", formatBytes(saved.values.sum()))
-            TextButton(onClick = { confirmRemove = true }, enabled = saved.isNotEmpty()) { Text("Remove all") }
+        Group(tr("Language")) {
+            val activity = LocalContext.current as? android.app.Activity
+            var picked by remember { mutableStateOf(I18n.choice) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf(I18n.Language("", tr("As the phone"))) + I18n.languages).forEach { l ->
+                    FilterChip(picked == l.code, {
+                        if (picked != l.code) {
+                            picked = l.code
+                            I18n.choice = l.code
+                            // Every screen is drawn again in the new language.
+                            activity?.recreate()
+                        }
+                    }, label = { Text(l.name) })
+                }
+            }
+        }
+
+        Group(tr("On this phone")) {
+            Line(tr("{0} tracks saved", saved.size), formatBytes(saved.values.sum()))
+            TextButton(onClick = { confirmRemove = true }, enabled = saved.isNotEmpty()) { Text(tr("Remove all")) }
         }
 
         if (state == Connectivity.State.Online) AddMusic()
 
-        Group("Updates") {
-            Line("Grail ${g.updates.currentVersion} (${BuildConfig.VERSION_CODE})", "From github.com/${g.updates.repo}")
+        Group(tr("Updates")) {
+            Line(tr("Grail {0} ({1})", g.updates.currentVersion, BuildConfig.VERSION_CODE), tr("From github.com/{0}", g.updates.repo))
             when (val u = update) {
                 is Updates.State.Available -> {
-                    Text("Version ${u.release.version} is out.", color = Grail.Pink)
+                    Text(tr("Version {0} is out.", u.release.version), color = Grail.Pink)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { scope.launch { g.updates.install(u.release) } }) { Text("Install") }
-                        TextButton(onClick = { g.updates.skip(u.release) }) { Text("Skip") }
+                        Button(onClick = { scope.launch { g.updates.install(u.release) } }) { Text(tr("Install")) }
+                        TextButton(onClick = { g.updates.skip(u.release) }) { Text(tr("Skip")) }
                     }
                 }
                 is Updates.State.Downloading -> LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth())
                 is Updates.State.Failed -> Text(u.message, color = Grail.Pink)
                 Updates.State.Idle -> OutlinedButton(onClick = {
-                    scope.launch { if (g.updates.check(force = true) == null) g.player.say("You have the latest version") }
-                }) { Text("Check for updates") }
+                    scope.launch { if (g.updates.check(force = true) == null) g.player.say(tr("You have the latest version")) }
+                }) { Text(tr("Check for updates")) }
             }
         }
 
-        Group("About") {
+        Group(tr("About")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Line("Made by ${About.DEVELOPER}", "Grail is free and open source.")
+                Line(tr("Made by {0}", About.DEVELOPER), tr("Grail is free and open source."))
                 Spacer(Modifier.width(10.dp))
                 UkraineFlag()
             }
-            Line("Why “Grail”?", About.WHY)
-            Link("Write to us", About.EMAIL) {
+            Line(tr("Why “Grail”?"), About.WHY)
+            Link(tr("Write to us"), About.EMAIL) {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${About.EMAIL}?subject=Grail")))
                 }
             }
-            Link("Buy me a coffee", "buymeacoffee.com/grailstudio") { open(About.COFFEE) }
-            Link("Source code", About.source.removePrefix("https://")) { open(About.source) }
+            Link(tr("Buy me a coffee"), "buymeacoffee.com/grailstudio") { open(About.COFFEE) }
+            Link(tr("Source code"), About.source.removePrefix("https://")) { open(About.source) }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -265,17 +284,17 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove all saved music?") },
-            text = { Text("It stays on your server; only this phone's copies go.") },
-            confirmButton = { TextButton(onClick = { confirmRemove = false; g.saves.removeAll() }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+            title = { Text(tr("Remove all saved music?")) },
+            text = { Text(tr("It stays on your server; only this phone's copies go.")) },
+            confirmButton = { TextButton(onClick = { confirmRemove = false; g.saves.removeAll() }) { Text(tr("Remove")) } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(tr("Cancel")) } },
         )
     }
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out?") },
-            text = { Text("Music saved on this phone stays until you remove it.") },
+            title = { Text(tr("Sign out?")) },
+            text = { Text(tr("Music saved on this phone stays until you remove it.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false
@@ -284,9 +303,9 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
                         g.forgetServerData()
                         g.connectivity.setSignedIn(null)
                     }
-                }) { Text("Sign out") }
+                }) { Text(tr("Sign out")) }
             },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -304,23 +323,23 @@ private fun AddMusic() {
         if (uri != null) g.uploads.sendFolder(uri)
     }
     LaunchedEffect(Unit) { g.uploads.refresh() }
-    Group("Add music") {
+    Group(tr("Add music")) {
         Text(
-            "Music files or whole folders from this phone go to your server. Grail tags them and files them into the library.",
+            tr("Music files or whole folders from this phone go to your server. Grail tags them and files them into the library."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-            OutlinedButton(onClick = { files.launch(arrayOf("audio/*", "application/octet-stream")) }, enabled = !progress.sending) { Text("Choose files") }
-            OutlinedButton(onClick = { folder.launch(null) }, enabled = !progress.sending) { Text("Choose a folder") }
+            OutlinedButton(onClick = { files.launch(arrayOf("audio/*", "application/octet-stream")) }, enabled = !progress.sending) { Text(tr("Choose files")) }
+            OutlinedButton(onClick = { folder.launch(null) }, enabled = !progress.sending) { Text(tr("Choose a folder")) }
         }
         if (progress.sending) {
             Text(
-                "Sending ${minOf(progress.done + progress.failed + 1, progress.total)} of ${progress.total} · " +
+                tr("Sending {0} of {1} · ", minOf(progress.done + progress.failed + 1, progress.total), progress.total) +
                     "${formatBytes(progress.bytesSent)} of ${formatBytes(progress.bytesTotal)}",
                 style = MaterialTheme.typography.bodySmall,
             )
             LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-            Text("Keep Grail open while it sends.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("Keep Grail open while it sends."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         progress.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         status?.current?.let { Text("Filing: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }

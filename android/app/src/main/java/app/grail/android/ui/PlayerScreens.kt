@@ -59,6 +59,7 @@ import app.grail.android.GrailApp
 import app.grail.android.core.Speaker
 import app.grail.android.core.formatTime
 import kotlinx.coroutines.launch
+import app.grail.android.core.tr
 
 /** The small deck above the tabs: the tape playing, play/pause, next. Tap to open Now Playing. */
 @Composable
@@ -82,15 +83,15 @@ fun MiniPlayer(onOpen: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(t.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    st.remote?.let { "On $it" } ?: t.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    st.remote?.let { tr("On {0}", it) } ?: t.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (st.remote != null) Grail.Pink else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = g.player::toggle) {
-                Icon(if (st.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (st.isPlaying) "Pause" else "Play")
+                Icon(if (st.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (st.isPlaying) tr("Pause") else tr("Play"))
             }
-            IconButton(onClick = g.player::next) { Icon(Icons.Filled.SkipNext, "Next") }
+            IconButton(onClick = g.player::next) { Icon(Icons.Filled.SkipNext, tr("Next")) }
         }
         if (clock.duration > 0) {
             LinearProgressIndicator(
@@ -121,7 +122,7 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                     Cassette(st.isPlaying, if (clock.duration > 0) (clock.position / clock.duration).toFloat() else 0f, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
                     if (t == null) {
-                        Text("Nothing playing", style = MaterialTheme.typography.titleLarge)
+                        Text(tr("Nothing playing"), style = MaterialTheme.typography.titleLarge)
                         return@Column
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,10 +140,10 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                             )
                         }
                         IconButton(onClick = {
-                            scope.launch { runCatching { g.library.toggleLike(t) }.onFailure { g.player.say("Liking needs the server") } }
+                            scope.launch { runCatching { g.library.toggleLike(t) }.onFailure { g.player.say(tr("Liking needs the server")) } }
                         }) {
                             val liked = t.id in snap.liked
-                            Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (liked) "Unlike" else "Like", tint = Grail.Pink)
+                            Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (liked) tr("Unlike") else tr("Like"), tint = Grail.Pink)
                         }
                     }
                     Slider(
@@ -162,25 +163,25 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = g.player::toggleShuffle) {
-                            Icon(Icons.Filled.Shuffle, "Shuffle", tint = if (st.shuffle) Grail.Pink else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Filled.Shuffle, tr("Shuffle"), tint = if (st.shuffle) Grail.Pink else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = g.player::previous) { Icon(Icons.Filled.SkipPrevious, "Previous", Modifier.size(32.dp)) }
+                        IconButton(onClick = g.player::previous) { Icon(Icons.Filled.SkipPrevious, tr("Previous"), Modifier.size(32.dp)) }
                         Key(onClick = g.player::toggle, size = 68.dp) {
                             Icon(
                                 if (st.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                if (st.isPlaying) "Pause" else "Play", tint = Grail.Ink, modifier = Modifier.size(36.dp),
+                                if (st.isPlaying) tr("Pause") else tr("Play"), tint = Grail.Ink, modifier = Modifier.size(36.dp),
                             )
                         }
-                        IconButton(onClick = g.player::next) { Icon(Icons.Filled.SkipNext, "Next", Modifier.size(32.dp)) }
+                        IconButton(onClick = g.player::next) { Icon(Icons.Filled.SkipNext, tr("Next"), Modifier.size(32.dp)) }
                         IconButton(onClick = g.player::cycleRepeat, enabled = st.remote == null) {
                             Icon(
-                                if (st.repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Repeat",
+                                if (st.repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, tr("Repeat"),
                                 tint = if (st.repeat != Player.REPEAT_MODE_OFF) Grail.Pink else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     if (st.remote != null) {
-                        Text("Playing on ${st.remote}", color = Grail.Pink)
+                        Text(tr("Playing on {0}", st.remote), color = Grail.Pink)
                         Slider(
                             value = st.volume.toFloat(),
                             onValueChange = { g.player.setRemoteVolume(it.toDouble()) },
@@ -189,13 +190,13 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                     }
                     TextButton(onClick = { speakers = true }) {
                         Icon(Icons.Filled.Speaker, null); Spacer(Modifier.width(6.dp))
-                        Text(if (st.remote != null) "Speakers · ${st.remote}" else "Play on a speaker")
+                        Text(if (st.remote != null) tr("Speakers · {0}", st.remote) else tr("Play on a speaker"))
                     }
                 }
             }
             if (st.upNext.isNotEmpty()) {
                 item {
-                    Text("Up next", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
+                    Text(tr("Up next"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
                 }
                 itemsIndexed(st.upNext, key = { i, q -> "n$i-${q.id}" }) { i, q ->
                     val index = st.index + 1 + i
@@ -209,7 +210,7 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                             Text(q.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(q.artist, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { g.player.removeAt(index) }) { Icon(Icons.Filled.Close, "Remove") }
+                        IconButton(onClick = { g.player.removeAt(index) }) { Icon(Icons.Filled.Close, tr("Remove")) }
                     }
                 }
             }
@@ -229,11 +230,11 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<Speaker?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        runCatching { g.api.speakers() }.onSuccess { list = it }.onFailure { error = it.message ?: "Speakers need the server" }
+        runCatching { g.api.speakers() }.onSuccess { list = it }.onFailure { error = it.message ?: tr("Speakers need the server") }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Play on") },
+        title = { Text(tr("Play on")) },
         text = {
             Column {
                 Row(
@@ -241,12 +242,12 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Filled.PhoneAndroid, null); Spacer(Modifier.width(10.dp))
-                    Text("This phone", color = if (st.remote == null) Grail.Pink else MaterialTheme.colorScheme.onSurface)
+                    Text(tr("This phone"), color = if (st.remote == null) Grail.Pink else MaterialTheme.colorScheme.onSurface)
                 }
                 when {
                     error != null -> Text(error!!, style = MaterialTheme.typography.bodySmall)
                     list == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    list!!.isEmpty() -> Text("No speakers on your server.", style = MaterialTheme.typography.bodySmall)
+                    list!!.isEmpty() -> Text(tr("No speakers on your server."), style = MaterialTheme.typography.bodySmall)
                 }
                 list?.forEach { s ->
                     Row(
@@ -260,8 +261,8 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
                         Column {
                             Text(s.name.ifEmpty { s.id }, color = if (st.remote == s.name) Grail.Pink else MaterialTheme.colorScheme.onSurface)
                             val note = when {
-                                !s.online -> "Offline"
-                                s.busyWith != null -> "${s.busyWith} is listening"
+                                !s.online -> tr("Offline")
+                                s.busyWith != null -> tr("{0} is listening", s.busyWith)
                                 else -> null
                             }
                             note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -270,17 +271,17 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
     busy?.let { s ->
         AlertDialog(
             onDismissRequest = { busy = null },
-            title = { Text("${s.busyWith} is listening on ${s.name}") },
-            text = { Text("Play your music there instead? Their music stops.", textAlign = TextAlign.Start) },
+            title = { Text(tr("{0} is listening on {1}", s.busyWith, s.name)) },
+            text = { Text(tr("Play your music there instead? Their music stops."), textAlign = TextAlign.Start) },
             confirmButton = {
-                TextButton(onClick = { busy = null; onDismiss(); scope.launch { g.player.playOn(s, take = true) } }) { Text("Play anyway") }
+                TextButton(onClick = { busy = null; onDismiss(); scope.launch { g.player.playOn(s, take = true) } }) { Text(tr("Play anyway")) }
             },
-            dismissButton = { TextButton(onClick = { busy = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { busy = null }) { Text(tr("Cancel")) } },
         )
     }
 }

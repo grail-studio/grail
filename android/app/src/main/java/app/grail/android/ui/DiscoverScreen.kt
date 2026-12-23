@@ -53,6 +53,7 @@ import app.grail.android.GrailApp
 import app.grail.android.core.CatalogAlbum
 import app.grail.android.core.CatalogTrack
 import app.grail.android.core.GetJob
+import app.grail.android.core.tr
 
 /** A mood's colour, as on the web. */
 private fun moodColor(id: String): Color = when (id) {
@@ -74,9 +75,9 @@ private fun BlockedBanner(isAdmin: Boolean, onAdmin: () -> Unit) {
             .border(2.dp, Grail.Ink, RoundedCornerShape(12.dp))
             .padding(12.dp),
     ) {
-        Text("Looks like what you're looking for is blocked here.", color = Grail.Ink, fontWeight = FontWeight.SemiBold)
+        Text(tr("Looks like what you're looking for is blocked here."), color = Grail.Ink, fontWeight = FontWeight.SemiBold)
         if (isAdmin) Text(
-            "Blocked countries are in Server admin →",
+            tr("Blocked countries are in Server admin →"),
             color = Grail.Ink,
             style = MaterialTheme.typography.bodySmall,
             textDecoration = TextDecoration.Underline,
@@ -102,21 +103,21 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
     var openMood by rememberSaveable { mutableStateOf<String?>(null) }
     var savedMood by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val actions = nav.actions({ g.player.say("Add it to a playlist from Tracks") })
+    val actions = nav.actions({ g.player.say(tr("Add it to a playlist from Tracks")) })
     LaunchedEffect(Unit) { runCatching { g.api.moods() }.onSuccess { moods = it } }
     var q by rememberSaveable { mutableStateOf(results.query) }
     LaunchedEffect(Unit) { g.discover.refreshQueue() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-        item { ScreenTitle("Discover") { onSettings() } }
-        item { SearchField(q, { q = it; g.discover.search(it) }, "Artists, albums, songs") }
+        item { ScreenTitle(tr("Discover")) { onSettings() } }
+        item { SearchField(q, { q = it; g.discover.search(it) }, tr("Artists, albums, songs")) }
         if (results.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
-        results.error?.let { e -> item { Empty("Can't search", e) } }
+        results.error?.let { e -> item { Empty(tr("Can't search"), e) } }
         if (results.query.length >= 2 && results.blocked) item { BlockedBanner(user?.isAdmin == true, nav.admin) }
 
         if (results.query.length < 2) {
             val active = queue.filter { it.isActive }
             if (active.isNotEmpty()) {
-                item { Section("Getting") }
+                item { Section(tr("Getting")) }
                 items(active, key = { "q${it.id}" }) { d ->
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Text(listOfNotNull(d.artist, d.title).joinToString(" — "), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -128,7 +129,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                 }
             }
             if (moods.isNotEmpty()) {
-                item { Section("Moods") }
+                item { Section(tr("Moods")) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(moods, key = { "mood${it.id}" }) { m ->
@@ -158,12 +159,12 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                                         runCatching {
                                             val id = g.playlists.create("${m.title} mood")
                                             g.playlists.add(list.map { it.id }, id)
-                                        }.onFailure { savedMood = null; g.player.say(it.message ?: "Couldn't save the playlist") }
+                                        }.onFailure { savedMood = null; g.player.say(it.message ?: tr("Couldn't save the playlist")) }
                                     }
                                 },
                                 enabled = savedMood != m.id,
                                 modifier = Modifier.padding(horizontal = 8.dp),
-                            ) { Text(if (savedMood == m.id) "Saved as a playlist" else "Save as playlist") }
+                            ) { Text(if (savedMood == m.id) tr("Saved as a playlist") else tr("Save as playlist")) }
                         }
                         itemsIndexed(list, key = { _, t -> "m${m.id}${t.id}" }) { i, t ->
                             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(list, i) }
@@ -173,7 +174,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
             }
             val recent = snap.tracks.sortedByDescending { it.added ?: 0.0 }.take(12)
             if (recent.isNotEmpty()) {
-                item { Section("Recently added") }
+                item { Section(tr("Recently added")) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                         items(recent, key = { it.id }) { t ->
@@ -186,12 +187,12 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                     }
                 }
             }
-            item { Empty("Find anything", "Search the whole catalog. Tap ↓ and Grail gets the best copy into your library.") }
+            item { Empty(tr("Find anything"), tr("Search the whole catalog. Tap ↓ and Grail gets the best copy into your library.")) }
             return@LazyColumn
         }
 
         if (results.artists.isNotEmpty()) {
-            item { Section("Artists") }
+            item { Section(tr("Artists")) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                     items(results.artists, key = { "ar${it.name}" }) { a ->
@@ -207,11 +208,11 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
             }
         }
         if (results.albums.isNotEmpty()) {
-            item { Section("Albums") }
+            item { Section(tr("Albums")) }
             items(results.albums, key = { it.key }) { a -> CatalogAlbumRow(a, jobs[a.key]) }
         }
         if (results.tracks.isNotEmpty()) {
-            item { Section("Songs") }
+            item { Section(tr("Songs")) }
             items(results.tracks, key = { it.key }) { t -> CatalogTrackRow(t, jobs[t.key]) }
         }
     }
@@ -237,7 +238,7 @@ private fun CatalogTrackRow(t: CatalogTrack, job: GetJob?) {
             )
         }
         when {
-            have != null -> IconButton(onClick = { g.player.play(listOf(have)) }) { Icon(Icons.Filled.PlayArrow, "Play") }
+            have != null -> IconButton(onClick = { g.player.play(listOf(have)) }) { Icon(Icons.Filled.PlayArrow, tr("Play")) }
             else -> GetButton(job) { g.discover.get(t) }
         }
     }
@@ -265,8 +266,8 @@ private fun CatalogAlbumRow(a: CatalogAlbum, job: GetJob?) {
 private fun GetButton(job: GetJob?, onGet: () -> Unit) {
     when {
         job == null || job.status in setOf("not_found", "failed", "blocked") ->
-            IconButton(onClick = onGet) { Icon(Icons.Filled.Download, "Get") }
+            IconButton(onClick = onGet) { Icon(Icons.Filled.Download, tr("Get")) }
         !job.isDone -> CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
-        else -> Icon(Icons.Filled.Check, "Getting", tint = Grail.Pink, modifier = Modifier.padding(12.dp))
+        else -> Icon(Icons.Filled.Check, tr("Getting"), tint = Grail.Pink, modifier = Modifier.padding(12.dp))
     }
 }

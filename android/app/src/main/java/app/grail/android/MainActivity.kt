@@ -75,6 +75,7 @@ import app.grail.android.ui.PlaylistsScreen
 import app.grail.android.ui.SettingsScreen
 import app.grail.android.ui.TracksScreen
 import app.grail.android.ui.WelcomeScreen
+import app.grail.android.core.tr
 
 @UnstableApi
 class MainActivity : ComponentActivity() {
@@ -102,12 +103,13 @@ class MainActivity : ComponentActivity() {
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
-private val tabs = listOf(
-    Tab("discover", "Discover", Icons.Filled.Explore),
-    Tab("tracks", "Tracks", Icons.Filled.MusicNote),
-    Tab("playlists", "Playlists", Icons.AutoMirrored.Filled.QueueMusic),
-    Tab("albums", "Albums", Icons.Filled.Album),
-    Tab("artists", "Artists", Icons.Filled.Mic),
+// A getter: the labels follow the language picked in Settings.
+private val tabs: List<Tab> get() = listOf(
+    Tab("discover", tr("Discover"), Icons.Filled.Explore),
+    Tab("tracks", tr("Tracks"), Icons.Filled.MusicNote),
+    Tab("playlists", tr("Playlists"), Icons.AutoMirrored.Filled.QueueMusic),
+    Tab("albums", tr("Albums"), Icons.Filled.Album),
+    Tab("artists", tr("Artists"), Icons.Filled.Mic),
 )
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -134,7 +136,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     LaunchedEffect(discoverMessage) { discoverMessage?.let { snackbar.showSnackbar(it); g.discover.clearMessage() } }
     LaunchedEffect(update) {
         (update as? Updates.State.Available)?.let { u ->
-            val r = snackbar.showSnackbar("Grail ${u.release.version} is out", actionLabel = "Settings", withDismissAction = true)
+            val r = snackbar.showSnackbar(tr("Grail {0} is out", u.release.version), actionLabel = tr("Settings"), withDismissAction = true)
             if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) nav.navigate("settings")
         }
     }
@@ -147,7 +149,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         admin = { nav.navigate("admin") },
     )
     val settingsButton: @Composable () -> Unit = {
-        IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, "Settings") }
+        IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, tr("Settings")) }
     }
     val isTab = tabs.any { it.route == route }
 
@@ -158,13 +160,13 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
             Column(Modifier.statusBarsPadding()) {
                 if (state == Connectivity.State.Offline) {
                     Text(
-                        "Offline: playing what's saved on this phone",
+                        tr("Offline: playing what's saved on this phone"),
                         Modifier.fillMaxWidth().background(Grail.Yellow).padding(horizontal = 16.dp, vertical = 4.dp),
                         color = Grail.Ink, style = MaterialTheme.typography.labelMedium,
                     )
                 }
                 if (!isTab && route != null) {
-                    IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) }
                 }
             }
         },

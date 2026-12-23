@@ -120,11 +120,11 @@ struct TrackRow: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if downloads.isSaved(track.id) {
                 Button(role: .destructive) { downloads.remove([track.id]) } label: {
-                    Label("Remove from phone", systemImage: "iphone.slash")
+                    Label(L("Remove from phone"), systemImage: "iphone.slash")
                 }
             } else if connectivity.isOnline && track.isPlayableOnDevice {
                 Button { downloads.save([track]) } label: {
-                    Label("Save", systemImage: "arrow.down.circle")
+                    Label(L("Save"), systemImage: "arrow.down.circle")
                 }
                 .tint(.accentColor)
             }
@@ -132,7 +132,7 @@ struct TrackRow: View {
         .swipeActions(edge: .leading) {
             if playable {
                 Button { player.playNext(track) } label: {
-                    Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                    Label(L("Play next"), systemImage: "text.line.first.and.arrowtriangle.forward")
                 }
                 .tint(.indigo)
             }
@@ -152,38 +152,38 @@ struct TrackMenu: View {
 
     var body: some View {
         if player.canPlay(track) {
-            Button { player.playNext(track) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
-            Button { player.enqueue([track]) } label: { Label("Add to queue", systemImage: "text.append") }
+            Button { player.playNext(track) } label: { Label(L("Play next"), systemImage: "text.line.first.and.arrowtriangle.forward") }
+            Button { player.enqueue([track]) } label: { Label(L("Add to queue"), systemImage: "text.append") }
             if connectivity.isOnline {
                 Button { router.go(.similar(track.id)) } label: {
-                    Label("Similar tracks", systemImage: "sparkles")
+                    Label(L("Similar tracks"), systemImage: "sparkles")
                 }
             }
         }
         if downloads.isSaved(track.id) {
-            Button(role: .destructive) { downloads.remove([track.id]) } label: { Label("Remove from phone", systemImage: "trash") }
+            Button(role: .destructive) { downloads.remove([track.id]) } label: { Label(L("Remove from phone"), systemImage: "trash") }
         } else if connectivity.isOnline && track.isPlayableOnDevice {
-            Button { downloads.save([track]) } label: { Label("Save to phone", systemImage: "arrow.down.circle") }
+            Button { downloads.save([track]) } label: { Label(L("Save to phone"), systemImage: "arrow.down.circle") }
         }
         if connectivity.isOnline {
             Button {
                 Task { await library.toggleLike(track) }
             } label: {
                 library.isLiked(track.id)
-                    ? Label("Unlike", systemImage: "heart.slash")
-                    : Label("Like", systemImage: "heart")
+                    ? Label(L("Unlike"), systemImage: "heart.slash")
+                    : Label(L("Like"), systemImage: "heart")
             }
         }
         AddToPlaylistMenu(tracks: [track])
         Divider()
-        Button { router.go(.trackInfo(track.id)) } label: { Label("Track info", systemImage: "info.circle") }
-        Button { router.go(.album(track.albumKey)) } label: { Label("Go to album", systemImage: "square.stack") }
+        Button { router.go(.trackInfo(track.id)) } label: { Label(L("Track info"), systemImage: "info.circle") }
+        Button { router.go(.album(track.albumKey)) } label: { Label(L("Go to album"), systemImage: "square.stack") }
         GoToArtists(credit: track.artist, title: track.title, albumArtist: track.displayAlbumArtist)
         if let playlistID, connectivity.isOnline {
             Button(role: .destructive) {
                 Task { await playlists.remove(track.id, from: playlistID) }
             } label: {
-                Label("Remove from playlist", systemImage: "minus.circle")
+                Label(L("Remove from playlist"), systemImage: "minus.circle")
             }
         }
     }
@@ -230,22 +230,22 @@ struct PlayOrderMenu: View {
             Label(player.shuffleOn ? "Shuffle: on" : "Shuffle: off", systemImage: "shuffle")
         }
         if player.shuffleOn {
-            Button { player.reshuffle() } label: { Label("Shuffle again", systemImage: "arrow.triangle.2.circlepath") }
+            Button { player.reshuffle() } label: { Label(L("Shuffle again"), systemImage: "arrow.triangle.2.circlepath") }
         }
         if player.remote == nil {
             Picker(selection: $player.repeatMode) {
-                Label("Repeat off", systemImage: "repeat").tag(LocalPlayer.RepeatMode.off)
-                Label("Repeat queue", systemImage: "repeat").tag(LocalPlayer.RepeatMode.all)
-                Label("Repeat track", systemImage: "repeat.1").tag(LocalPlayer.RepeatMode.one)
+                Label(L("Repeat off"), systemImage: "repeat").tag(LocalPlayer.RepeatMode.off)
+                Label(L("Repeat queue"), systemImage: "repeat").tag(LocalPlayer.RepeatMode.all)
+                Label(L("Repeat track"), systemImage: "repeat.1").tag(LocalPlayer.RepeatMode.one)
             } label: {
-                Label("Repeat", systemImage: "repeat")
+                Label(L("Repeat"), systemImage: "repeat")
             }
             .pickerStyle(.inline)
         }
         if !player.upNext.isEmpty {
             Divider()
             Button(role: .destructive) { player.clearUpNext() } label: {
-                Label("Clear up next", systemImage: "text.badge.xmark")
+                Label(L("Clear up next"), systemImage: "text.badge.xmark")
             }
         }
     }
@@ -261,7 +261,7 @@ struct ShuffleButton: View {
         }
         .disabled(player.current == nil)
         .contextMenu { PlayOrderMenu() }
-        .accessibilityLabel(player.shuffleOn ? "Shuffle on" : "Shuffle off")
+        .accessibilityLabel(player.shuffleOn ? L("Shuffle on") : L("Shuffle off"))
     }
 }
 
@@ -279,9 +279,9 @@ struct RepeatButton: View {
 
     private var label: String {
         switch player.repeatMode {
-        case .off: return "Repeat off"
-        case .all: return "Repeat queue"
-        case .one: return "Repeat track"
+        case .off: return L("Repeat off")
+        case .all: return L("Repeat queue")
+        case .one: return L("Repeat track")
         }
     }
 }
@@ -304,14 +304,14 @@ struct RadioMenu: View {
             }
             if player.radio != nil {
                 Divider()
-                Button("Turn radio off", role: .destructive) { player.stopRadio() }
+                Button(L("Turn radio off"), role: .destructive) { player.stopRadio() }
             }
         } label: {
             Image(systemName: "dot.radiowaves.left.and.right")
                 .symbolEffect(.variableColor.iterative, isActive: player.radio != nil && player.isPlaying)
                 .modifier(RadioLook(plain: plain, on: player.radio != nil))
         }
-        .accessibilityLabel(player.radio == nil ? "Radio" : "Radio: \(player.radio!.title)")
+        .accessibilityLabel(player.radio == nil ? L("Radio") : "Radio: \(player.radio!.title)")
     }
 
     /// A speaker plays from the server: "on this phone" means nothing there.
@@ -404,8 +404,8 @@ extension View {
 /// "19 tracks · 1 h 51 min", with `formats` also " · FLAC".
 func tracksLine(_ tracks: [Track], formats: Bool = false) -> String {
     let minutes = Int(tracks.reduce(0) { $0 + $1.duration } / 60)
-    let length = minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min"
-    var parts: [String] = [tracks.count == 1 ? "1 track" : "\(tracks.count) tracks", length]
+    let length = minutes >= 60 ? L("{0} h {1} min", minutes / 60, minutes % 60) : "\(minutes) min"
+    var parts: [String] = [tracks.count == 1 ? L("1 track") : "\(tracks.count) tracks", length]
     if formats {
         let kinds: Set<String> = Set(tracks.map { $0.format.uppercased() })
         parts += kinds.filter { !$0.isEmpty }.sorted()
@@ -463,7 +463,7 @@ struct AlbumHero<Cover: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens the artist")
+        .accessibilityHint(L("Opens the artist"))
     }
 }
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Peers — Grail{% endblock %}
+{% block title %}{{ _("Peers — Grail") }}{% endblock %}
 {% block body_class %}page-peers{% endblock %}
 
 {% block content %}
@@ -15,14 +15,14 @@
 {% endfor %}
 
 <div class="slsk-offline-banner" hidden>
-  <span>Soulseek isn't connected, so peers can't be browsed or downloaded from.</span>
-  <a class="btn btn-primary btn-sm" href="/settings">Connect Soulseek</a>
+  <span>{{ _("Soulseek isn't connected, so peers can't be browsed or downloaded from.") }}</span>
+  <a class="btn btn-primary btn-sm" href="/settings">{{ _("Connect Soulseek") }}</a>
 </div>
 <script>
 fetch('/api/settings/sources').then(r => r.json()).then(d => {
   const off = d.sources && d.sources.soulseek === false;
   if (!(d.soulseek && d.soulseek.connected) || off) document.querySelectorAll('.slsk-offline-banner').forEach(b => {
-    if (off) b.querySelector('span').textContent = 'Soulseek is turned off in Settings.';
+    if (off) b.querySelector('span').textContent = tr('Soulseek is turned off in Settings.');
     b.hidden = false;
   });
 }).catch(() => {});
@@ -32,21 +32,21 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
   <!-- Page head: title + filter -->
   <div class="pr-head">
     <div>
-      <h1 class="pr-title">Peers</h1>
+      <h1 class="pr-title">{{ _("Peers") }}</h1>
       <div class="pr-subtitle">
-        <span>{{ online_peers|length }} online</span>
+        <span>{{ _('{0} online', online_peers|length) }}</span>
         <span class="pr-sub-dot">·</span>
-        <span>{{ offline_peers|length }} offline</span>
+        <span>{{ _('{0} offline', offline_peers|length) }}</span>
       </div>
     </div>
     <div class="pr-filter-wrap">
       <svg class="pr-filter-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-      <input class="pr-filter" id="prFilter" type="text" placeholder="Filter peers…" oninput="filterPeers()" autocomplete="off">
+      <input class="pr-filter" id="prFilter" type="text" placeholder="{{ _("Filter peers…") }}" oninput="filterPeers()" autocomplete="off">
     </div>
   </div>
 
   {% if not peers %}
-  <p class="pr-empty">No peer history yet — download some tracks via Soulseek first.</p>
+  <p class="pr-empty">{{ _("No peer history yet — download some tracks via Soulseek first.") }}</p>
   {% else %}
 
   <!-- ONLINE -->
@@ -59,7 +59,7 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
       <div class="pr-info">
         <div class="pr-name-row">
           <span class="pr-name">{{ p.username }}</span>
-          <span class="pr-badge online">● Online</span>
+          <span class="pr-badge online">{{ _("● Online") }}</span>
         </div>
         <div class="pr-sub">
           {% if p.last_seen_at %}<span data-ts="{{ p.last_seen_at }}" data-prefix="connected"></span>{% endif %}
@@ -75,7 +75,7 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
               {{ "%.1f"|format(p.avg_speed_kbps) }}<small>&nbsp;kB/s</small>
             {% endif %}
           </div>
-          <div class="pr-stat-lbl">avg speed</div>
+          <div class="pr-stat-lbl">{{ _("avg speed") }}</div>
         </div>
         {% endif %}
         <div class="pr-stat">
@@ -99,7 +99,7 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
       <div class="pr-info">
         <div class="pr-name-row">
           <span class="pr-name pr-name-offline">{{ p.username }}</span>
-          <span class="pr-badge offline">Offline</span>
+          <span class="pr-badge offline">{{ _("Offline") }}</span>
         </div>
         <div class="pr-sub">
           {% if p.last_seen_at %}<span data-ts="{{ p.last_seen_at }}" data-prefix="last seen"></span>{% endif %}
@@ -115,7 +115,7 @@ fetch('/api/settings/sources').then(r => r.json()).then(d => {
               {{ "%.1f"|format(p.avg_speed_kbps) }}<small>&nbsp;kB/s</small>
             {% endif %}
           </div>
-          <div class="pr-stat-lbl">avg speed</div>
+          <div class="pr-stat-lbl">{{ _("avg speed") }}</div>
         </div>
         {% endif %}
         <div class="pr-stat">
@@ -250,12 +250,12 @@ function _prReltime(ts, prefix) {
   const diff = Date.now() - new Date(ts).getTime();
   const mins = Math.floor(diff / 60000);
   let rel;
-  if (mins < 2) rel = 'just now';
-  else if (mins < 60) rel = mins + 'm ago';
+  if (mins < 2) rel = tr('just now');
+  else if (mins < 60) rel = mins + tr('m ago');
   else {
     const hrs = Math.floor(mins / 60);
-    if (hrs < 24) rel = hrs + 'h ago';
-    else rel = Math.floor(hrs / 24) + 'd ago';
+    if (hrs < 24) rel = hrs + tr('h ago');
+    else rel = Math.floor(hrs / 24) + tr('d ago');
   }
   return prefix + ' ' + rel;
 }

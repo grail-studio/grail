@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Add music — Grail{% endblock %}
+{% block title %}{{ _("Add music — Grail") }}{% endblock %}
 
 {% block content %}
 <style>
@@ -28,15 +28,15 @@
 </style>
 
 <div class="admin-page">
-  <h1>Add music</h1>
+  <h1>{{ _("Add music") }}</h1>
 
   <div class="admin-section">
     <div class="ib-drop" id="ib-drop">
-      <strong>Drop music files or folders here</strong>
-      Whole albums are welcome: Grail identifies each track, tags it, adds the cover and files it into the library.
+      <strong>{{ _("Drop music files or folders here") }}</strong>
+      {{ _("Whole albums are welcome: Grail identifies each track, tags it, adds the cover and files it into the library.") }}
       <div class="st-actions">
-        <button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById('ib-files').click()">Choose files</button>
-        <button class="btn btn-sm" type="button" onclick="document.getElementById('ib-folder').click()">Choose a folder</button>
+        <button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById('ib-files').click()">{{ _("Choose files") }}</button>
+        <button class="btn btn-sm" type="button" onclick="document.getElementById('ib-folder').click()">{{ _("Choose a folder") }}</button>
       </div>
       <input type="file" id="ib-files" multiple hidden
              accept=".mp3,.flac,.m4a,.aac,.alac,.ogg,.oga,.opus,.ape,.wv,.wav,.aiff,.aif,.webm,audio/*">
@@ -50,7 +50,7 @@
   </div>
 
   <div class="admin-section">
-    <h2>Recently</h2>
+    <h2>{{ _("Recently") }}</h2>
     <div class="ib-now" id="ib-now"></div>
     <ul class="ib-list" id="ib-log"></ul>
   </div>
@@ -96,8 +96,8 @@
   let busy = false;
   async function send(list) {
     list = list.filter(x => AUDIO.test(x.file.name));
-    if (!list.length) { alert('No music files there.'); return; }
-    if (busy) { alert('Still sending the last batch.'); return; }
+    if (!list.length) { alert(tr('No music files there.')); return; }
+    if (busy) { alert(tr('Still sending the last batch.')); return; }
     busy = true;
     const batch = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
     const total = list.reduce((n, x) => n + x.file.size, 0);
@@ -105,12 +105,12 @@
     let i = 0, ok = 0, failed = 0;
     const box = document.getElementById('ib-progress'), bar = document.getElementById('ib-bar'), up = document.getElementById('ib-up');
     box.hidden = false;
-    window.onbeforeunload = () => 'Music is still being sent.';
+    window.onbeforeunload = () => tr('Music is still being sent.');
     const show = () => {
       const sent = done.reduce((a, b) => a + b, 0);
       bar.style.width = (100 * sent / Math.max(total, 1)).toFixed(1) + '%';
-      up.textContent = `Sending ${ok + failed} of ${list.length} files · ${(sent / 1048576).toFixed(0)} of ${(total / 1048576).toFixed(0)} MB`
-        + (failed ? ` · ${failed} failed` : '');
+      up.textContent = `${tr('Sending {0} of {1} files · {2} of {3} MB', ok + failed, list.length, (sent / 1048576).toFixed(0), (total / 1048576).toFixed(0))}`
+        + (failed ? ` ${tr('· {0} failed', failed)}` : '');
     };
     const worker = async () => {
       while (i < list.length) {
@@ -124,7 +124,7 @@
     await Promise.all([worker(), worker()]);
     window.onbeforeunload = null;
     busy = false;
-    up.textContent = `Sent ${ok} file${ok === 1 ? '' : 's'}` + (failed ? `, ${failed} failed` : '') + '. Grail is filing them now; results show below.';
+    up.textContent = `${tr('Sent {0} files', ok)}` + (failed ? `${tr(', {0} failed', failed)}` : '') + '. ' + tr('Grail is filing them now; results show below.');
     fetch('/api/inbox/scan', {method: 'POST'});
     refresh();
   }
@@ -145,20 +145,20 @@
   }
 
   // ── what happened ──────────────────────────────────────────────────
-  const LABEL = {added: 'Added', duplicate: 'Already had', blocked: 'Not added', failed: 'Failed'};
+  const LABEL = {added: tr('Added'), duplicate: tr('Already had'), blocked: tr('Not added'), failed: tr('Failed')};
   async function refresh() {
     let st;
     try { st = await (await fetch('/api/inbox')).json(); } catch { return; }
     const now = document.getElementById('ib-now');
-    now.textContent = st.current ? `Filing ${st.current}` + (st.waiting > 1 ? ` · ${st.waiting - 1} more waiting` : '')
-                    : st.waiting ? `${st.waiting} file${st.waiting === 1 ? '' : 's'} arriving…` : '';
+    now.textContent = st.current ? `${tr('Filing {0}', st.current)}` + (st.waiting > 1 ? ` ${tr('· {0} more waiting', st.waiting - 1)}` : '')
+                    : st.waiting ? `${tr('{0} files arriving…', st.waiting)}` : '';
     if (st.folder) {
       const h = document.getElementById('ib-folder-help');
       h.hidden = false;
-      h.innerHTML = `Or copy music straight into the inbox folder on the server (<code>${esc(st.folder)}</code>; with Docker, the <code>inbox</code> folder next to <code>docker-compose.yml</code>). What can't be added is moved to its <code>_Not added</code> folder, never deleted.`;
+      h.innerHTML = `${tr('Or copy music straight into the inbox folder on the server (')}<code>${esc(st.folder)}</code>${tr('; with Docker, the')} <code>inbox</code> ${tr('folder next to')} <code>docker-compose.yml</code>${tr('). What can\'t be added is moved to its')} <code>_Not added</code> ${tr('folder, never deleted.')}`;
     }
     const log = document.getElementById('ib-log');
-    if (!st.log.length) { log.innerHTML = '<li class="ib-sub" style="display:block">Nothing yet.</li>'; return; }
+    if (!st.log.length) { log.innerHTML = '<li class="ib-sub" style="display:block">' + tr('Nothing yet.') + '</li>'; return; }
     log.innerHTML = st.log.map(e => {
       const what = e.title ? `${esc(e.artist)} — ${esc(e.title)}` : esc(e.file);
       const when = new Date(e.at * 1000).toLocaleString([], {dateStyle: 'short', timeStyle: 'short'});

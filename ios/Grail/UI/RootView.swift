@@ -17,19 +17,19 @@ struct RootView: View {
     var body: some View {
         TabView(selection: selection) {
             DiscoverView()
-                .tabItem { Label("Discover", systemImage: "sparkle.magnifyingglass") }
+                .tabItem { Label(L("Discover"), systemImage: "sparkle.magnifyingglass") }
                 .tag(AppTab.discover)
             TracksView()
-                .tabItem { Label("Tracks", systemImage: "music.note") }
+                .tabItem { Label(L("Tracks"), systemImage: "music.note") }
                 .tag(AppTab.tracks)
             PlaylistsView()
-                .tabItem { Label("Playlists", systemImage: "music.note.list") }
+                .tabItem { Label(L("Playlists"), systemImage: "music.note.list") }
                 .tag(AppTab.playlists)
             AlbumsView()
-                .tabItem { Label("Albums", systemImage: "square.stack") }
+                .tabItem { Label(L("Albums"), systemImage: "square.stack") }
                 .tag(AppTab.albums)
             ArtistsView()
-                .tabItem { Label("Artists", systemImage: "music.mic") }
+                .tabItem { Label(L("Artists"), systemImage: "music.mic") }
                 .tag(AppTab.artists)
         }
         // The bottom of the screen is a cassette recorder: the playing tape in
@@ -164,13 +164,13 @@ struct ConnectionBadge: View {
                 ProgressView().controlSize(.small)
             case .offline:
                 Image(systemName: "icloud.slash").foregroundStyle(.orange)
-                    .accessibilityLabel("Offline")
+                    .accessibilityLabel(L("Offline"))
             case .signedOut:
                 Image(systemName: "person.crop.circle.badge.exclamationmark").foregroundStyle(.orange)
-                    .accessibilityLabel("Sign in")
+                    .accessibilityLabel(L("Sign in"))
             case .notConfigured:
                 Image(systemName: "exclamationmark.icloud").foregroundStyle(.orange)
-                    .accessibilityLabel("Set up")
+                    .accessibilityLabel(L("Set up"))
             }
             }
             .grailChip()
@@ -204,11 +204,11 @@ struct RecorderDeck: View {
     @State private var showFull = false
 
     private static let keys: [(tab: AppTab, title: String, icon: String)] = [
-        (.discover, "Discover", "magnifyingglass"),
-        (.tracks, "Tracks", "music.note"),
-        (.playlists, "Playlists", "music.note.list"),
-        (.albums, "Albums", "square.stack"),
-        (.artists, "Artists", "music.mic"),
+        (.discover, L("Discover"), "magnifyingglass"),
+        (.tracks, L("Tracks"), "music.note"),
+        (.playlists, L("Playlists"), "music.note.list"),
+        (.albums, L("Albums"), "square.stack"),
+        (.artists, L("Artists"), "music.mic"),
     ]
 
     var body: some View {
@@ -220,7 +220,7 @@ struct RecorderDeck: View {
                         .contentShape(Rectangle())
                         .onTapGesture { showFull = true }
                         .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel("Now playing: \(track.displayTitle)")
+                        .accessibilityLabel(L("Now playing: {0}", track.displayTitle))
                     transport
                 }
                 .frame(height: 56)
@@ -259,7 +259,7 @@ struct RecorderDeck: View {
         HStack(spacing: 4) {
             RoundKey(icon: "backward.end.fill", label: "Previous") { player.previous() }
             RoundKey(icon: player.isPlaying ? "pause.fill" : "play.fill",
-                     label: player.isPlaying ? "Pause" : "Play", fill: .grailPink) { player.toggle() }
+                     label: player.isPlaying ? L("Pause") : L("Play"), fill: .grailPink) { player.toggle() }
             RoundKey(icon: "forward.end.fill", label: "Next") { player.next() }
         }
         .frame(width: 88)
@@ -364,7 +364,7 @@ private struct RecorderBay: View {
             if speaker != nil {
                 // Playing on a speaker: its icon by the time (the name is in Now Playing).
                 Image(systemName: "hifispeaker.fill").font(.system(size: 8))
-                    .accessibilityLabel("On \(speaker ?? "a speaker")")
+                    .accessibilityLabel(L("On {0}", speaker ?? L("a speaker")))
             }
             BayTime()
         }

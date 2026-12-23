@@ -30,7 +30,7 @@ async function doSearch() {
   const album  = document.getElementById('q-album').value.trim();
 
   if (!track && !artist && !album) {
-    showToast('Enter at least one search term', 'error');
+    showToast(tr('Enter at least one search term'), 'error');
     return;
   }
 
@@ -63,7 +63,7 @@ async function doSearch() {
     renderResults(results);
   } catch (err) {
     if (err.name === 'AbortError') return;
-    showToast('Search failed: ' + err.message, 'error');
+    showToast(tr('Search failed: ') + err.message, 'error');
     showLoading(false);
   }
 }
@@ -176,7 +176,7 @@ async function showArtistPage(artistName) {
     if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
     renderArtistPage(data);
   } catch (err) {
-    document.getElementById('artist-page-header').innerHTML = `<p class="error-msg">Failed to load: ${escHtml(err.message)}</p>`;
+    document.getElementById('artist-page-header').innerHTML = `<p class="error-msg">${tr('Failed to load: {0}', escHtml(err.message))}</p>`;
   }
 }
 
@@ -199,7 +199,7 @@ function renderArtistPage(data) {
 
   const tracksEl = document.getElementById('artist-page-tracks');
   if (data.top_tracks && data.top_tracks.length) {
-    tracksEl.innerHTML = `<h3>Top Tracks</h3>` +
+    tracksEl.innerHTML = `<h3>${tr('Top Tracks')}</h3>` +
       data.top_tracks.map((t, i) => `
         <div class="artist-track-row">
           <span class="artist-track-num">${i + 1}</span>
@@ -208,7 +208,7 @@ function renderArtistPage(data) {
           ${previewBtnHtml(t.artist, t.title)}
           <button class="btn btn-sm btn-ghost"
             onclick="searchFromArtist(${escAttr(JSON.stringify({artist: t.artist, title: t.title, duration: t.duration}))})">
-            Search Soulseek
+            ${tr('Search Soulseek')}
           </button>
         </div>`).join('');
   }
@@ -217,21 +217,21 @@ function renderArtistPage(data) {
   const artistName = (data.info || {}).name || '';
   if (data.top_albums && data.top_albums.length) {
     _albumStore = data.top_albums.map(a => ({ artist: artistName, album: a.name }));
-    albumsEl.innerHTML = `<h3>Top Albums</h3><div class="artist-albums-grid">` +
+    albumsEl.innerHTML = `<h3>${tr('Top Albums')}</h3><div class="artist-albums-grid">` +
       data.top_albums.map((a, i) => `
         <div class="artist-album-card" id="album-card-${i}">
           <div class="album-card-cover" onclick="_albumClick(${i})">
             ${a.image_url ? `<img src="${escHtml(a.image_url)}" alt="" loading="lazy">` : '<div class="album-thumb-ph">♪</div>'}
           </div>
           <span class="album-card-name album-link" onclick="_albumClick(${i})">${escHtml(a.name)}</span>
-          <button class="btn btn-sm btn-primary album-dl-btn" onclick="_albumDl(${i})">↓ Album</button>
+          <button class="btn btn-sm btn-primary album-dl-btn" onclick="_albumDl(${i})">${tr('↓ Album')}</button>
           <div class="album-dl-status" id="album-dl-${i}"></div>
         </div>`).join('') + '</div>';
   }
 
   const simEl = document.getElementById('artist-page-similar');
   if (info.similar && info.similar.length) {
-    simEl.innerHTML = `<h3>Similar Artists</h3><div class="similar-artists">` +
+    simEl.innerHTML = `<h3>${tr('Similar Artists')}</h3><div class="similar-artists">` +
       info.similar.map(s => `
         <button class="btn btn-ghost chip-btn" onclick="showArtistPage(${escAttr(JSON.stringify(s.name))})">
           ${escHtml(s.name)}
@@ -283,13 +283,13 @@ async function showAlbumDetail(p, cardIdx) {
       : (p.image_url ? `<img src="${escHtml(p.image_url)}" class="album-detail-cover" alt="">` : '');
 
     el.innerHTML = `
-      <button class="btn btn-ghost btn-sm" onclick="this.closest('.album-detail').classList.add('hidden')" style="margin-bottom:8px">× Close</button>
+      <button class="btn btn-ghost btn-sm" onclick="this.closest('.album-detail').classList.add('hidden')" style="margin-bottom:8px">${tr('× Close')}</button>
       <div class="album-detail-header">
         ${coverHtml}
         <div class="album-detail-info">
           <h3 class="album-detail-name">${escHtml(data.name || p.album)}</h3>
           <div class="album-detail-meta">${renderArtistLinks(data.artist || p.artist, 'showArtistPage')}${tracks.length ? ' · ' + tracks.length + ' tracks' : ''}</div>
-          <button class="btn btn-sm btn-primary" onclick="_albumDl(${cardIdx})">↓ Download Album</button>
+          <button class="btn btn-sm btn-primary" onclick="_albumDl(${cardIdx})">${tr('↓ Download Album')}</button>
           <div class="album-dl-status" id="album-dl-detail"></div>
         </div>
       </div>
@@ -304,11 +304,11 @@ async function showAlbumDetail(p, cardIdx) {
                 <button class="btn btn-sm btn-ghost"
                   onclick="searchFromArtist(${escAttr(JSON.stringify({artist: p.artist, title: t.title, duration: t.duration}))})">↓</button>
               </div>`).join('')
-          : '<div class="album-dl-none" style="padding:12px 0">No track listing available — use Download Album to get all tracks</div>'
+          : '<div class="album-dl-none" style="padding:12px 0">' + tr('No track listing available — use Download Album to get all tracks') + '</div>'
         }
       </div>`;
   } catch {
-    el.innerHTML = '<div class="recs-empty">Failed to load album</div>';
+    el.innerHTML = '<div class="recs-empty">' + tr('Failed to load album') + '</div>';
   }
 }
 
@@ -328,7 +328,7 @@ function searchAlbum(params) {
 
 async function searchAndDownloadAlbum(params, cardIdx) {
   const statusEl = document.getElementById(`album-dl-${cardIdx}`);
-  statusEl.innerHTML = '<span class="album-dl-searching">Searching...</span>';
+  statusEl.innerHTML = '<span class="album-dl-searching">' + tr('Searching...') + '</span>';
 
   try {
     const r = await fetch(
@@ -337,7 +337,7 @@ async function searchAndDownloadAlbum(params, cardIdx) {
     const folders = await r.json();
 
     if (!folders || folders.length === 0) {
-      statusEl.innerHTML = '<span class="album-dl-none">Not found</span>';
+      statusEl.innerHTML = '<span class="album-dl-none">' + tr('Not found') + '</span>';
       return;
     }
 
@@ -347,15 +347,15 @@ async function searchAndDownloadAlbum(params, cardIdx) {
     const mismatch = best.match && !best.match.exact;
     statusEl.innerHTML = `
       <div class="album-dl-result">
-        <span class="album-dl-info">${best.track_count} tracks · ${best.best_format}</span>
+        <span class="album-dl-info">${tr('{0} tracks · {1}', best.track_count, best.best_format)}</span>
         ${_albumMatchBadgeHtml(best.match, (best.files || []).length)}
         ${_availabilityBadgeHtml(best)}
         <button class="btn btn-sm btn-primary" onclick="confirmAlbumDownload(${srcId}, ${cardIdx})">
-          ${mismatch ? 'Choose tracks…' : 'Download All'}
+          ${mismatch ? tr('Choose tracks…') : tr('Download All')}
         </button>
       </div>`;
   } catch (err) {
-    statusEl.innerHTML = `<span class="album-dl-none">Error</span>`;
+    statusEl.innerHTML = `<span class="album-dl-none">${tr('Error')}</span>`;
   }
 }
 
@@ -366,7 +366,7 @@ async function confirmAlbumDownload(srcId, cardIdx) {
   if (!files) return;
   const params = { username: src.username, files, artist: src.artist, album: src.album };
   const statusEl = document.getElementById(`album-dl-${cardIdx}`);
-  statusEl.innerHTML = '<span class="album-dl-searching">Queuing...</span>';
+  statusEl.innerHTML = '<span class="album-dl-searching">' + tr('Queuing...') + '</span>';
   try {
     const r = await fetch('/api/download/album', {
       method: 'POST',
@@ -374,10 +374,10 @@ async function confirmAlbumDownload(srcId, cardIdx) {
       body: JSON.stringify(params),
     });
     const result = await r.json();
-    statusEl.innerHTML = `<span class="album-dl-done">✓ ${result.enqueued} queued</span>`;
-    showToast(`${result.enqueued} tracks added to queue`, 'success');
+    statusEl.innerHTML = `<span class="album-dl-done">${tr('✓ {0} queued', result.enqueued)}</span>`;
+    showToast(`${tr('{0} tracks added to queue', result.enqueued)}`, 'success');
   } catch {
-    statusEl.innerHTML = `<span class="album-dl-none">Failed</span>`;
+    statusEl.innerHTML = `<span class="album-dl-none">${tr('Failed')}</span>`;
   }
 }
 
@@ -437,7 +437,7 @@ function renderResults(results) {
   list.classList.remove('hidden');
 
   if (results.length === 0) {
-    list.innerHTML = '<div class="placeholder-msg">No results found</div>';
+    list.innerHTML = '<div class="placeholder-msg">' + tr('No results found') + '</div>';
     return;
   }
 
@@ -456,7 +456,7 @@ function resultHtml(r, idx) {
     : '';
 
   const transWarn = (score && score.is_transcoded) || r.is_transcoded
-    ? `<span class="transcode-warn" title="The file may have been converted from a lossy source">possible transcode</span>`
+    ? `<span class="transcode-warn" title="${tr('The file may have been converted from a lossy source')}">${tr('possible transcode')}</span>`
     : '';
 
   const metaParts = [
@@ -487,19 +487,19 @@ function resultHtml(r, idx) {
       </div>
       <div class="result-actions">
         ${previewBtnHtml(r.artist, r.title, r.album)}
-        <button class="btn btn-primary btn-sm" onclick="enqueueFromResult(${idx})">Download</button>
-        <button class="btn btn-ghost btn-sm" onclick="addToPlaylistPrompt(${idx})">+ Playlist</button>
+        <button class="btn btn-primary btn-sm" onclick="enqueueFromResult(${idx})">${tr('Download')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="addToPlaylistPrompt(${idx})">${tr('+ Playlist')}</button>
       </div>
     </div>`;
 }
 
 function scoreBreakdown(s) {
   return [
-    `Duration: ${s.duration_pts}/30`,
-    `Size: ${s.size_pts}/20`,
-    `Transcode check: ${s.transcode_pts}/20`,
-    `Filename: ${s.filename_pts}/15`,
-    `Format: ${s.format_pts}/15`,
+    `${tr('Duration: {0}/30', s.duration_pts)}`,
+    `${tr('Size: {0}/20', s.size_pts)}`,
+    `${tr('Transcode check: {0}/20', s.transcode_pts)}`,
+    `${tr('Filename: {0}/15', s.filename_pts)}`,
+    `${tr('Format: {0}/15', s.format_pts)}`,
     `→ ${s.confidence}`,
   ].join(' | ');
 }
@@ -557,12 +557,12 @@ async function addToPlaylistPrompt(resultIdx) {
     const resp = await fetch('/api/library/playlists');
     playlists = await resp.json();
   } catch {
-    showToast('Could not load playlists', 'error');
+    showToast(tr('Could not load playlists'), 'error');
     return;
   }
 
   if (!playlists || playlists.length === 0) {
-    showToast('No playlists — create one in the Library tab', 'info');
+    showToast(tr('No playlists — create one in the Library tab'), 'info');
     return;
   }
 
@@ -580,8 +580,8 @@ async function addToPlaylistPrompt(resultIdx) {
       body: JSON.stringify({ song_ids: [r.source_id] }),
     });
     const res = await resp.json();
-    showToast(res.success ? `Added to ${playlist.name}` : 'Failed to add', res.success ? 'success' : 'error');
+    showToast(res.success ? `${tr('Added to {0}', playlist.name)}` : tr('Failed to add'), res.success ? 'success' : 'error');
   } catch {
-    showToast('Network error', 'error');
+    showToast(tr('Network error'), 'error');
   }
 }

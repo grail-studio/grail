@@ -58,7 +58,7 @@ class DiscoverStore(
             return
         }
         if (!connectivity.isOnline) {
-            _results.value = Results(query, error = "Discover needs the server. You're offline.")
+            _results.value = Results(query, error = tr("Discover needs the server. You're offline."))
             return
         }
         _results.value = _results.value.copy(query = query, loading = true, error = null)
@@ -75,7 +75,7 @@ class DiscoverStore(
                     query,
                     t.getOrNull()?.items.orEmpty(), a.getOrNull()?.items.orEmpty(), r.getOrNull()?.items.orEmpty(),
                     loading = false,
-                    error = if (t.isFailure && a.isFailure && r.isFailure) err?.message ?: "Search failed" else null,
+                    error = if (t.isFailure && a.isFailure && r.isFailure) err?.message ?: tr("Search failed") else null,
                     blocked = listOf(t, a, r).any { it.getOrNull()?.blocked == true },
                 )
             }
@@ -113,7 +113,7 @@ class DiscoverStore(
             } catch (e: Exception) {
                 connectivity.noteMissing(e)
                 _jobs.value -= key
-                _message.value = e.message ?: "Couldn't ask the server"
+                _message.value = e.message ?: tr("Couldn't ask the server")
             }
         }
     }
@@ -139,11 +139,11 @@ class DiscoverStore(
 
     private fun announce(job: GetJob, label: String) {
         _message.value = job.message ?: when (job.status) {
-            "queued" -> "Getting $label"
-            "already" -> "Already in the library"
-            "not_found" -> "No copy found for $label"
-            "blocked" -> "Not available"
-            else -> "Couldn't get $label"
+            "queued" -> tr("Getting {0}", label)
+            "already" -> tr("Already in the library")
+            "not_found" -> tr("No copy found for {0}", label)
+            "blocked" -> tr("Not available")
+            else -> tr("Couldn't get {0}", label)
         }
         if (job.status == "queued" || job.status == "already") library.syncInBackground()
     }

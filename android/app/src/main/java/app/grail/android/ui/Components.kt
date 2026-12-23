@@ -67,6 +67,7 @@ import app.grail.android.core.Track
 import app.grail.android.core.formatTime
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import app.grail.android.core.tr
 
 /** A cover from the server, or a note on the cassette blue when there is none. */
 @Composable
@@ -141,35 +142,35 @@ fun TrackRow(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (track.id in snapshot.liked) Icon(Icons.Filled.Favorite, "Liked", tint = Grail.Pink, modifier = Modifier.size(16.dp))
+        if (track.id in snapshot.liked) Icon(Icons.Filled.Favorite, tr("Liked"), tint = Grail.Pink, modifier = Modifier.size(16.dp))
         when {
-            track.id in saved -> Icon(Icons.Filled.CloudDone, "Saved", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+            track.id in saved -> Icon(Icons.Filled.CloudDone, tr("Saved"), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).size(16.dp))
             track.id in progress -> CircularProgressIndicator(progress = { progress[track.id] ?: 0f }, modifier = Modifier.padding(start = 6.dp).size(14.dp), strokeWidth = 2.dp)
         }
         if (track.duration > 0) {
             Text(formatTime(track.duration), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("More")) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                actions.playNext?.let { f -> DropdownMenuItem(text = { Text("Play next") }, onClick = { menu = false; f(track) }) }
-                actions.enqueue?.let { f -> DropdownMenuItem(text = { Text("Add to queue") }, onClick = { menu = false; f(track) }) }
+                actions.playNext?.let { f -> DropdownMenuItem(text = { Text(tr("Play next")) }, onClick = { menu = false; f(track) }) }
+                actions.enqueue?.let { f -> DropdownMenuItem(text = { Text(tr("Add to queue")) }, onClick = { menu = false; f(track) }) }
                 DropdownMenuItem(
-                    text = { Text(if (track.id in snapshot.liked) "Unlike" else "Like") },
+                    text = { Text(if (track.id in snapshot.liked) tr("Unlike") else tr("Like")) },
                     onClick = {
                         menu = false
-                        scope.launch { runCatching { g.library.toggleLike(track) }.onFailure { g.player.say("Liking needs the server") } }
+                        scope.launch { runCatching { g.library.toggleLike(track) }.onFailure { g.player.say(tr("Liking needs the server")) } }
                     },
                 )
-                actions.addToPlaylist?.let { f -> DropdownMenuItem(text = { Text("Add to playlist…") }, onClick = { menu = false; f(track) }) }
-                actions.removeFromPlaylist?.let { f -> DropdownMenuItem(text = { Text("Remove from playlist") }, onClick = { menu = false; f(track) }) }
+                actions.addToPlaylist?.let { f -> DropdownMenuItem(text = { Text(tr("Add to playlist…")) }, onClick = { menu = false; f(track) }) }
+                actions.removeFromPlaylist?.let { f -> DropdownMenuItem(text = { Text(tr("Remove from playlist")) }, onClick = { menu = false; f(track) }) }
                 if (track.id in saved) {
-                    DropdownMenuItem(text = { Text("Remove from phone") }, onClick = { menu = false; g.saves.remove(listOf(track.id)) })
+                    DropdownMenuItem(text = { Text(tr("Remove from phone")) }, onClick = { menu = false; g.saves.remove(listOf(track.id)) })
                 } else {
-                    DropdownMenuItem(text = { Text("Save on phone") }, onClick = { menu = false; g.saves.save(listOf(track)) })
+                    DropdownMenuItem(text = { Text(tr("Save on phone")) }, onClick = { menu = false; g.saves.save(listOf(track)) })
                 }
-                actions.openAlbum?.let { f -> DropdownMenuItem(text = { Text("Go to album") }, onClick = { menu = false; f(track) }) }
-                actions.openArtist?.let { f -> DropdownMenuItem(text = { Text("Go to artist") }, onClick = { menu = false; f(track) }) }
+                actions.openAlbum?.let { f -> DropdownMenuItem(text = { Text(tr("Go to album")) }, onClick = { menu = false; f(track) }) }
+                actions.openArtist?.let { f -> DropdownMenuItem(text = { Text(tr("Go to artist")) }, onClick = { menu = false; f(track) }) }
             }
         }
     }

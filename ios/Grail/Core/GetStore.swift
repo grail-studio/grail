@@ -123,8 +123,8 @@ final class GetStore: ObservableObject {
         let s = searches[i]
         if !s.running && watching != key {
             let what = "\u{201C}\(s.title)\u{201D}"
-            if let f = s.failed { notify("Search for \(what) failed: \(f)") }
-            else if s.found == 0 { notify("Nothing found for \(what)") }
+            if let f = s.failed { notify(L("Search for {0} failed: {1}", what, f)) }
+            else if s.found == 0 { notify(L("Nothing found for {0}", what)) }
             else { ready = s }
         }
     }
@@ -225,9 +225,9 @@ final class GetStore: ObservableObject {
 
     private func announce(_ job: GetJob) {
         switch job.status {
-        case "queued": notify("Downloading" + (job.message.map { ": \($0)" } ?? ""))
-        case "already": notify("Already in the library")
-        default: notify(job.message ?? "Couldn't get it")
+        case "queued": notify(L("Downloading") + (job.message.map { ": \($0)" } ?? ""))
+        case "already": notify(L("Already in the library"))
+        default: notify(job.message ?? L("Couldn't get it"))
         }
     }
 

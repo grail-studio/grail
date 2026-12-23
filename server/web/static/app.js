@@ -130,8 +130,8 @@ function _queueItemHtml(item) {
     </div>
     ${showProgress ? `<div class="progress-bar"><div class="progress-fill" style="width:${item.progress_pct || 0}%"></div></div>` : ''}
     ${errMsg}
-    ${showCancel ? `<button class="btn-cancel" onclick="cancelDownload(${item.id})">Cancel</button>` : ''}
-    ${showRetry ? `<button class="btn btn-ghost btn-sm" onclick="retryDownload(${item.id})">Retry same source</button>` : ''}
+    ${showCancel ? `<button class="btn-cancel" onclick="cancelDownload(${item.id})">${tr('Cancel')}</button>` : ''}
+    ${showRetry ? `<button class="btn btn-ghost btn-sm" onclick="retryDownload(${item.id})">${tr('Retry same source')}</button>` : ''}
   </div>`;
 }
 
@@ -139,10 +139,10 @@ async function retryDownload(downloadId) {
   try {
     const r = await fetch(`/api/downloads/${downloadId}/retry`, {method: 'POST'});
     const res = await r.json();
-    if (res.ok) { showToast('Retrying…', 'success'); loadFullQueue(); }
-    else showToast('Retry failed', 'error');
+    if (res.ok) { showToast(tr('Retrying…'), 'success'); loadFullQueue(); }
+    else showToast(tr('Retry failed'), 'error');
   } catch (e) {
-    showToast('Network error', 'error');
+    showToast(tr('Network error'), 'error');
   }
 }
 
@@ -156,7 +156,7 @@ function _findAnotherSourceHtml(artist, album) {
   return `
   <div class="queue-alt-source">
     <button class="btn btn-ghost btn-sm" onclick="findAnotherSource(${escAttr(JSON.stringify(artist))}, ${escAttr(JSON.stringify(album))}, '${panelId}')">
-      Find another source for "${escHtml(album)}"
+      ${tr('Find another source for "{0}"', escHtml(album))}
     </button>
     <div id="${panelId}" class="queue-alt-source-panel"></div>
   </div>`;
@@ -165,14 +165,14 @@ function _findAnotherSourceHtml(artist, album) {
 async function findAnotherSource(artist, album, panelId) {
   const el = document.getElementById(panelId);
   if (!el) return;
-  el.innerHTML = '<div class="album-peers-loading"><div class="spinner"></div><span>Searching Soulseek…</span></div>';
+  el.innerHTML = '<div class="album-peers-loading"><div class="spinner"></div><span>' + tr('Searching Soulseek…') + '</span></div>';
   try {
     const results = await fetch(
       `/api/search/album?artist=${encodeURIComponent(artist)}&album=${encodeURIComponent(album)}`
     ).then(r => r.json());
     _renderAlbumPeers(el, results, artist, album);
   } catch (e) {
-    el.innerHTML = `<div class="disc-msg">Search failed: ${escHtmlR(String(e))}</div>`;
+    el.innerHTML = `<div class="disc-msg">${tr('Search failed: {0}', escHtmlR(String(e)))}</div>`;
   }
 }
 
@@ -190,7 +190,7 @@ function renderQueue(items) {
   }
 
   if (items.length === 0) {
-    list.innerHTML = '<div class="queue-empty">Queue is empty</div>';
+    list.innerHTML = '<div class="queue-empty">' + tr('Queue is empty') + '</div>';
   } else {
     const sorted = [...items].sort((a, b) =>
       (_STATUS_ORDER[a.status] ?? 9) - (_STATUS_ORDER[b.status] ?? 9)
@@ -273,7 +273,7 @@ let _previewTimeout = null;
 
 function previewBtnHtml(artist, title, album) {
   const args = `${escAttr(JSON.stringify(artist))},${escAttr(JSON.stringify(title))},${escAttr(JSON.stringify(album || ''))}`;
-  return `<button class="btn btn-icon preview-btn" onclick="event.stopPropagation();previewTrack(${args},this)" title="Preview">
+  return `<button class="btn btn-icon preview-btn" onclick="event.stopPropagation();previewTrack(${args},this)" title="${tr('Preview')}">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
   </button>`;
 }
@@ -314,7 +314,7 @@ function _releaseMainAfterPreview(p) {
       _userPaused = false;
       main.play()
         .then(() => _sendPlayerCommand('resume'))
-        .catch(() => showToast('Tap play to continue', 'info'));
+        .catch(() => showToast(tr('Tap play to continue'), 'info'));
     }
   } else if (p.hold === 'remote') {
     if (!_deviceIsActive && _snapshot.status !== 'playing') _sendPlayerCommand('resume');
@@ -381,7 +381,7 @@ async function previewTrack(artist, title, album, btnEl) {
   if (_preview !== p) return;          // cancelled or replaced while fetching
 
   if (!previewUrl) {
-    showToast('No preview available', 'info');
+    showToast(tr('No preview available'), 'info');
     _stopPreview(true);
     return;
   }
@@ -392,7 +392,7 @@ async function previewTrack(artist, title, album, btnEl) {
   audio.src = previewUrl;
   audio.onended = () => _stopPreview(true);
   audio.ontimeupdate = _renderPreviewProgress;
-  audio.play().catch(() => { showToast('Preview playback failed', 'error'); _stopPreview(true); });
+  audio.play().catch(() => { showToast(tr('Preview playback failed'), 'error'); _stopPreview(true); });
   btnEl.classList.add('previewing');
   _renderPreviewStrip();
   _previewTimeout = setTimeout(() => _stopPreview(true), 31000);
@@ -408,8 +408,8 @@ function _renderPreviewStrip() {
   const t = document.getElementById('preview-strip-title');
   if (t) t.textContent = [p.artist, p.title].filter(Boolean).join(' — ');
   const sub = document.getElementById('preview-strip-sub');
-  if (sub) sub.textContent = p.loading ? 'Loading preview…'
-    : p.hold ? 'Preview · your track continues after' : 'Preview';
+  if (sub) sub.textContent = p.loading ? tr('Loading preview…')
+    : p.hold ? tr('Preview · your track continues after') : tr('Preview');
   _renderPreviewProgress();
 }
 
@@ -474,7 +474,7 @@ function _initAudio() {
     _onAudioPauseEvent();
   });
   audio.addEventListener('error', (e) => {
-    showToast('Playback error: ' + (audio.error?.message || 'unknown'), 'error');
+    showToast(tr('Playback error: ') + (audio.error?.message || 'unknown'), 'error');
     _setPlayIcon(false);
   });
   audio.addEventListener('loadedmetadata', () => {
@@ -589,7 +589,7 @@ async function _checkStall() {
     _userPaused = true;
     audio.pause();
     _sendPlayerCommand('pause');
-    showToast('Playback stalled — tap play to resume', 'error');
+    showToast(tr('Playback stalled — tap play to resume'), 'error');
     return;
   }
 
@@ -921,8 +921,8 @@ function _playAudio(audio) {
       if (e?.name === 'AbortError') return;
       // "Not allowed" just means the browser wants a tap first — say so plainly
       // instead of showing the raw platform error.
-      if (e?.name === 'NotAllowedError') { showToast('Tap play to start', 'info'); return; }
-      showToast('Play failed: ' + e.message, 'error');
+      if (e?.name === 'NotAllowedError') { showToast(tr('Tap play to start'), 'info'); return; }
+      showToast(tr('Play failed: ') + e.message, 'error');
     });
 }
 
@@ -995,7 +995,7 @@ function playerTogglePlay() {
       _playRequestPending = true;
       audio.play()
         .then(() => { _playRequestPending = false; _sendPlayerCommand('resume'); })
-        .catch(() => { _playRequestPending = false; showToast('Playback blocked — tap play again', 'error'); });
+        .catch(() => { _playRequestPending = false; showToast(tr('Playback blocked — tap play again'), 'error'); });
     } else {
       // Deliberate pause — remember it so the visibility/stall recovery
       // below never resumes something the user chose to stop.
@@ -1295,8 +1295,8 @@ function _renderVolume() {
   // which one it's editing right now.
   const activeDev = _knownDevices.find(d => d.device_id === _snapshot.active_device_id);
   const label = _deviceIsActive
-    ? 'Stream volume (this browser)'
-    : `Volume on ${activeDev?.device_name || 'the active device'}`;
+    ? tr('Stream volume (this browser)')
+    : `${tr('Volume on {0}', activeDev?.device_name || tr('the active device'))}`;
   document.getElementById('player-vol-track')?.setAttribute('title', label);
   document.getElementById('sheet-vol-track')?.setAttribute('title', label);
 }
@@ -1341,7 +1341,7 @@ async function _fetchSong(id) {
 async function playerPlayById(id) {
   const song = await _fetchSong(id);
   if (song) playerPlay(song);
-  else showToast('Track not found', 'error');
+  else showToast(tr('Track not found'), 'error');
 }
 
 // "Play next": goes right behind the current track and leaves the rest of the
@@ -1349,7 +1349,7 @@ async function playerPlayById(id) {
 // user's own queued tracks).
 function playerPlayNext(song) {
   if (!song?.id) return;
-  if (_snapshot.current_track?.id === song.id) { showToast('Already playing', 'info'); return; }
+  if (_snapshot.current_track?.id === song.id) { showToast(tr('Already playing'), 'info'); return; }
   _sendPlayerCommand('play_next', {track: song});
   showToast(`Next: ${song.title}`, 'success');
 }
@@ -1357,13 +1357,13 @@ function playerPlayNext(song) {
 async function playerPlayNextById(id) {
   const song = await _fetchSong(id);
   if (song) playerPlayNext(song);
-  else showToast('Track not found', 'error');
+  else showToast(tr('Track not found'), 'error');
 }
 
 async function playerEnqueueById(id) {
   const song = await _fetchSong(id);
   if (song) playerEnqueue(song, false);
-  else showToast('Track not found', 'error');
+  else showToast(tr('Track not found'), 'error');
 }
 
 // ── Queue management ──────────────────────────────────────────────────────────
@@ -1382,17 +1382,17 @@ function playerEnqueue(song, playNow = false, src = 'user') {
   const existing = aheadQueue.find(s => s.id === song.id);
   if (existing) {
     if (existing._qsrc === 'user') {
-      showToast(`${song.title} is already in queue`, 'info');
+      showToast(`${tr('{0} is already in queue', song.title)}`, 'info');
       return;
     }
     // Already sitting in the queue as radio/context filler — the user
     // explicitly asking to queue it now means "play it next", not "it's
     // a duplicate, ignore me". Move it up instead of blocking.
-    showToast(`Moved up next: ${song.title}`, 'success');
+    showToast(`${tr('Moved up next: {0}', song.title)}`, 'success');
     _sendPlayerCommand('promote', {track_id: song.id});
     return;
   }
-  showToast(`Added to queue: ${song.title}`, 'success');
+  showToast(`${tr('Added to queue: {0}', song.title)}`, 'success');
   _sendPlayerCommand('enqueue', {tracks: [song], qsrc: src});
 }
 
@@ -1404,7 +1404,7 @@ async function playerEnqueueAlbum(tracks, playNow = false) {
   // choice, same as queuing a single track via the '+' button.
   await _sendPlayerCommand('enqueue', {tracks, qsrc: 'user'});
   if (playNow) playerPlay(tracks[0]);
-  else showToast(`Added ${tracks.length} tracks to queue`, 'success');
+  else showToast(`${tr('Added {0} tracks to queue', tracks.length)}`, 'success');
 }
 
 // Play a list of tracks: it replaces what was queued (like the phone), the
@@ -1438,9 +1438,9 @@ function playerClearQueue() {
 // every device shows the same choice; "liked"/"mine" mean the likes and
 // playlists of whoever picked the mode (player/routes.py sets the user).
 const _RADIO_SOURCES = [
-  {id: 'library', label: 'Whole library',  hint: 'Every track in the library'},
-  {id: 'mine',    label: 'My music',       hint: 'Liked + all your playlists'},
-  {id: 'liked',   label: 'Liked only',     hint: 'Just the tracks you liked'},
+  {id: 'library', label: tr('Whole library'),  hint: tr('Every track in the library')},
+  {id: 'mine',    label: tr('My music'),       hint: tr('Liked + all your playlists')},
+  {id: 'liked',   label: tr('Liked only'),     hint: tr('Just the tracks you liked')},
 ];
 const _RADIO_BTN_IDS = ['player-radio-btn', 'sheet-radio-btn', 'player-mobile-radio'];
 
@@ -1450,7 +1450,7 @@ function _renderRadioButtons() {
   const src = _RADIO_SOURCES.find(s => s.id === _radioSource()) || _RADIO_SOURCES[0];
   _byIds(..._RADIO_BTN_IDS).forEach(b => {
     b.classList.toggle('active', !!_snapshot.radio_mode);
-    b.title = `Radio: ${src.label}${_snapshot.radio_mode ? ' (on)' : ''} — hold to choose`;
+    b.title = `${tr('Radio: {0}{1} — hold to choose', src.label, _snapshot.radio_mode ? tr(' (on)') : '')}`;
   });
 }
 
@@ -1478,14 +1478,14 @@ function showRadioMenu(anchorEl) {
   const menu = document.createElement('div');
   menu.id = 'track-menu';
   menu.className = 'track-menu radio-menu';
-  menu.innerHTML = `<div class="radio-menu-title">Radio plays from</div>` +
+  menu.innerHTML = `<div class="radio-menu-title">${tr('Radio plays from')}</div>` +
     _RADIO_SOURCES.map(src => `
       <div class="track-menu-item radio-menu-item${src.id === current ? ' current' : ''}" data-src="${src.id}">
         <span class="radio-menu-check">${src.id === current ? '✓' : ''}</span>
         <span class="radio-menu-text"><span>${escHtml(src.label)}</span><small>${escHtml(src.hint)}</small></span>
       </div>`).join('') +
     (_snapshot.radio_mode
-      ? `<div class="track-menu-sep"></div><div class="track-menu-item" data-src="off">Turn radio off</div>`
+      ? `<div class="track-menu-sep"></div><div class="track-menu-item" data-src="off">${tr('Turn radio off')}</div>`
       : '');
   menu.addEventListener('click', ev => {
     const item = ev.target.closest('[data-src]');
@@ -1600,8 +1600,8 @@ function _updatePlayerBar(track) {
 
   if (!track) {
     _barTrackId = null;
-    titleEl.textContent  = 'Nothing playing';
-    artistEl.textContent = 'Tap to browse library';
+    titleEl.textContent  = tr('Nothing playing');
+    artistEl.textContent = tr('Tap to browse library');
     if (vinyl)    vinyl.classList.remove('playing');
     if (heartBtn) heartBtn.style.display = 'none';
     fmtEls.forEach(el => { el.style.display = 'none'; });
@@ -1843,7 +1843,7 @@ async function toggleLikedCurrentTrack() {
       if (res.liked) _likedIdsCache.add(track.id); else _likedIdsCache.delete(track.id);
     }
     _playerHeartBtns().forEach(b => b.classList.toggle('is-liked', res.liked));
-  } catch { showToast('Network error', 'error'); }
+  } catch { showToast(tr('Network error'), 'error'); }
 }
 
 // Per-row heart button (trackCardHtml, visible on row hover) — same toggle
@@ -1860,7 +1860,7 @@ async function toggleLikedTrack(beetsId, btnEl) {
     if (_snapshot?.current_track?.id === beetsId) {
       _playerHeartBtns().forEach(b => b.classList.toggle('is-liked', res.liked));
     }
-  } catch { showToast('Network error', 'error'); }
+  } catch { showToast(tr('Network error'), 'error'); }
 }
 
 // Applies known liked state to every heart rendered in containerEl — call
@@ -2020,8 +2020,8 @@ async function switchRoom(room) {
   _startPlayerStream();
   closeDevicesPopover();
   const jamHost = room.startsWith('u:') && _jam.joined?.room === room ? _jam.joined.host_name : null;
-  showToast(room === 'me' ? 'Back to your own player'
-          : jamHost ? `Joined ${jamHost}'s jam` : 'Controlling the shared speaker', 'success');
+  showToast(room === 'me' ? tr('Back to your own player')
+          : jamHost ? `${tr('Joined {0}\'s jam', jamHost)}` : tr('Controlling the shared speaker'), 'success');
 }
 
 function _onPlayerSnapshot(snap) {
@@ -2213,7 +2213,7 @@ function _renderDeviceBadge(snap) {
 
   // A jam guest hears the music wherever the host plays it; taking the
   // playback over to the guest's own phone would just stop it for the host.
-  const jamHost = _room.startsWith('u:') ? (_jam.joined?.host_name || 'the host') : null;
+  const jamHost = _room.startsWith('u:') ? (_jam.joined?.host_name || tr('the host')) : null;
   // No speaker at all (the last one paused and went away): nothing is playing
   // anywhere, and Play here simply claims it — reopening the app used to show
   // "Playing on another device" for a track that was paused on this very phone.
@@ -2224,7 +2224,7 @@ function _renderDeviceBadge(snap) {
   }
 
   const activeDev = _knownDevices.find(d => d.device_id === snap.active_device_id);
-  const activeName = jamHost ? `${jamHost}'s device` : (activeDev?.device_name || 'another device');
+  const activeName = jamHost ? `${tr('{0}\'s device', jamHost)}` : (activeDev?.device_name || tr('another device'));
   const playHere = document.getElementById('sheet-play-here-btn');
   if (playHere) playHere.style.display = jamHost ? 'none' : '';
   if (!badge && artistEl) {
@@ -2232,7 +2232,7 @@ function _renderDeviceBadge(snap) {
     badge.id = 'player-device-badge';
     badge.className = 'player-device-badge';
     badge.style.cursor = 'pointer';
-    badge.title = 'Tap to play here';
+    badge.title = tr('Tap to play here');
     badge.addEventListener('click', e => {
       e.stopPropagation();
       if (_room.startsWith('u:')) { openDevicesPopover(); return; }
@@ -2240,9 +2240,9 @@ function _renderDeviceBadge(snap) {
     });
     artistEl.after(badge);
   }
-  if (badge) badge.textContent = `Playing on ${activeName}`;
+  if (badge) badge.textContent = `${tr('Playing on {0}', activeName)}`;
   if (sheetRow)   sheetRow.style.display = 'flex';
-  if (sheetLabel) sheetLabel.textContent  = `Playing on ${activeName}`;
+  if (sheetLabel) sheetLabel.textContent  = `${tr('Playing on {0}', activeName)}`;
 }
 
 // ── Sidebar library stats ─────────────────────────────────────────────────────
@@ -2255,9 +2255,9 @@ async function _refreshSidebarStats() {
     const countEl = document.getElementById('sidebar-track-count');
     if (countEl) {
       if (d.available && d.songCount) {
-        countEl.textContent = `${d.songCount} tracks · ${d.albumCount} albums`;
+        countEl.textContent = `${tr('{0} tracks · {1} albums', d.songCount, d.albumCount)}`;
       } else if (!d.available) {
-        countEl.textContent = 'Library not indexed';
+        countEl.textContent = tr('Library not indexed');
       }
     }
   } catch {}
@@ -2274,16 +2274,16 @@ async function downloadTrack(data) {
     });
     const res = await r.json();
     if (res.status === 'already_in_library') {
-      showToast('Already in library', 'info');
+      showToast(tr('Already in library'), 'info');
     } else if (res.download_id) {
       showToast(`Queued: ${data.title}`, 'success');
       _searchPicked();
       loadFullQueue();
     } else {
-      showToast(res.error || 'Download failed', 'error');
+      showToast(res.error || tr('Download failed'), 'error');
     }
   } catch (e) {
-    showToast('Network error', 'error');
+    showToast(tr('Network error'), 'error');
   }
 }
 
@@ -2302,37 +2302,37 @@ function renderDownloadsPage() {
   const done = items.filter(i => i.status === 'completed');
   let html = '';
   if (_drawerTabs.length) {
-    html += `<div class="dlp-section"><h2>Searches</h2><div class="dlp-sub">Open one to pick a copy</div>` +
+    html += `<div class="dlp-section"><h2>${tr('Searches')}</h2><div class="dlp-sub">${tr('Open one to pick a copy')}</div>` +
       _drawerTabs.slice().reverse().map(t => {
         const n = (t.results || []).length;
         const [artist, ...rest] = (t.label || '').split(' — ');
         const title = rest.join(' — ') || artist;
         const state = t.status === 'searching' ? '<span class="drawer-tab-spin"></span>'
-          : (t.status === 'error' || t.status === 'interrupted') ? '<span class="dlp-search-state failed">Failed</span>'
-          : t.status === 'stale' ? '<span class="dlp-search-state">Search again</span>'
-          : n ? `<span class="dlp-search-state found">${n} found ›</span>` : '<span class="dlp-search-state">Nothing found</span>';
+          : (t.status === 'error' || t.status === 'interrupted') ? '<span class="dlp-search-state failed">' + tr('Failed') + '</span>'
+          : t.status === 'stale' ? '<span class="dlp-search-state">' + tr('Search again') + '</span>'
+          : n ? `<span class="dlp-search-state found">${tr('{0} found ›', n)}</span>` : '<span class="dlp-search-state">' + tr('Nothing found') + '</span>';
         return `<div class="dlp-search" onclick="switchDrawerTab(${t.id});openDrawer()">
           <span class="dlp-search-ic">${t.kind === 'album' || /\[album\]$/.test(t.label) ? '▤' : '♪'}</span>
           <div class="dlp-search-txt"><div class="dlp-search-title">${escHtml(title)}</div>
             ${rest.length ? `<div class="dlp-search-artist">${escHtml(artist)}</div>` : ''}</div>
           ${state}
-          <button class="dlp-x" title="Remove" onclick="closeDrawerTab(${t.id}, event)">×</button>
+          <button class="dlp-x" title="${tr('Remove')}" onclick="closeDrawerTab(${t.id}, event)">×</button>
         </div>`;
       }).join('') + '</div>';
   }
   if (active.length) {
-    html += `<div class="dlp-section"><h2>Downloading</h2>${active.map(_queueItemHtml).join('')}</div>`;
+    html += `<div class="dlp-section"><h2>${tr('Downloading')}</h2>${active.map(_queueItemHtml).join('')}</div>`;
   }
   if (failed.length) {
-    html += `<div class="dlp-section"><h2>Failed</h2>${failed.slice().reverse().map(_queueItemHtml).join('')}</div>`;
+    html += `<div class="dlp-section"><h2>${tr('Failed')}</h2>${failed.slice().reverse().map(_queueItemHtml).join('')}</div>`;
   }
   if (done.length) {
     const shown = _dlpShowAllDone ? done.slice().reverse() : done.slice().reverse().slice(0, 5);
-    html += `<div class="dlp-section"><h2>Done</h2>${shown.map(_queueItemHtml).join('')}
-      ${done.length > 5 ? `<button class="dlp-more" onclick="_dlpShowAllDone=!_dlpShowAllDone;renderDownloadsPage()">${_dlpShowAllDone ? 'Show fewer' : `Show all ${done.length}`}</button>` : ''}
-      <div class="dlp-foot">Done downloads leave this list after 2 days, failed ones after a week. The music stays in your library.</div></div>`;
+    html += `<div class="dlp-section"><h2>${tr('Done')}</h2>${shown.map(_queueItemHtml).join('')}
+      ${done.length > 5 ? `<button class="dlp-more" onclick="_dlpShowAllDone=!_dlpShowAllDone;renderDownloadsPage()">${_dlpShowAllDone ? tr('Show fewer') : `${tr('Show all {0}', done.length)}`}</button>` : ''}
+      <div class="dlp-foot">${tr('Done downloads leave this list after 2 days, failed ones after a week. The music stays in your library.')}</div></div>`;
   }
-  if (!html) html = '<div class="dlp-empty">Nothing downloading</div>';
+  if (!html) html = '<div class="dlp-empty">' + tr('Nothing downloading') + '</div>';
   body.innerHTML = html;
   const clear = document.getElementById('dlp-clear');
   if (clear) clear.hidden = !(failed.length || done.length || _drawerTabs.some(t => t.status !== 'searching'));
@@ -2385,7 +2385,7 @@ function toggleDrawer() {
 
 function drawerSearch({artist = '', title = '', album = '', sources = null}) {
   const srcLabel = sources && sources.length === 1 ? ` [${sources[0]}]` : '';
-  const label = ([artist, title || album].filter(Boolean).join(' — ') || 'Search') + srcLabel;
+  const label = ([artist, title || album].filter(Boolean).join(' — ') || tr('Search')) + srcLabel;
   const existing = _drawerTabs.find(t => t.label === label);
   if (existing) {
     _drawerActiveId = existing.id;
@@ -2446,11 +2446,11 @@ async function _runAlbumPeerSearch(tab) {
 // obvious before it's picked, instead of discovering it 15 minutes into a
 // stuck download. See search/soulseek.py::_availability_tier for the source.
 const _AVAILABILITY_LABEL = {
-  available: 'Available',
-  queued:    'Queued',
-  away:      'Away',
-  offline:   'Offline',
-  unknown:   'Unknown',
+  available: tr('Available'),
+  queued:    tr('Queued'),
+  away:      tr('Away'),
+  offline:   tr('Offline'),
+  unknown:   tr('Unknown'),
 };
 
 function _availabilityBadgeHtml(r) {
@@ -2458,7 +2458,7 @@ function _availabilityBadgeHtml(r) {
   const label = _AVAILABILITY_LABEL[tier] || _AVAILABILITY_LABEL.unknown;
   let title = label;
   if (tier === 'queued' && typeof r.queue_length === 'number' && r.queue_length > 0) {
-    title += ` · ${r.queue_length} ahead`;
+    title += ` ${tr('· {0} ahead', r.queue_length)}`;
   }
   return `<span class="peer-avail peer-avail-${escAttr(tier)}" title="${escAttr(title)}">
     <span class="peer-avail-dot"></span>${escHtml(label)}
@@ -2480,8 +2480,8 @@ function _albumMatchBadgeHtml(m, fileCount) {
   }
   const bits = [];
   if (m.missing.length) bits.push(`${m.missing.length} missing`);
-  if (m.extra.length) bits.push(`${m.extra.length} not on album`);
-  return `<span class="album-match album-match-warn" title="Album has ${m.expected} tracks (${escAttr(m.source)}); this folder has ${fileCount} files">⚠ ${fileCount} files · album ${m.expected} · ${bits.join(', ')}</span>`;
+  if (m.extra.length) bits.push(`${tr('{0} not on album', m.extra.length)}`);
+  return `<span class="album-match album-match-warn" title="Album has ${m.expected} tracks (${escAttr(m.source)}); this folder has ${fileCount} files">${tr('⚠ {0} files · album {1} · {2}', fileCount, m.expected, bits.join(', '))}</span>`;
 }
 
 function _registerAlbumSource(username, files, match, artist, album) {
@@ -2520,31 +2520,31 @@ function pickAlbumFiles(src) {
         <span class="album-pick-name">${escHtml(name(f))}
           ${f.in_album
             ? `<span class="album-pick-track">→ ${escHtml(f.album_track || '')}</span>`
-            : '<span class="album-pick-tag">not on album</span>'}
+            : '<span class="album-pick-tag">' + tr('not on album') + '</span>'}
         </span>
         <span class="album-pick-meta">${escHtml([f.quality_label, f.size_mb].filter(Boolean).join(' · '))}</span>
       </label>`;
     }).join('');
     const missing = m.missing.length ? `
       <div class="album-pick-missing">
-        <div class="album-pick-subtitle">Not in this folder (${m.missing.length}):</div>
+        <div class="album-pick-subtitle">${tr('Not in this folder ({0}):', m.missing.length)}</div>
         ${m.missing.map(t => `<div>• ${escHtml(t)}</div>`).join('')}
       </div>` : '';
     modal.innerHTML = `
       <div class="pl-picker-box album-pick-box">
         <div class="pl-picker-handle"><div class="qp-drag"></div></div>
         <div class="pl-picker-header">
-          <span class="pl-picker-title">Folder ≠ album</span>
+          <span class="pl-picker-title">${tr('Folder ≠ album')}</span>
           <button class="btn-icon" data-act="cancel">×</button>
         </div>
         <div class="album-pick-summary">
-          The album has <b>${m.expected}</b> tracks (${escHtml(m.source)}); this folder has
-          <b>${src.files.length}</b> files — ${m.matched} match the tracklist${m.extra.length ? `, <b>${m.extra.length}</b> are not on the album` : ''}${m.missing.length ? `, <b>${m.missing.length}</b> album tracks are missing` : ''}.
+          ${tr('The album has')} <b>${m.expected}</b> ${tr('tracks ({0}); this folder has', escHtml(m.source))}
+          <b>${src.files.length}</b> ${tr('files — {0} match the tracklist{1}{2}.', m.matched, m.extra.length ? `, <b>${m.extra.length}</b> ${tr('are not on the album')}` : '', m.missing.length ? `, <b>${m.missing.length}</b> ${tr('album tracks are missing')}` : '')}
         </div>
         <div class="pl-picker-list album-pick-list">${rows}${missing}</div>
         <div class="album-pick-actions">
-          <button class="btn btn-ghost btn-sm" data-act="all">Tick all</button>
-          <button class="btn btn-ghost btn-sm" data-act="cancel">Cancel</button>
+          <button class="btn btn-ghost btn-sm" data-act="all">${tr('Tick all')}</button>
+          <button class="btn btn-ghost btn-sm" data-act="cancel">${tr('Cancel')}</button>
           <button class="btn btn-primary btn-sm" data-act="ok"></button>
         </div>
       </div>`;
@@ -2552,7 +2552,7 @@ function pickAlbumFiles(src) {
     const okBtn = modal.querySelector('[data-act=ok]');
     const refresh = () => {
       const n = boxes().filter(b => b.checked).length;
-      okBtn.textContent = `↓ Download ${n}`;
+      okBtn.textContent = `${tr('↓ Download {0}', n)}`;
       okBtn.disabled = n === 0;
     };
     modal.addEventListener('change', refresh);
@@ -2570,14 +2570,14 @@ function pickAlbumFiles(src) {
 
 function _renderAlbumPeers(el, results, artist, album) {
   if (!Array.isArray(results) || !results.length) {
-    el.innerHTML = '<div class="disc-msg">No album sources found on Soulseek</div>';
+    el.innerHTML = '<div class="disc-msg">' + tr('No album sources found on Soulseek') + '</div>';
     return;
   }
   const ref = results.find(r => r.match)?.match;
   el.innerHTML = `
-    <div class="info-section-title">Soulseek Album Sources</div>
+    <div class="info-section-title">${tr('Soulseek Album Sources')}</div>
     ${ref
-      ? `<div class="album-peers-ref">Album has ${ref.expected} tracks (${escHtml(ref.source)}) — closest copies first</div>`
+      ? `<div class="album-peers-ref">${tr('Album has {0} tracks ({1}) — closest copies first', ref.expected, escHtml(ref.source))}</div>`
       : '<div class="album-peers-ref">No tracklist found for this album — track counts can\'t be checked</div>'}
     <div class="album-peers-list">
       ${results.map((r, i) => {
@@ -2594,28 +2594,28 @@ function _renderAlbumPeers(el, results, artist, album) {
                 <span class="album-peer-name">${escHtml(r.username)}</span>
                 ${_availabilityBadgeHtml(r)}
                 <span class="${qualClass}">${escHtml(qualLabel)}</span>
-                <span class="album-peer-meta">${r.track_count} tracks · ${r.avg_quality.toFixed(1)}★</span>
+                <span class="album-peer-meta">${tr('{0} tracks · {1}★', r.track_count, r.avg_quality.toFixed(1))}</span>
                 ${_albumMatchBadgeHtml(r.match, (r.files || []).length)}
               </div>
               <div class="album-peer-btns">
                 <button class="btn btn-primary btn-sm" onclick="downloadAlbumSource(${srcId}, this)">
-                  ↓ Download${r.match && !r.match.exact ? '…' : ' ' + r.track_count}
+                  ${tr('↓ Download{0}', r.match && !r.match.exact ? '…' : ' ' + r.track_count)}
                 </button>
                 <button class="btn btn-ghost btn-sm"
                   onclick="browseAlbumUser(${uJ},${aJ},${alJ},'peer-browse-${i}')">
-                  Browse
+                  ${tr('Browse')}
                 </button>
               </div>
             </div>
             <div class="album-peer-folder" title="${escAttr(r.folder || '')}">${escHtml(r.folder_name)}${
-              r.artist_unverified ? ' · <em title="This peer\'s folders don\'t name the artist — only the album title matches">artist not named</em>' : ''}</div>
+              r.artist_unverified ? ' · <em title="This peer\'s folders don\'t name the artist — only the album title matches">' + tr('artist not named') + '</em>' : ''}</div>
             <div class="album-peer-files">
               ${(r.files || []).slice(0, 4).map(f => {
                 const n = f.filename.replace(/\\/g, '/').split('/').pop();
                 const meta = [f.quality_label, f.size_mb].filter(Boolean).join(' · ');
                 return `<span class="album-peer-file${f.in_album === false ? ' album-peer-file-extra' : ''}"${f.in_album === false ? ' title="Not on the album"' : ''}>${escHtml(n)}${meta ? ` <span class="album-peer-file-meta">(${escHtml(meta)})</span>` : ''}</span>`;
               }).join('')}
-              ${(r.files || []).length > 4 ? `<span class="album-peer-file-more">+${r.files.length - 4} more</span>` : ''}
+              ${(r.files || []).length > 4 ? `<span class="album-peer-file-more">${tr('+{0} more', r.files.length - 4)}</span>` : ''}
             </div>
             <div id="peer-browse-${i}" class="album-peer-browse"></div>
           </div>`;
@@ -2626,7 +2626,7 @@ function _renderAlbumPeers(el, results, artist, album) {
 async function downloadAlbumFromPeer(username, files, artist, album, cardId, btnEl) {
   const card = cardId ? document.getElementById(cardId) : null;
   const btn = btnEl || card?.querySelector('.btn-primary');
-  if (btn) { btn.disabled = true; btn.textContent = 'Queuing…'; }
+  if (btn) { btn.disabled = true; btn.textContent = tr('Queuing…'); }
   try {
     const resp = await fetch('/api/download/album', {
       method: 'POST',
@@ -2637,29 +2637,29 @@ async function downloadAlbumFromPeer(username, files, artist, album, cardId, btn
     if (data.enqueued) _searchPicked();
     const skipped = data.skipped || [];
     if (btn) {
-      btn.textContent = `✓ ${data.enqueued} queued` + (skipped.length ? ` · ${skipped.length} already in library` : '');
-      if (skipped.length) btn.title = 'Already in library: ' + skipped.join(', ');
+      btn.textContent = `${tr('✓ {0} queued', data.enqueued)}` + (skipped.length ? ` ${tr('· {0} already in library', skipped.length)}` : '');
+      if (skipped.length) btn.title = tr('Already in library: ') + skipped.join(', ');
     }
     if (skipped.length) {
-      showToast(`Skipped ${skipped.length} already in library: ${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? '…' : ''}`);
+      showToast(`${tr('Skipped {0} already in library: {1}{2}', skipped.length, skipped.slice(0, 3).join(', '), skipped.length > 3 ? '…' : '')}`);
     }
   } catch (e) {
-    if (btn) { btn.disabled = false; btn.textContent = '↓ Retry'; }
-    alert('Download failed: ' + e);
+    if (btn) { btn.disabled = false; btn.textContent = tr('↓ Retry'); }
+    alert(tr('Download failed: ') + e);
   }
 }
 
 async function browseAlbumUser(username, artist, album, browseElId) {
   const el = document.getElementById(browseElId);
   if (!el) return;
-  el.innerHTML = '<span class="disc-msg" style="padding:8px 0">Browsing user…</span>';
+  el.innerHTML = '<span class="disc-msg" style="padding:8px 0">' + tr('Browsing user…') + '</span>';
   try {
     const resp = await fetch(
       `/api/browse/find_album?username=${encodeURIComponent(username)}&artist=${encodeURIComponent(artist)}&album=${encodeURIComponent(album)}`
     ).then(r => r.json());
     const match = resp.match;
     if (!match) {
-      el.innerHTML = '<span class="disc-msg" style="padding:8px 0">No matching folder found in user shares</span>';
+      el.innerHTML = '<span class="disc-msg" style="padding:8px 0">' + tr('No matching folder found in user shares') + '</span>';
       return;
     }
     const srcId = _registerAlbumSource(username, match.files, match.match, artist, album);
@@ -2668,7 +2668,7 @@ async function browseAlbumUser(username, artist, album, browseElId) {
         <span class="album-peer-folder">${escHtml(match.directory)}</span>
         ${_albumMatchBadgeHtml(match.match, (match.files || []).length)}
         <button class="btn btn-primary btn-sm" onclick="downloadAlbumSource(${srcId}, this)">
-          ↓ Download${match.match && !match.match.exact ? '…' : ' ' + match.file_count} from browse
+          ${tr('↓ Download{0} from browse', match.match && !match.match.exact ? '…' : ' ' + match.file_count)}
         </button>
       </div>
       <div class="album-peer-files">
@@ -2679,7 +2679,7 @@ async function browseAlbumUser(username, artist, album, browseElId) {
         }).join('')}
       </div>`;
   } catch (e) {
-    el.innerHTML = `<span class="disc-msg" style="padding:8px 0">Browse failed: ${escHtml(String(e))}</span>`;
+    el.innerHTML = `<span class="disc-msg" style="padding:8px 0">${tr('Browse failed: {0}', escHtml(String(e)))}</span>`;
   }
 }
 
@@ -2840,7 +2840,7 @@ function _renderDrawer() {
     _drawerTabs.map(t => `
       <div class="drawer-tab${t.id === _drawerActiveId ? ' active' : ''}" onclick="switchDrawerTab(${t.id})">
         ${t.status === 'searching' ? '<span class="drawer-tab-spin"></span>' : ''}
-        ${t.status === 'stale' ? '<span class="drawer-tab-stale" title="Click to re-search">↻</span>' : ''}
+        ${t.status === 'stale' ? '<span class="drawer-tab-stale" title="' + tr('Click to re-search') + '">↻</span>' : ''}
         <span class="drawer-tab-label" title="${escHtml(t.label)}">${escHtml(t.label)}</span>
         <span class="drawer-tab-close" onclick="closeDrawerTab(${t.id}, event)">×</span>
       </div>`).join('');
@@ -2853,24 +2853,24 @@ function _renderDrawer() {
   const stillSearching = tab.status === 'searching';
 
   if (tab.status === 'interrupted' || tab.status === 'error') {
-    const why = tab.status === 'error' ? 'Search failed.' : 'Search was interrupted.';
+    const why = tab.status === 'error' ? tr('Search failed.') : tr('Search was interrupted.');
     resultsEl.innerHTML = `<div class="drawer-stale">
       <span class="storage-dim">${why}</span>
-      <button class="btn btn-ghost" onclick="_reRunTabSearch(${tab.id})">↻ Search again</button>
+      <button class="btn btn-ghost" onclick="_reRunTabSearch(${tab.id})">${tr('↻ Search again')}</button>
     </div>`;
     return;
   }
 
   if (tab.status === 'stale') {
     resultsEl.innerHTML = `<div class="drawer-stale">
-      <button class="btn btn-ghost" onclick="_reRunTabSearch(${tab.id})">↻ Re-search: ${escHtml(tab.label)}</button>
+      <button class="btn btn-ghost" onclick="_reRunTabSearch(${tab.id})">${tr('↻ Re-search: {0}', escHtml(tab.label))}</button>
     </div>`;
     return;
   }
 
   if (tab.kind === 'album') {
     if (stillSearching) {
-      resultsEl.innerHTML = '<div class="drawer-searching"><div class="spinner"></div><span>Searching Soulseek…</span></div>';
+      resultsEl.innerHTML = '<div class="drawer-searching"><div class="spinner"></div><span>' + tr('Searching Soulseek…') + '</span></div>';
     } else {
       _renderAlbumPeers(resultsEl, tab.results, tab.artist, tab.album);
     }
@@ -2878,22 +2878,22 @@ function _renderDrawer() {
   }
 
   if (stillSearching && !tab.results.length) {
-    resultsEl.innerHTML = '<div class="drawer-searching"><div class="spinner"></div><span>Searching…</span></div>';
+    resultsEl.innerHTML = '<div class="drawer-searching"><div class="spinner"></div><span>' + tr('Searching…') + '</span></div>';
     return;
   }
   if (!tab.results.length) {
-    resultsEl.innerHTML = '<div class="drawer-empty">No results found</div>';
+    resultsEl.innerHTML = '<div class="drawer-empty">' + tr('No results found') + '</div>';
     return;
   }
 
   const searchBanner = stillSearching
-    ? '<div class="drawer-searching-more"><div class="spinner spinner-sm"></div><span>Still searching…</span></div>'
+    ? '<div class="drawer-searching-more"><div class="spinner spinner-sm"></div><span>' + tr('Still searching…') + '</span></div>'
     : '';
 
   resultsEl.innerHTML = searchBanner + tab.results.map((r, i) => {
     const fmt = (r.format || '').toUpperCase();
     const quality = fmt + (r.bitrate_kbps ? ` ${r.bitrate_kbps}kbps` : '');
-    const size = r.file_size_mb ? ` · ${r.file_size_mb}MB` : '';
+    const size = r.file_size_mb ? ` ${tr('· {0}MB', r.file_size_mb)}` : '';
     const avail = r.availability ? _availabilityBadgeHtml(r) : '';
     const badge = `${avail}<span class="source-badge source-${r.source || 'soulseek'}">${escHtml(fmt)}</span> ${escHtml(quality)}${escHtml(size)}`;
     return trackCardHtml(r, {
@@ -2928,7 +2928,7 @@ async function _checkDrawerResultsInLibrary(tab) {
         if (!cover.querySelector('.lib-check-badge')) {
           const badge = document.createElement('div');
           badge.className = 'lib-check-badge';
-          badge.title = 'Already in library';
+          badge.title = tr('Already in library');
           badge.textContent = '✓';
           cover.appendChild(badge);
         }
@@ -3003,7 +3003,7 @@ function _renderDownloadsPopover(items) {
   if (metaEl) metaEl.textContent = active.length ? `${active.length} ACTIVE` : '';
 
   if (items.length === 0) {
-    listEl.innerHTML = '<div class="qp-empty">No downloads yet</div>';
+    listEl.innerHTML = '<div class="qp-empty">' + tr('No downloads yet') + '</div>';
     return;
   }
   const sorted = [...items].sort((a, b) =>
@@ -3022,7 +3022,7 @@ function _renderQueuePopover() {
   const totalMin = Math.round(totalSec / 60);
   const metaEl = document.getElementById('qp-meta');
   if (metaEl) metaEl.textContent = remaining.length
-    ? `${remaining.length} TRACKS · ${totalMin} MIN`
+    ? `${tr('{0} TRACKS · {1} MIN', remaining.length, totalMin)}`
     : '';
 
   const npEl = document.getElementById('qp-now-playing');
@@ -3034,7 +3034,7 @@ function _renderQueuePopover() {
   // Now playing
   if (cur) {
     npEl.innerHTML = `
-      <div class="qp-section-label">NOW PLAYING</div>
+      <div class="qp-section-label">${tr('NOW PLAYING')}</div>
       <div class="qp-now-item">
         ${cur.cover_url
           ? `<img src="${escHtml(cur.cover_url)}" class="qp-cover" alt="">`
@@ -3064,13 +3064,13 @@ function _renderQueuePopover() {
         <div class="qp-track-artist">${escHtml(song.artist || '')}${_addedByHtml(song)}</div>
       </div>
       <span class="qp-duration">${song.duration ? _fmtDur(song.duration) : ''}</span>
-      <button class="qp-remove" onclick="event.stopPropagation();playerQueueRemove(${ri});_renderQueuePopover()" title="Remove">×</button>
+      <button class="qp-remove" onclick="event.stopPropagation();playerQueueRemove(${ri});_renderQueuePopover()" title="${tr('Remove')}">×</button>
     </div>`;
   }
 
   let html = '';
   if (!cur && !userQ.length && !nextUp.length) {
-    html = `<div class="qp-empty">Queue is empty — click ▶︎ or + on a track</div>`;
+    html = `<div class="qp-empty">${tr('Queue is empty — click ▶︎ or + on a track')}</div>`;
   }
   if (userQ.length) {
     html += `<div class="qp-next-header">
@@ -3079,7 +3079,7 @@ function _renderQueuePopover() {
   }
   if (nextUp.length) {
     html += `<div class="qp-next-header" style="margin-top:${userQ.length ? 8 : 0}px">
-      <span class="qp-section-label" style="padding:0">NEXT UP</span>
+      <span class="qp-section-label" style="padding:0">${tr('NEXT UP')}</span>
     </div>` + nextUp.map(_trackItem).join('');
   }
   nuEl.innerHTML = html;
@@ -3094,8 +3094,8 @@ function _renderDrawerEmpty() {
   const resultsEl = document.getElementById('drawer-results');
   if (!resultsEl) return;
   resultsEl.innerHTML = `<div class="disc-msg" style="padding:24px 4px">
-    Search for an artist or a track above.<br>
-    <span class="storage-dim">Downloads are under the Downloads button.</span></div>`;
+    ${tr('Search for an artist or a track above.')}<br>
+    <span class="storage-dim">${tr('Downloads are under the Downloads button.')}</span></div>`;
 }
 
 function playerQueueJumpTo(idx) {
@@ -3111,7 +3111,7 @@ function playerQueueRemove(idx) {
 // Who put a track in the queue — only said while several people share it.
 function _addedByHtml(song) {
   const together = _room !== 'me' || (_jam.guests || []).some(g => g.status === 'joined');
-  return together && song._added_by && song._qsrc !== 'radio' ? ` · added by ${escHtml(song._added_by)}` : '';
+  return together && song._added_by && song._qsrc !== 'radio' ? ` ${tr('· added by {0}', escHtml(song._added_by))}` : '';
 }
 
 function _drawerDownload(tabId, idx) {
@@ -3173,25 +3173,25 @@ function _qualityBadgeInfo(verdict, cutoffHz) {
   if (verdict.startsWith('BORDERLINE')) {
     return {
       cls: 'quality-borderline', label: 'i',
-      title: `Frequencies end around ${khz} — probably from a high-bitrate lossy source (256–320 kbps). Sounds fine for most listening.`,
+      title: `${tr('Frequencies end around {0} — probably from a high-bitrate lossy source (256–320 kbps). Sounds fine for most listening.', khz)}`,
     };
   }
   if (verdict.startsWith('SUSPICIOUS')) {
     return {
       cls: 'quality-suspicious', label: 'i',
-      title: `Frequencies end around ${khz} — this lossless file was probably made from a lossy source.`,
+      title: `${tr('Frequencies end around {0} — this lossless file was probably made from a lossy source.', khz)}`,
     };
   }
   if (verdict.startsWith('CORRUPTED')) {
     return {
       cls: 'quality-low', label: 'i',
-      title: 'The audio stops decoding partway through — you may want to re-download it.',
+      title: tr('The audio stops decoding partway through — you may want to re-download it.'),
     };
   }
   // LOW-QUALITY and anything else unrecognized
   return {
     cls: 'quality-low', label: 'i',
-    title: `Frequencies end around ${khz} — lower quality than the format suggests.`,
+    title: `${tr('Frequencies end around {0} — lower quality than the format suggests.', khz)}`,
   };
 }
 
@@ -3227,7 +3227,7 @@ function trackCardHtml(track, {
   const addedBy = track.added_by ? ` · <span class="track-added-by" title="Downloaded by ${escAttr(track.added_by)}">+${escHtml(track.added_by)}</span>` : '';
   const idAttr      = (rowId ? ` id="${escHtml(rowId)}"` : '') + (menuId ? ` data-tid="${menuId}"` : '');
   const offlineMark = menuId && _offlineIds.has(Number(menuId))
-    ? '<span class="offline-badge" title="Saved on this device — plays without a connection">⤓</span> ' : '';
+    ? '<span class="offline-badge" title="' + tr('Saved on this device — plays without a connection') + '">⤓</span> ' : '';
   const onclickAttr = rowOnclick ? ` onclick="${rowOnclick}"` : '';
   const extraHtml   = extraBtns.map(b =>
     `<button class="btn btn-ghost btn-sm${b.danger ? ' track-danger-btn' : ''}${b.cls ? ' ' + b.cls : ''}" onclick="event.stopPropagation();${b.onclick}">${escHtml(b.label)}</button>`
@@ -3236,7 +3236,7 @@ function trackCardHtml(track, {
   // (no menuId) aren't downloaded yet, so there's nothing to like.
   const heartHtml = menuId ? `
     <button class="btn btn-icon track-heart-btn" data-track-id="${menuId}"
-            onclick="event.stopPropagation();toggleLikedTrack(${menuId},this)" title="Like">
+            onclick="event.stopPropagation();toggleLikedTrack(${menuId},this)" title="${tr('Like')}">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 1 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>
       </svg>
@@ -3253,7 +3253,7 @@ function trackCardHtml(track, {
         ${heartHtml}
         ${showPreview ? previewBtnHtml(artist, title, album) : ''}
         ${extraHtml}
-        <button class="btn btn-icon track-menu-btn" onclick="showTrackMenu(${menuJ},event)" title="More">⋯</button>
+        <button class="btn btn-icon track-menu-btn" onclick="showTrackMenu(${menuJ},event)" title="${tr('More')}">⋯</button>
       </div>
     </div>`;
 }
@@ -3283,25 +3283,25 @@ function showTrackMenu(params, event) {
     ? params.artists
     : _splitArtistNames(artist);
   const goToArtistItems = artistNames.length > 1
-    ? artistNames.map(name => ({ label: `Go to artist: ${name}`, fn: () => navigateToDiscover('artist', name) }))
-    : artist ? [{ label: 'Go to artist', fn: () => navigateToDiscover('artist', artist) }] : [];
+    ? artistNames.map(name => ({ label: `${tr('Go to artist: {0}', name)}`, fn: () => navigateToDiscover('artist', name) }))
+    : artist ? [{ label: tr('Go to artist'), fn: () => navigateToDiscover('artist', artist) }] : [];
   _menuActions = [
-    id     ? { label: 'Play next',     fn: () => playerPlayNextById(id) } : null,
-    id     ? { label: 'Add to queue',  fn: () => playerEnqueueById(id) } : null,
-    id     ? { label: 'Save offline',  fn: () => saveTracksOffline([id]) } : null,
+    id     ? { label: tr('Play next'),     fn: () => playerPlayNextById(id) } : null,
+    id     ? { label: tr('Add to queue'),  fn: () => playerEnqueueById(id) } : null,
+    id     ? { label: tr('Save offline'),  fn: () => saveTracksOffline([id]) } : null,
     id     ? { sep: true } : null,
-    { label: 'Search everywhere', fn: () => drawerSearch({artist, title, sources: null}) },
-    { label: 'Search Soulseek',   fn: () => drawerSearch({artist, title, sources: ['soulseek']}) },
-    { label: 'Search YouTube',    fn: () => drawerSearch({artist, title, sources: ['youtube']}) },
+    { label: tr('Search everywhere'), fn: () => drawerSearch({artist, title, sources: null}) },
+    { label: tr('Search Soulseek'),   fn: () => drawerSearch({artist, title, sources: ['soulseek']}) },
+    { label: tr('Search YouTube'),    fn: () => drawerSearch({artist, title, sources: ['youtube']}) },
     { sep: true },
     ...goToArtistItems,
-    album  ? { label: 'Go to album',   fn: () => navigateToDiscover('album', artist, album) } : null,
-    title  ? { label: 'Similar tracks',fn: () => navigateToDiscover('similar', artist, title, id) } : null,
+    album  ? { label: tr('Go to album'),   fn: () => navigateToDiscover('album', artist, album) } : null,
+    title  ? { label: tr('Similar tracks'),fn: () => navigateToDiscover('similar', artist, title, id) } : null,
     { sep: true },
-    id     ? { label: 'Add to playlist', fn: () => addToPlaylistPromptById(id) } : null,
+    id     ? { label: tr('Add to playlist'), fn: () => addToPlaylistPromptById(id) } : null,
     { sep: true },
-    id     ? { label: 'Track info', fn: () => openTrackInfoModal(id) } : null,
-    id     ? { label: 'Delete track', fn: () => deleteTrack(id, title), danger: true } : null,
+    id     ? { label: tr('Track info'), fn: () => openTrackInfoModal(id) } : null,
+    id     ? { label: tr('Delete track'), fn: () => deleteTrack(id, title), danger: true } : null,
   ].filter(Boolean);
 
   const menu = document.createElement('div');
@@ -3312,7 +3312,7 @@ function showTrackMenu(params, event) {
       ${cover ? `<img src="${escHtml(cover)}" class="track-menu-header-cover" alt="">`
               : `<div class="track-menu-header-cover track-card-ph">♪</div>`}
       <div class="track-menu-header-meta">
-        <div class="track-menu-header-title">${escHtml(title || 'Unknown')}</div>
+        <div class="track-menu-header-title">${escHtml(title || tr('Unknown'))}</div>
         <div class="track-menu-header-artist">${escHtml(artist)}</div>
       </div>
     </div>` : '';
@@ -3385,7 +3385,7 @@ async function addToPlaylistPromptById(beetsId) {
     const r = await fetch('/api/library/playlists');
     playlists = await r.json();
   } catch {
-    showToast('Could not load playlists', 'error');
+    showToast(tr('Could not load playlists'), 'error');
     return;
   }
   const rows = playlists.map(p => `
@@ -3401,13 +3401,13 @@ async function addToPlaylistPromptById(beetsId) {
     <div class="pl-picker-box">
       <div class="pl-picker-handle"><div class="qp-drag"></div></div>
       <div class="pl-picker-header">
-        <span class="pl-picker-title">Add to playlist</span>
+        <span class="pl-picker-title">${tr('Add to playlist')}</span>
         <button class="btn-icon" onclick="closePlaylistPicker()">×</button>
       </div>
       <div class="pl-picker-list">
-        ${rows || '<div class="lib-pl-empty">No playlists yet</div>'}
+        ${rows || '<div class="lib-pl-empty">' + tr('No playlists yet') + '</div>'}
       </div>
-      <button class="pl-picker-item pl-picker-new" onclick="_plPickerCreate()">＋ New playlist…</button>
+      <button class="pl-picker-item pl-picker-new" onclick="_plPickerCreate()">${tr('＋ New playlist…')}</button>
     </div>`;
   document.body.appendChild(modal);
 }
@@ -3427,26 +3427,26 @@ async function _plPickerAdd(playlistId, playlistName) {
       body: JSON.stringify({song_ids: [beetsId]}),
     });
     const res = await r.json();
-    showToast(res.success ? `Added to ${playlistName}` : 'Failed to add', res.success ? 'success' : 'error');
+    showToast(res.success ? `${tr('Added to {0}', playlistName)}` : tr('Failed to add'), res.success ? 'success' : 'error');
     // Keep the Library tab's sidebar counts honest when it's the page we're on.
     if (res.success && typeof loadPlaylists === 'function') loadPlaylists();
   } catch {
-    showToast('Network error', 'error');
+    showToast(tr('Network error'), 'error');
   }
 }
 
 async function _plPickerCreate() {
-  const name = prompt('New playlist name:');
+  const name = prompt(tr('New playlist name:'));
   if (!name?.trim()) return;
   try {
     const r = await fetch('/api/library/playlists', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({name: name.trim()}),
     });
-    if (!r.ok) { showToast('Failed to create', 'error'); return; }
+    if (!r.ok) { showToast(tr('Failed to create'), 'error'); return; }
     const created = await r.json();
     await _plPickerAdd(created.id, created.name);
-  } catch { showToast('Network error', 'error'); }
+  } catch { showToast(tr('Network error'), 'error'); }
 }
 
 // Small floating "which source?" menu — same 3 choices as the track menu's
@@ -3457,9 +3457,9 @@ function showSourceMenu(event, {artist = '', title = '', album = ''} = {}) {
   event.stopPropagation();
   closeTrackMenu();
   const actions = [
-    { label: 'Search everywhere', fn: () => drawerSearch({artist, title, album, sources: null}) },
-    { label: 'Search Soulseek',   fn: () => drawerSearch({artist, title, album, sources: ['soulseek']}) },
-    { label: 'Search YouTube',    fn: () => drawerSearch({artist, title, album, sources: ['youtube']}) },
+    { label: tr('Search everywhere'), fn: () => drawerSearch({artist, title, album, sources: null}) },
+    { label: tr('Search Soulseek'),   fn: () => drawerSearch({artist, title, album, sources: ['soulseek']}) },
+    { label: tr('Search YouTube'),    fn: () => drawerSearch({artist, title, album, sources: ['youtube']}) },
   ];
   _menuActions = actions;
 
@@ -3500,7 +3500,7 @@ async function openTrackInfoModal(id) {
     const t = await fetch(`/api/beets/song/${id}`).then(r => r.json());
     body.innerHTML = _trackInfoHtml(t);
   } catch {
-    body.innerHTML = '<div class="disc-msg">Failed to load track info</div>';
+    body.innerHTML = '<div class="disc-msg">' + tr('Failed to load track info') + '</div>';
   }
 }
 
@@ -3525,40 +3525,40 @@ function _trackInfoHtml(t) {
     <div class="ti-header">
       ${t.cover_url ? `<img class="ti-cover" src="${escHtml(t.cover_url)}" alt="">` : '<div class="ti-cover track-card-ph">♪</div>'}
       <div class="ti-meta">
-        <div class="ti-title">${escHtml(t.title || 'Unknown')}</div>
+        <div class="ti-title">${escHtml(t.title || tr('Unknown'))}</div>
         <div class="ti-artist">${escHtml(t.artist || '')}${t.album ? ' — ' + escHtml(t.album) : ''}</div>
         <div class="ti-tags">${tags.map(tag => `<span class="ti-tag-chip">${tag}</span>`).join('')}</div>
       </div>
     </div>
 
-    <div class="ti-section-title">Tags</div>
+    <div class="ti-section-title">${tr('Tags')}</div>
     <div class="ti-grid">
-      ${field('Title', t.title)}
-      ${field('Artist', t.artist)}
-      ${field('Album', t.album)}
-      ${field('Album artist', t.albumartist)}
-      ${field('Track no.', t.track ? `${t.track}` : null)}
-      ${field('Year', t.year)}
-      ${field('Genre', t.genre)}
-      ${field('Composer', t.composer)}
+      ${field(tr('Title'), t.title)}
+      ${field(tr('Artist'), t.artist)}
+      ${field(tr('Album'), t.album)}
+      ${field(tr('Album artist'), t.albumartist)}
+      ${field(tr('Track no.'), t.track ? `${t.track}` : null)}
+      ${field(tr('Year'), t.year)}
+      ${field(tr('Genre'), t.genre)}
+      ${field(tr('Composer'), t.composer)}
     </div>
 
-    <div class="ti-section-title">Quality &amp; File</div>
+    <div class="ti-section-title">${tr('Quality &amp; File')}</div>
     <div class="ti-grid">
-      ${field('Format', t.format)}
-      ${field('Bitrate', t.bitRate ? `${t.bitRate} kbps` : null)}
-      ${field('Sample rate', t.samplerate ? `${(t.samplerate / 1000).toFixed(1)} kHz` : null)}
-      ${field('Bit depth', t.bitdepth ? `${t.bitdepth}-bit` : null)}
-      ${field('Channels', t.channels)}
-      ${field('Duration', t.duration ? formatDuration(t.duration) : null)}
-      ${field('File size', fileSizeMb)}
-      ${field('Quality check', t.quality_verdict || 'OK')}
-      ${field('Soulseek peer', t.soulseek_peer)}
+      ${field(tr('Format'), t.format)}
+      ${field(tr('Bitrate'), t.bitRate ? `${t.bitRate} kbps` : null)}
+      ${field(tr('Sample rate'), t.samplerate ? `${(t.samplerate / 1000).toFixed(1)} kHz` : null)}
+      ${field(tr('Bit depth'), t.bitdepth ? `${t.bitdepth}-bit` : null)}
+      ${field(tr('Channels'), t.channels)}
+      ${field(tr('Duration'), t.duration ? formatDuration(t.duration) : null)}
+      ${field(tr('File size'), fileSizeMb)}
+      ${field(tr('Quality check'), t.quality_verdict || 'OK')}
+      ${field(tr('Soulseek peer'), t.soulseek_peer)}
     </div>
 
     <div class="ti-actions">
-      <button class="btn btn-primary" onclick="playerPlayById(${t.id});closeTrackInfoModal()">▶︎ Play now</button>
-      <button class="btn btn-ghost" onclick="playerEnqueueById(${t.id});closeTrackInfoModal()">+ Add to queue</button>
+      <button class="btn btn-primary" onclick="playerPlayById(${t.id});closeTrackInfoModal()">${tr('▶︎ Play now')}</button>
+      <button class="btn btn-ghost" onclick="playerEnqueueById(${t.id});closeTrackInfoModal()">${tr('+ Add to queue')}</button>
     </div>`;
 }
 
@@ -3657,10 +3657,10 @@ function _showDrawerSuggest(data) {
   box.className = 'drawer-suggest';
   // First row: the full, tabbed results page for what's typed (same as Enter).
   box.innerHTML = `<div class="ds-item ds-all" onclick="_drawerSearchEnter()">
-    <span class="ds-icon">⌕</span>All results for “${escHtml(data.q || '')}”<span class="ds-meta">Enter</span></div>`;
+    <span class="ds-icon">⌕</span>${tr('All results for “{0}”', escHtml(data.q || ''))}<span class="ds-meta">${tr('Enter')}</span></div>`;
 
   if (artists.length) {
-    box.innerHTML += `<div class="ds-group">Artists</div>` +
+    box.innerHTML += `<div class="ds-group">${tr('Artists')}</div>` +
       artists.slice(0, 4).map(a => `
         <div class="ds-item" onclick="_drawerPickArtist(${escAttr(JSON.stringify(a.name))})">
           <span class="ds-icon">🎤</span>${escHtml(a.name)}
@@ -3668,7 +3668,7 @@ function _showDrawerSuggest(data) {
         </div>`).join('');
   }
   if (tracks.length) {
-    box.innerHTML += `<div class="ds-group">Tracks</div>` +
+    box.innerHTML += `<div class="ds-group">${tr('Tracks')}</div>` +
       tracks.slice(0, 4).map(t => `
         <div class="ds-item" onclick="_drawerPickTrack(${escAttr(JSON.stringify({artist: t.artist, title: t.title}))})">
           <span class="ds-icon">♪</span>${escHtml(t.title)}
@@ -4092,7 +4092,7 @@ function _deviceInfo() {
   return {
     kind,
     os: osMatch ? `${ios ? 'iOS' : 'OS'} ${osMatch[1]}.${osMatch[2]}` : '',
-    mode: _isInstalledApp() ? 'installed app' : 'browser',
+    mode: _isInstalledApp() ? tr('installed app') : 'browser',
     build: document.querySelector('script[src*="/static/app.js"]')?.getAttribute('src')?.split('?v=')[1] || '',
     screen: `${screen.width}×${screen.height}`,
     online: navigator.onLine,
@@ -4226,13 +4226,13 @@ function _sharedSpeakersHtml() {
     <div class="dp-item dp-pending">
       <div class="dp-item-info">
         <div class="dp-name">${_SPEAKER_ICON}${escHtml(p.name)}</div>
-        <div class="dp-track">New speaker wants to connect · code ${escHtml(p.code)}</div>
+        <div class="dp-track">${tr('New speaker wants to connect · code {0}', escHtml(p.code))}</div>
       </div>
-      <button class="btn btn-sm btn-primary dp-transfer-btn" onclick="speakerAnswer(${escAttr(JSON.stringify(p.code))}, true)">Add</button>
-      <button class="jam-x" title="Dismiss" onclick="speakerAnswer(${escAttr(JSON.stringify(p.code))}, false)">×</button>
+      <button class="btn btn-sm btn-primary dp-transfer-btn" onclick="speakerAnswer(${escAttr(JSON.stringify(p.code))}, true)">${tr('Add')}</button>
+      <button class="jam-x" title="${tr('Dismiss')}" onclick="speakerAnswer(${escAttr(JSON.stringify(p.code))}, false)">×</button>
     </div>`).join('');
   if (!list.length && !pending) return '';
-  return `<div class="dp-section">Speakers</div>` + pending + list.map(sp => {
+  return `<div class="dp-section">${tr('Speakers')}</div>` + pending + list.map(sp => {
     const id = escAttr(JSON.stringify(sp.id));
     // Someone else is listening there: say so, and let the person choose.
     if (sp.busy_with && sp.online && _askSpeaker === sp.id) {
@@ -4240,23 +4240,23 @@ function _sharedSpeakersHtml() {
       return `<div class="dp-item" style="flex-wrap:wrap;gap:8px" onclick="event.stopPropagation()">
         <div class="dp-item-info" style="flex-basis:100%">
           <div class="dp-name">${_SPEAKER_ICON}${escHtml(sp.name)}</div>
-          <div class="dp-track" style="white-space:normal"><strong>${who}</strong> is listening here. Join their jam and share the queue, or stop their music and play yours?</div>
+          <div class="dp-track" style="white-space:normal"><strong>${who}</strong> ${tr('is listening here. Join their jam and share the queue, or stop their music and play yours?')}</div>
         </div>
-        <button class="btn btn-sm btn-primary" onclick="jamJoinSpeaker(${id})">Join ${who}'s jam</button>
-        <button class="btn btn-sm btn-ghost" onclick="speakerPlayHere(${id}, true)">Play mine</button>
-        <button class="jam-x" title="Cancel" onclick="_askSpeaker=null;_renderDevicesPopover()">×</button>
+        <button class="btn btn-sm btn-primary" onclick="jamJoinSpeaker(${id})">${tr('Join {0}\'s jam', who)}</button>
+        <button class="btn btn-sm btn-ghost" onclick="speakerPlayHere(${id}, true)">${tr('Play mine')}</button>
+        <button class="jam-x" title="${tr('Cancel')}" onclick="_askSpeaker=null;_renderDevicesPopover()">×</button>
       </div>`;
     }
-    const busy = inJam && sp.here ? 'Playing this jam' : sp.playing_for
-      ? `Playing for ${escHtml(sp.playing_for)}${sp.current_track ? ` · ${escHtml(sp.current_track.title || '')}` : ''}`
-      : (sp.online ? 'Ready' : 'Offline');
+    const busy = inJam && sp.here ? tr('Playing this jam') : sp.playing_for
+      ? `${tr('Playing for {0}{1}', escHtml(sp.playing_for), sp.current_track ? ` · ${escHtml(sp.current_track.title || '')}` : '')}`
+      : (sp.online ? tr('Ready') : tr('Offline'));
     return `<div class="dp-item">
       <div class="dp-item-info">
         <div class="dp-name">${_SPEAKER_ICON}${escHtml(sp.name)}</div>
         <div class="dp-track dp-idle">${busy}</div>
       </div>
       ${sp.online && !(inJam && sp.here)
-        ? `<button class="btn btn-sm btn-primary dp-transfer-btn" onclick="event.stopPropagation();speakerPlayHere(${id})">Play here</button>`
+        ? `<button class="btn btn-sm btn-primary dp-transfer-btn" onclick="event.stopPropagation();speakerPlayHere(${id})">${tr('Play here')}</button>`
         : ''}
     </div>`;
   }).join('');
@@ -4283,13 +4283,13 @@ async function speakerPlayHere(speakerId, take = false) {
     const res = await r.json();
     // Someone started listening there since the list was loaded.
     if (r.status === 423) { _askSpeaker = speakerId; await _refreshDevicesPopover(); return; }
-    if (!r.ok) { showToast(res.error || 'Could not reach the speaker', 'error'); return; }
+    if (!r.ok) { showToast(res.error || tr('Could not reach the speaker'), 'error'); return; }
     // This device stops making sound: the speaker plays from now on.
     _deviceIsActive = false;
     _audio()?.pause();
     const sp = _sharedSpeakers.find(x => x.id === speakerId);
-    showToast(`Playing on ${sp ? sp.name : 'the speaker'}`, 'success');
-  } catch { showToast('Could not reach the speaker', 'error'); }
+    showToast(`${tr('Playing on {0}', sp ? sp.name : tr('the speaker'))}`, 'success');
+  } catch { showToast(tr('Could not reach the speaker'), 'error'); }
   closeDevicesPopover();
   _deviceHeartbeat();
 }
@@ -4301,9 +4301,9 @@ async function speakerAnswer(code, approve) {
       body: JSON.stringify({approve}),
     });
     const res = await r.json();
-    if (!r.ok) showToast(res.error || 'Failed', 'error');
-    else if (approve) showToast(`${res.speaker?.name || 'Speaker'} added — it connects in a few seconds`, 'success');
-  } catch { showToast('Failed', 'error'); }
+    if (!r.ok) showToast(res.error || tr('Failed'), 'error');
+    else if (approve) showToast(`${tr('{0} added — it connects in a few seconds', res.speaker?.name || tr('Speaker'))}`, 'success');
+  } catch { showToast(tr('Failed'), 'error'); }
   await _refreshDevicesPopover();
 }
 
@@ -4317,25 +4317,25 @@ function _renderDevicesPopover() {
   if (_room.startsWith('u:')) {
     const host = _jam.joined?.room === _room ? _jam.joined.host_name : 'someone';
     el.innerHTML = `<div class="dp-jam-banner">
-        <span>In <strong>${escHtml(host)}</strong>'s jam</span>
-        <button onclick="jamLeave()">Leave</button>
+        <span>${tr('In')} <strong>${escHtml(host)}</strong>${tr('\'s jam')}</span>
+        <button onclick="jamLeave()">${tr('Leave')}</button>
       </div>
-      <div class="dp-empty">You're controlling ${escHtml(host)}'s queue — add tracks, skip, pause.</div>`
+      <div class="dp-empty">${tr('You\'re controlling {0}\'s queue — add tracks, skip, pause.', escHtml(host))}</div>`
       + (_jam.joined?.can_pick === false
-        ? `<div class="jam-hint">${escHtml(host)} chooses where it plays.</div>` : _sharedSpeakersHtml());
+        ? `<div class="jam-hint">${tr('{0} chooses where it plays.', escHtml(host))}</div>` : _sharedSpeakersHtml());
     return;
   }
   if (_room !== 'me') {
     const sp = _sharedSpeakers.find(x => x.room === _room);
     el.innerHTML = `<div class="dp-jam-banner">
-        <span>Controlling <strong>${escHtml(sp ? sp.name : 'shared speaker')}</strong></span>
-        <button onclick="switchRoom('me')">Back to my player</button>
+        <span>${tr('Controlling')} <strong>${escHtml(sp ? sp.name : tr('shared speaker'))}</strong></span>
+        <button onclick="switchRoom('me')">${tr('Back to my player')}</button>
       </div>` + _sharedSpeakersHtml();
     return;
   }
 
   if (!_knownDevices.length) {
-    el.innerHTML = '<div class="dp-empty">No devices connected</div>' + _sharedSpeakersHtml() + _jamHostHtml();
+    el.innerHTML = '<div class="dp-empty">' + tr('No devices connected') + '</div>' + _sharedSpeakersHtml() + _jamHostHtml();
     return;
   }
   // Deduplicate by name when same name appears multiple times (add short ID suffix)
@@ -4354,15 +4354,15 @@ function _renderDevicesPopover() {
     const inf = dev.info || {};
     const details = [inf.kind, inf.os, inf.mode, inf.online === false ? 'offline' : '',
                      inf.offline_saved ? `${inf.offline_saved} saved` : '',
-                     dev.age_sec > 20 ? `seen ${Math.round(dev.age_sec)}s ago` : ''].filter(Boolean).join(' · ');
+                     dev.age_sec > 20 ? `${tr('seen {0}s ago', Math.round(dev.age_sec))}` : ''].filter(Boolean).join(' · ');
     const detailsLine = details ? `<div class="dp-track dp-idle">${escHtml(details)}</div>` : '';
     const trackLine = (isActive && _snapshot.current_track
       ? `<div class="dp-track">${escHtml(_snapshot.current_track.title || '')} · ${escHtml(_snapshot.current_track.artist || '')}</div>`
-      : `<div class="dp-track dp-idle">Idle</div>`) + detailsLine;
+      : `<div class="dp-track dp-idle">${tr('Idle')}</div>`) + detailsLine;
     const action = isActive
-      ? `<span class="dp-playing-label">Playing</span>`
+      ? `<span class="dp-playing-label">${tr('Playing')}</span>`
       : `<button class="btn btn-sm btn-primary dp-transfer-btn"
-           onclick="transferPlayback('${escHtml(dev.device_id)}')">Play here</button>`;
+           onclick="transferPlayback('${escHtml(dev.device_id)}')">${tr('Play here')}</button>`;
     return `<div class="dp-item ${isActive ? 'dp-active' : ''}">
       <div class="dp-item-info">
         <div class="dp-name">${deviceIcon}${escHtml(dev.device_name)}${meLabel}${suffix}</div>
@@ -4383,10 +4383,10 @@ function _jamHostHtml() {
   // back in, instead of inviting people to a second jam.
   if (_jam.joined) {
     const who = escHtml(_jam.joined.host_name);
-    return `<div class="dp-section jam-section">Jam</div>
-      <div class="dp-item"><div class="dp-item-info"><div class="dp-name">You're in ${who}'s jam</div></div>
-        <button class="btn btn-sm btn-primary" onclick="switchRoom(${escAttr(JSON.stringify(_jam.joined.room))})">Open</button>
-        <button class="jam-x" title="Leave the jam" onclick="event.stopPropagation();jamLeave().then(_renderDevicesPopover)">×</button>
+    return `<div class="dp-section jam-section">${tr('Jam')}</div>
+      <div class="dp-item"><div class="dp-item-info"><div class="dp-name">${tr('You\'re in {0}\'s jam', who)}</div></div>
+        <button class="btn btn-sm btn-primary" onclick="switchRoom(${escAttr(JSON.stringify(_jam.joined.room))})">${tr('Open')}</button>
+        <button class="jam-x" title="${tr('Leave the jam')}" onclick="event.stopPropagation();jamLeave().then(_renderDevicesPopover)">×</button>
       </div>`;
   }
   const guests = _jam.guests || [];
@@ -4397,9 +4397,9 @@ function _jamHostHtml() {
     <div class="dp-item jam-guest">
       <div class="dp-item-info">
         <div class="dp-name">${escHtml(g.username)}</div>
-        <div class="dp-track dp-idle">${g.status === 'joined' ? 'In your jam' : 'Invited — waiting…'}</div>
+        <div class="dp-track dp-idle">${g.status === 'joined' ? tr('In your jam') : tr('Invited — waiting…')}</div>
       </div>
-      <button class="jam-x" title="${g.status === 'joined' ? 'Remove from jam' : 'Cancel invite'}"
+      <button class="jam-x" title="${g.status === 'joined' ? tr('Remove from jam') : tr('Cancel invite')}"
         onclick="jamRemove(${g.id})">×</button>
     </div>`).join('');
   const picker = _jamPickerOpen && invitable.length ? `
@@ -4407,24 +4407,24 @@ function _jamHostHtml() {
       ${invitable.map(u => `
         <div class="jam-picker-row">
           <span>${escHtml(u.username)}</span>
-          <button class="btn btn-sm btn-primary" onclick="jamInvite(${u.id})">Invite</button>
+          <button class="btn btn-sm btn-primary" onclick="jamInvite(${u.id})">${tr('Invite')}</button>
         </div>`).join('')}
     </div>` : '';
   const inviteBtn = invitable.length ? `
     <button class="jam-invite-btn" onclick="event.stopPropagation();_jamPickerOpen=!_jamPickerOpen;_renderDevicesPopover()">
-      ${_jamPickerOpen ? 'Close' : (guests.length ? '+ Invite another person' : '+ Invite someone to a jam')}
+      ${_jamPickerOpen ? tr('Close') : (guests.length ? tr('+ Invite another person') : tr('+ Invite someone to a jam'))}
     </button>` : '';
   const endBtn = guests.length
-    ? `<button class="jam-end-btn" onclick="event.stopPropagation();jamEnd()">End jam</button>` : '';
+    ? `<button class="jam-end-btn" onclick="event.stopPropagation();jamEnd()">${tr('End jam')}</button>` : '';
   // Leaving without stopping the music: only a speaker can go on without you.
   const onSpeaker = _knownDevices.some(d => d.is_active && d.is_cast_client);
   const handOver = onSpeaker ? guests.filter(g => g.status === 'joined').map(g => `
-    <button class="jam-invite-btn" onclick="event.stopPropagation();jamHandOver(${g.id})">Leave, ${escHtml(g.username)} keeps it playing</button>`).join('') : '';
-  return `<div class="dp-section jam-section">Jam${guests.some(g => g.status === 'joined') ? ' · listening together' : ''}${endBtn}</div>
+    <button class="jam-invite-btn" onclick="event.stopPropagation();jamHandOver(${g.id})">${tr('Leave, {0} keeps it playing', escHtml(g.username))}</button>`).join('') : '';
+  return `<div class="dp-section jam-section">${tr('Jam{0}{1}', guests.some(g => g.status === 'joined') ? tr(' · listening together') : '', endBtn)}</div>
     ${guests.length ? '' : '<div class="jam-hint">Let someone add tracks to what you\'re playing.</div>'}
     ${rows}${guests.length ? `<label class="jam-hint" style="display:flex;gap:8px;align-items:center;cursor:pointer" onclick="event.stopPropagation()">
       <input type="checkbox" ${_jam.guests_can_pick ? 'checked' : ''} onchange="jamGuestsCanPick(this.checked)">
-      Guests can choose the speaker</label>` : ''}${handOver}${inviteBtn}${picker}`;
+      ${tr('Guests can choose the speaker')}</label>` : ''}${handOver}${inviteBtn}${picker}`;
 }
 
 async function jamGuestsCanPick(allowed) {
@@ -4436,31 +4436,31 @@ async function _jamPost(url, body) {
   try {
     const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const data = await r.json();
-    if (!r.ok) { showToast(data.error || 'Something went wrong', 'error'); return null; }
+    if (!r.ok) { showToast(data.error || tr('Something went wrong'), 'error'); return null; }
     _onJamState(data, false);
     return data;
-  } catch { showToast('Network error', 'error'); return null; }
+  } catch { showToast(tr('Network error'), 'error'); return null; }
 }
 
 async function jamInvite(userId) {
   const u = _jamUsers.find(x => x.id === userId);
   _jamPickerOpen = false;
   if (await _jamPost('/api/jam/invite', {user_id: userId})) {
-    showToast(`Invited ${u ? u.username : ''} — they'll get a prompt to join`, 'success');
+    showToast(`${tr('Invited {0} — they\'ll get a prompt to join', u ? u.username : '')}`, 'success');
   }
   _renderDevicesPopover();
 }
 
 async function jamEnd() {
-  if (await _jamPost('/api/jam/end', {})) showToast('Jam ended', 'info');
+  if (await _jamPost('/api/jam/end', {})) showToast(tr('Jam ended'), 'info');
   _jamPickerOpen = false;
   _renderDevicesPopover();
 }
 
 async function jamHandOver(userId) {
-  const name = (_jam.guests || []).find(g => g.id === userId)?.username || 'Your guest';
-  if (!confirm(`Leave the jam to ${name}? The speaker plays on, and this queue replaces ${name}'s own.`)) return;
-  if (await _jamPost('/api/jam/hand_over', {user_id: userId})) showToast(`${name} has the jam now`, 'success');
+  const name = (_jam.guests || []).find(g => g.id === userId)?.username || tr('Your guest');
+  if (!confirm(`${tr('Leave the jam to {0}? The speaker plays on, and this queue replaces {1}\'s own.', name, name)}`)) return;
+  if (await _jamPost('/api/jam/hand_over', {user_id: userId})) showToast(`${tr('{0} has the jam now', name)}`, 'success');
   _refreshDevicesPopover();
 }
 
@@ -4491,11 +4491,11 @@ function _onJamState(jam, fromHeartbeat = true) {
   // As the host: say when someone accepts or declines.
   if (fromHeartbeat) {
     for (const g of _jam.guests) {
-      if (_jamSeen && g.status === 'joined' && prevGuests.get(g.id)?.status !== 'joined') showToast(`${g.username} joined your jam`, 'success');
+      if (_jamSeen && g.status === 'joined' && prevGuests.get(g.id)?.status !== 'joined') showToast(`${tr('{0} joined your jam', g.username)}`, 'success');
       prevGuests.delete(g.id);
     }
     for (const g of prevGuests.values()) {
-      showToast(g.status === 'invited' ? `${g.username} declined the jam invite` : `${g.username} left your jam`, 'info');
+      showToast(g.status === 'invited' ? `${tr('{0} declined the jam invite', g.username)}` : `${tr('{0} left your jam', g.username)}`, 'info');
     }
   }
 
@@ -4506,14 +4506,14 @@ function _onJamState(jam, fromHeartbeat = true) {
   if (_room.startsWith('u:') && _jam.joined?.room !== _room) {
     if (fromHeartbeat && _jam.joined) {
       switchRoom(_jam.joined.room);
-      showToast(`${_jam.joined.host_name} has the jam now`, 'info');
+      showToast(`${tr('{0} has the jam now', _jam.joined.host_name)}`, 'info');
     } else {
       switchRoom('me');
       if (fromHeartbeat) {
         fetch('/api/player/state').then(r => r.json())
-          .then(s => showToast(s.status === 'playing' ? 'The jam is yours now' : 'The jam has ended', 'info'))
+          .then(s => showToast(s.status === 'playing' ? tr('The jam is yours now') : tr('The jam has ended'), 'info'))
           .catch(() => {});
-      } else showToast('The jam has ended', 'info');
+      } else showToast(tr('The jam has ended'), 'info');
     }
   }
 
@@ -4541,10 +4541,10 @@ function _renderJamInvite() {
     <div class="jam-invite-icon">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
     </div>
-    <div class="jam-invite-text"><strong>${escHtml(inv.host_name)}</strong> invites you to their jam<small>You'll control their queue together</small></div>
+    <div class="jam-invite-text"><strong>${escHtml(inv.host_name)}</strong> ${tr('invites you to their jam')}<small>${tr('You\'ll control their queue together')}</small></div>
     <div class="jam-invite-btns">
-      <button class="btn btn-sm btn-ghost" onclick="jamAnswer(${inv.host_id}, false)">Decline</button>
-      <button class="btn btn-sm btn-primary" onclick="jamAnswer(${inv.host_id}, true)">Join</button>
+      <button class="btn btn-sm btn-ghost" onclick="jamAnswer(${inv.host_id}, false)">${tr('Decline')}</button>
+      <button class="btn btn-sm btn-primary" onclick="jamAnswer(${inv.host_id}, true)">${tr('Join')}</button>
     </div>`;
 }
 
@@ -4598,12 +4598,12 @@ function _userMenuOutside(e) {
 async function clearDownloadedMusic() {
   document.getElementById('user-menu')?.classList.add('hidden');
   const st = await offlineStatus();
-  if (st === null) { showToast('Offline storage isn’t available on this device', 'error'); return; }
-  if (!st.count) { showToast('No downloaded music on this device', 'info'); return; }
+  if (st === null) { showToast(tr('Offline storage isn’t available on this device'), 'error'); return; }
+  if (!st.count) { showToast(tr('No downloaded music on this device'), 'info'); return; }
   if (!confirm(`Remove ${st.count} downloaded track${st.count === 1 ? '' : 's'} (${_fmtBytes(st.bytes)}) from this device?\n\nThey stay in your library and can be downloaded again.`)) return;
   await offlineClearAll();
   _savedIds.clear();
-  showToast(`Removed ${st.count} tracks, freed ${_fmtBytes(st.bytes)}`, 'success');
+  showToast(`${tr('Removed {0} tracks, freed {1}', st.count, _fmtBytes(st.bytes))}`, 'success');
   // A "Saved only" list and the ⤓ marks must reflect it straight away.
   if (typeof _renderAllTracks === 'function') _renderAllTracks();
   if (!document.getElementById('storage-modal')?.classList.contains('hidden')) renderStorage();
@@ -4613,7 +4613,7 @@ function openPlaybackLog() {
   document.getElementById('user-menu')?.classList.add('hidden');
   const pre = document.getElementById('pblog-text');
   const ver = document.querySelector('script[src*="/static/app.js"]')?.getAttribute('src')?.split('?v=')[1] || '?';
-  pre.textContent = `build ${ver} · ${_isInstalledApp() ? 'installed app' : 'browser'} · id ${_getDeviceId()}\n` +
+  pre.textContent = `build ${ver} · ${_isInstalledApp() ? tr('installed app') : 'browser'} · id ${_getDeviceId()}\n` +
                     (_pbLog.length ? _pbLog.slice(-150).join('\n') : '(empty)');
   document.getElementById('pblog-modal')?.classList.remove('hidden');
   pre.scrollTop = pre.scrollHeight;
@@ -4626,8 +4626,8 @@ function closeAbout() { document.getElementById('about-modal')?.classList.add('h
 function closePlaybackLog() { document.getElementById('pblog-modal')?.classList.add('hidden'); }
 async function copyPlaybackLog() {
   const text = _pbLog.slice(-150).join('\n');
-  try { await navigator.clipboard.writeText(text); showToast('Copied', 'success'); }
-  catch { showToast('Select the text and copy it by hand', 'info'); }
+  try { await navigator.clipboard.writeText(text); showToast(tr('Copied'), 'success'); }
+  catch { showToast(tr('Select the text and copy it by hand'), 'info'); }
 }
 function clearPlaybackLog() {
   _pbLog = []; try { localStorage.removeItem(_PBLOG_KEY); } catch {}
@@ -4640,7 +4640,7 @@ function clearPlaybackLog() {
 // Storage & offline).
 async function clearCacheAndReload() {
   document.getElementById('user-menu')?.classList.add('hidden');
-  showToast('Clearing cache…', 'info');
+  showToast(tr('Clearing cache…'), 'info');
   try { await _swRequest({type: 'CLEAR_CACHE', which: 'all'}, 10000); } catch {}
   try {
     const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
@@ -4656,16 +4656,16 @@ async function signOut() {
   location.href = '/login';
 }
 async function changePassword() {
-  const current = prompt('Current password:');
+  const current = prompt(tr('Current password:'));
   if (!current) return;
-  const next = prompt('New password (min 6 characters):');
+  const next = prompt(tr('New password (min 6 characters):'));
   if (!next) return;
   const r = await fetch('/api/auth/password', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({current, new: next}),
   });
   const d = await r.json().catch(() => ({}));
-  showToast(r.ok ? 'Password changed' : (d.error || 'Failed'), r.ok ? 'success' : 'error');
+  showToast(r.ok ? tr('Password changed') : (d.error || tr('Failed')), r.ok ? 'success' : 'error');
   document.getElementById('user-menu')?.classList.add('hidden');
 }
 
@@ -4717,7 +4717,7 @@ function markOfflineRows(root = document) {
     const title = card.querySelector('.track-card-title');
     const badge = title?.querySelector('.offline-badge');
     if (saved && title && !badge) {
-      title.insertAdjacentHTML('afterbegin', '<span class="offline-badge" title="Saved on this device — plays without a connection">⤓</span> ');
+      title.insertAdjacentHTML('afterbegin', '<span class="offline-badge" title="' + tr('Saved on this device — plays without a connection') + '">⤓</span> ');
     } else if (!saved && badge) badge.remove();
   });
 }
@@ -4772,9 +4772,8 @@ async function renderStorage() {
   if (!el) return;
   const st = await offlineStatus();
   if (!st) {
-    el.innerHTML = `<h3 class="storage-h">Storage &amp; offline</h3>
-      <p class="storage-note">Offline storage isn't available here. It needs a secure (HTTPS, trusted certificate) page —
-      add the app to the home screen from Safari over the trusted address.</p>`;
+    el.innerHTML = `<h3 class="storage-h">${tr('Storage &amp; offline')}</h3>
+      <p class="storage-note">${tr('Offline storage isn\'t available here. It needs a secure (HTTPS, trusted certificate) page — add the app to the home screen from Safari over the trusted address.')}</p>`;
     return;
   }
   let est = {}, persisted = false;
@@ -4783,56 +4782,55 @@ async function renderStorage() {
   const pct = Math.min(100, Math.round(st.bytes / st.maxBytes * 100));
   const bf = _bufFwd(), bb = _bufBack(), buf = st.buffer || {count: 0, bytes: 0};
   el.innerHTML = `
-    <h3 class="storage-h">Storage &amp; offline</h3>
-    <div class="storage-row"><span>Saved tracks</span><strong>${st.count} · ${_fmtBytes(st.bytes)}</strong></div>
+    <h3 class="storage-h">${tr('Storage &amp; offline')}</h3>
+    <div class="storage-row"><span>${tr('Saved tracks')}</span><strong>${st.count} · ${_fmtBytes(st.bytes)}</strong></div>
     <div class="sidebar-stats-bar storage-bar"><div class="sidebar-stats-fill" style="width:${pct}%"></div></div>
     <div class="storage-row">
-      <span>Limit for saved tracks</span>
+      <span>${tr('Limit for saved tracks')}</span>
       <select class="select-sm" onchange="setStorageLimit(this.value)">
         ${_LIMITS_MB.concat(_LIMITS_MB.includes(limitMb) ? [] : [limitMb]).sort((a, b) => a - b)
             .map(m => `<option value="${m}" ${m === limitMb ? 'selected' : ''}>${m >= 1024 ? +(m / 1024).toFixed(1) + ' GB' : m + ' MB'}</option>`).join('')}
       </select>
     </div>
-    <div class="storage-note" style="margin-top:0">Full original files, never re-encoded, kept until you remove them. Save whole albums, artists, playlists and likes with the “⤓ Save offline” buttons.</div>
+    <div class="storage-note" style="margin-top:0">${tr('Full original files, never re-encoded, kept until you remove them. Save whole albums, artists, playlists and likes with the “⤓ Save offline” buttons.')}</div>
     <div class="storage-actions">
-      <button class="btn btn-ghost btn-sm" ${st.count ? '' : 'disabled'} onclick="clearSavedTracks()">Remove saved tracks</button>
+      <button class="btn btn-ghost btn-sm" ${st.count ? '' : 'disabled'} onclick="clearSavedTracks()">${tr('Remove saved tracks')}</button>
     </div>
 
     <div class="storage-sep"></div>
-    <div class="storage-h2">Playback buffer</div>
-    <div class="storage-note" style="margin:0 0 6px">Keeps a few tracks around the one playing, so a dropped connection doesn't stop the music. It is cleaned up automatically as the queue moves on, and is separate from saved music.</div>
+    <div class="storage-h2">${tr('Playback buffer')}</div>
+    <div class="storage-note" style="margin:0 0 6px">${tr('Keeps a few tracks around the one playing, so a dropped connection doesn\'t stop the music. It is cleaned up automatically as the queue moves on, and is separate from saved music.')}</div>
     <div class="storage-row">
-      <span>Tracks ahead</span>
+      <span>${tr('Tracks ahead')}</span>
       <select class="select-sm" onchange="setBufFwd(this.value)">
-        ${_BUF_FWD_CHOICES.map(n => `<option value="${n}" ${n === bf ? 'selected' : ''}>${n || 'Off'}</option>`).join('')}
+        ${_BUF_FWD_CHOICES.map(n => `<option value="${n}" ${n === bf ? 'selected' : ''}>${n || tr('Off')}</option>`).join('')}
       </select>
     </div>
     <div class="storage-row">
-      <span>Keep after playing</span>
+      <span>${tr('Keep after playing')}</span>
       <select class="select-sm" onchange="setBufBack(this.value)">
-        ${_BUF_BACK_CHOICES.map(n => `<option value="${n}" ${n === bb ? 'selected' : ''}>${n || 'None'}</option>`).join('')}
+        ${_BUF_BACK_CHOICES.map(n => `<option value="${n}" ${n === bb ? 'selected' : ''}>${n || tr('None')}</option>`).join('')}
       </select>
     </div>
-    <div class="storage-row"><span>Buffered now</span><span>${buf.count} track${buf.count === 1 ? '' : 's'} · ${_fmtBytes(buf.bytes)}</span>
-      <button class="btn btn-ghost btn-sm" ${buf.count ? '' : 'disabled'} onclick="clearBuffer()">Clear</button></div>
+    <div class="storage-row"><span>${tr('Buffered now')}</span><span>${tr('{0} tracks · {1}', buf.count, _fmtBytes(buf.bytes))}</span>
+      <button class="btn btn-ghost btn-sm" ${buf.count ? '' : 'disabled'} onclick="clearBuffer()">${tr('Clear')}</button></div>
 
     <div class="storage-sep"></div>
-    <div class="storage-row"><span>Cover art</span><span>${st.covers} images</span>
-      <button class="btn btn-ghost btn-sm" onclick="clearAppCache('covers')">Clear</button></div>
-    <div class="storage-row"><span>Pages &amp; app files</span><span>${st.pages} items</span>
-      <button class="btn btn-ghost btn-sm" onclick="clearAppCache('pages')">Clear</button></div>
-    <div class="storage-row"><span>Library lists</span><span>${st.data} items</span>
-      <button class="btn btn-ghost btn-sm" onclick="clearAppCache('data')">Clear</button></div>
+    <div class="storage-row"><span>${tr('Cover art')}</span><span>${st.covers} images</span>
+      <button class="btn btn-ghost btn-sm" onclick="clearAppCache('covers')">${tr('Clear')}</button></div>
+    <div class="storage-row"><span>${tr('Pages &amp; app files')}</span><span>${st.pages} items</span>
+      <button class="btn btn-ghost btn-sm" onclick="clearAppCache('pages')">${tr('Clear')}</button></div>
+    <div class="storage-row"><span>${tr('Library lists')}</span><span>${st.data} items</span>
+      <button class="btn btn-ghost btn-sm" onclick="clearAppCache('data')">${tr('Clear')}</button></div>
     <div class="storage-actions">
-      <button class="btn btn-ghost btn-sm" onclick="clearAppCache('all')">Clear all caches</button>
+      <button class="btn btn-ghost btn-sm" onclick="clearAppCache('all')">${tr('Clear all caches')}</button>
     </div>
 
     <div class="storage-note">
-      This site uses ${est.usage ? _fmtBytes(est.usage) : '—'} of ${est.quota ? _fmtBytes(est.quota) : '—'} allowed
-      · protected from eviction: ${persisted ? 'yes' : 'no'}
+      ${tr('This site uses {0} of {1} allowed · protected from eviction: {2}', est.usage ? _fmtBytes(est.usage) : '—', est.quota ? _fmtBytes(est.quota) : '—', persisted ? 'yes' : 'no')}
     </div>
-    ${st.items.length ? `<div class="storage-sep"></div><div class="storage-h2">Saved tracks</div>
-      <div id="storage-saved" class="storage-saved">Loading…</div>` : ''}`;
+    ${st.items.length ? `<div class="storage-sep"></div><div class="storage-h2">${tr('Saved tracks')}</div>
+      <div id="storage-saved" class="storage-saved">${tr('Loading…')}</div>` : ''}`;
   if (st.items.length) _renderSavedList(st.items);
 }
 
@@ -4842,19 +4840,19 @@ async function _renderSavedList(items) {
   const rows = await Promise.all(items.sort((a, b) => b.savedAt - a.savedAt).slice(0, 100).map(async it => {
     let t = null;
     try { t = await fetch(`/api/beets/song/${it.id}`).then(r => r.ok ? r.json() : null); } catch {}
-    const name = t ? `${escHtml(t.title || '')} <span class="storage-dim">— ${escHtml(t.artist || '')}</span>` : `Track #${it.id}`;
+    const name = t ? `${escHtml(t.title || '')} <span class="storage-dim">— ${escHtml(t.artist || '')}</span>` : `${tr('Track #{0}', it.id)}`;
     return `<div class="storage-row"><span class="storage-saved-name">${name}</span>
       <span class="storage-dim">${_fmtBytes(it.size)}</span>
       <button class="btn btn-ghost btn-sm" onclick="removeSavedTrack(${it.id})">✕</button></div>`;
   }));
-  box.innerHTML = rows.join('') + (items.length > 100 ? `<div class="storage-note">…and ${items.length - 100} more</div>` : '');
+  box.innerHTML = rows.join('') + (items.length > 100 ? `<div class="storage-note">${tr('…and {0} more', items.length - 100)}</div>` : '');
 }
 
 async function setStorageLimit(mb) { await _swRequest({type: 'SET_LIMIT', bytes: Number(mb) * 1048576}); renderStorage(); }
-async function clearAppCache(which) { await _swRequest({type: 'CLEAR_CACHE', which}); showToast('Cleared', 'success'); renderStorage(); }
+async function clearAppCache(which) { await _swRequest({type: 'CLEAR_CACHE', which}); showToast(tr('Cleared'), 'success'); renderStorage(); }
 async function removeSavedTrack(id) { await offlineRemove(id); _savedIds.delete(id); renderStorage(); }
 async function clearSavedTracks() {
-  if (!confirm('Remove all tracks saved for offline playback from this device?')) return;
+  if (!confirm(tr('Remove all tracks saved for offline playback from this device?'))) return;
   await offlineClearAll(); _savedIds.clear(); renderStorage();
 }
 

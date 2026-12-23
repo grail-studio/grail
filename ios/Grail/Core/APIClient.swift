@@ -8,16 +8,16 @@ enum APIError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured: return "Server address is not set"
-        case .notSignedIn: return "Not signed in"
-        case .wrongCredentials: return "Wrong username or password"
+        case .notConfigured: return L("Server address is not set")
+        case .notSignedIn: return L("Not signed in")
+        case .wrongCredentials: return L("Wrong username or password")
         case .http(let code, let body):
             if let body, let data = body.data(using: .utf8),
                let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let msg = obj["error"] as? String {
                 return msg
             }
-            return "Server error \(code)"
+            return L("Server error {0}", code)
         }
     }
 }
@@ -54,6 +54,7 @@ final class APIClient {
         var req = URLRequest(url: try url(path), timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(I18n.shared.lang, forHTTPHeaderField: "X-Grail-Lang")
         if let json {
             req.httpBody = try JSONSerialization.data(withJSONObject: json)
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -467,8 +468,8 @@ final class APIClient {
     func download(_ result: SourceResult) async throws -> String {
         let data = try await request("/api/download", method: "POST", json: result.raw, timeout: 15)
         let answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-        if answer["status"] as? String == "already_in_library" { return "Already in the library" }
-        return "Downloading \(result.format) from \(result.source == "soulseek" ? (result.peer ?? "Soulseek") : "YouTube")"
+        if answer["status"] as? String == "already_in_library" { return L("Already in the library") }
+        return L("Downloading {0} from {1}", result.format, result.source == "soulseek" ? (result.peer ?? "Soulseek") : "YouTube")
     }
 
     /// Copies of an album on Soulseek, closest to the tracklist first.
@@ -486,8 +487,8 @@ final class APIClient {
         let answer = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         let n = (answer["enqueued"] as? NSNumber)?.intValue ?? 0
         let skipped = (answer["skipped"] as? [Any])?.count ?? 0
-        if n == 0 { return "Already in the library" }
-        return "Downloading \(n) tracks from \(copy.username)" + (skipped > 0 ? " (\(skipped) already here)" : "")
+        if n == 0 { return L("Already in the library") }
+        return L("Downloading {0} tracks from {1}", n, copy.username) + (skipped > 0 ? L(" ({0} already here)", skipped) : "")
     }
 
     private func pathPart(_ s: String) -> String {

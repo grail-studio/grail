@@ -35,14 +35,14 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 
 sealed class ApiException(message: String) : IOException(message) {
-    object NotConfigured : ApiException("Server address is not set")
-    object NotSignedIn : ApiException("Not signed in")
-    object WrongCredentials : ApiException("Wrong username or password")
+    object NotConfigured : ApiException(tr("Server address is not set"))
+    object NotSignedIn : ApiException(tr("Not signed in"))
+    object WrongCredentials : ApiException(tr("Wrong username or password"))
     /** The server answered, but it has no such endpoint: it is older than the app. */
-    class MissingEndpoint(path: String) : ApiException("Your server doesn't have this yet ($path). Update your server.")
+    class MissingEndpoint(path: String) : ApiException(tr("Your server doesn't have this yet ({0}). Update your server.", path))
     class Http(val code: Int, message: String) : ApiException(message)
     /** Not an answer from Grail at all (a login page of a proxy in front, a captive portal). */
-    object NotGrail : ApiException("That address doesn't answer like a Grail server")
+    object NotGrail : ApiException(tr("That address doesn't answer like a Grail server"))
 }
 
 val GrailJson = Json {
@@ -100,6 +100,7 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
         val req = Request.Builder()
             .url(url(path))
             .header("Accept", "application/json")
+            .header("X-Grail-Lang", I18n.lang)
             .method(method, body?.toString()?.toRequestBody(JSON) ?: if (method == "GET") null else "{}".toRequestBody(JSON))
             .build()
         val call = http.newBuilder().callTimeout(timeoutSec, TimeUnit.SECONDS).build().newCall(req)
@@ -108,7 +109,7 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
             when {
                 resp.code == 401 -> throw ApiException.NotSignedIn
                 resp.code == 404 && !looksLikeJson(text) -> throw ApiException.MissingEndpoint(path.substringBefore('?'))
-                !resp.isSuccessful -> throw ApiException.Http(resp.code, errorMessage(text) ?: "Server error ${resp.code}")
+                !resp.isSuccessful -> throw ApiException.Http(resp.code, errorMessage(text) ?: tr("Server error {0}", resp.code))
             }
             if (!looksLikeJson(text)) throw ApiException.NotGrail
             text

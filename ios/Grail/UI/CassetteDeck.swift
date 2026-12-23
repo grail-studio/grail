@@ -33,9 +33,9 @@ struct CassetteDeck: View {
         .contentShape(Rectangle())
         .onTapGesture { player.toggle() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(player.current.map { "\($0.displayTitle), \($0.artist)" } ?? "Nothing playing")
+        .accessibilityLabel(player.current.map { "\($0.displayTitle), \($0.artist)" } ?? L("Nothing playing"))
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint(player.isPlaying ? "Pauses" : "Plays")
+        .accessibilityHint(player.isPlaying ? L("Pauses") : L("Plays"))
         .onAppear { spin.snap(playing: player.isPlaying) }
         .onChange(of: player.isPlaying) { _, playing in spin.playing = playing }
         .onDisappear { spin.stop() }

@@ -60,6 +60,7 @@ import app.grail.android.core.soulseekLogin
 import app.grail.android.core.soulseekNewAccount
 import app.grail.android.core.sources
 import kotlinx.coroutines.launch
+import app.grail.android.core.tr
 
 /**
  * Settings → Server admin (admins only): download sources, the Soulseek
@@ -115,7 +116,7 @@ fun AdminScreen(padding: PaddingValues) {
                 message = done
                 failed = false
             } catch (e: Exception) {
-                message = e.message ?: "Something went wrong"
+                message = e.message ?: tr("Something went wrong")
                 failed = true
             }
             runCatching { load() }
@@ -129,7 +130,7 @@ fun AdminScreen(padding: PaddingValues) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).imePadding()) {
-        ScreenTitle("Server admin")
+        ScreenTitle(tr("Server admin"))
         if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
         message?.let {
             Text(it, color = if (failed) Grail.Pink else MaterialTheme.colorScheme.primary,
@@ -137,63 +138,63 @@ fun AdminScreen(padding: PaddingValues) {
         }
 
         update?.let { u ->
-            AdminGroup("Updates") {
-                val ver = when (u.version) { "dev" -> "built from source"; "unknown" -> "an older version"; else -> u.version }
+            AdminGroup(tr("Updates")) {
+                val ver = when (u.version) { "dev" -> tr("built from source"); "unknown" -> tr("an older version"); else -> u.version }
                 Text(when {
-                    updating || u.updating -> "Updating… the server is back in a minute or two."
-                    u.available -> "${u.latest.ifBlank { "A new version" }} is out (this server runs $ver)."
-                    else -> "Up to date: $ver"
+                    updating || u.updating -> tr("Updating… the server is back in a minute or two.")
+                    u.available -> tr("{0} is out (this server runs {1}).", u.latest.ifBlank { tr("A new version") }, ver)
+                    else -> tr("Up to date: {0}", ver)
                 })
                 if (u.canUpdate) {
                     if (u.available && !(updating || u.updating)) {
                         Button(onClick = { askUpdate = true }, enabled = !busy,
-                            modifier = Modifier.padding(top = 6.dp)) { Text("Update now") }
+                            modifier = Modifier.padding(top = 6.dp)) { Text(tr("Update now")) }
                     }
-                    SwitchLine("Update by itself", "A new release is installed at night, between 4 and 5.", u.auto, !busy) { on ->
+                    SwitchLine(tr("Update by itself"), tr("A new release is installed at night, between 4 and 5."), u.auto, !busy) { on ->
                         act { g.api.saveServerSettings(mapOf("auto_update" to if (on) "true" else "false")) }
                     }
                 } else {
-                    Hint("To update, in Grail's folder on the server:")
+                    Hint(tr("To update, in Grail's folder on the server:"))
                     SelectionContainer { Text(u.manual, style = MaterialTheme.typography.bodySmall) }
-                    Hint("Running the installer again once adds the Update key here.")
+                    Hint(tr("Running the installer again once adds the Update key here."))
                 }
                 if (u.releaseUrl.isNotBlank()) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                    TextButton(onClick = { uri.openUri(u.releaseUrl) }) { Text("What's new") }
+                    TextButton(onClick = { uri.openUri(u.releaseUrl) }) { Text(tr("What's new")) }
                 }
             }
         }
 
         // Sources: the same switches as the web's Settings → Sources.
         sources?.let { s ->
-            AdminGroup("Sources") {
+            AdminGroup(tr("Sources")) {
                 SwitchLine("Soulseek",
-                    if (s.soulseek.connected) "Connected as ${s.soulseek.user.orEmpty()}" else "Not connected",
+                    if (s.soulseek.connected) tr("Connected as {0}", s.soulseek.user.orEmpty()) else tr("Not connected"),
                     s.sources["soulseek"] ?: false, !busy) { on -> act { sources = g.api.setSource("soulseek", on) } }
-                SwitchLine("YouTube", "Only when you choose it: lossy, as a fallback.",
+                SwitchLine("YouTube", tr("Only when you choose it: lossy, as a fallback."),
                     s.sources["youtube"] ?: false, !busy) { on -> act { sources = g.api.setSource("youtube", on) } }
-                Hint("Off: Grail doesn't search or download there, for everyone on this server.")
+                Hint(tr("Off: Grail doesn't search or download there, for everyone on this server."))
             }
         }
 
         settings?.let { st ->
             val locked = st.item("soulseek_username")?.fromEnv == true
-            AdminGroup("Soulseek account") {
+            AdminGroup(tr("Soulseek account")) {
                 Text(st.soulseek.status, style = MaterialTheme.typography.bodySmall)
                 if (locked) {
-                    Hint("Set by the server's environment; change it there.")
+                    Hint(tr("Set by the server's environment; change it there."))
                 } else {
-                    OutlinedTextField(slUser, { slUser = it }, Modifier.fillMaxWidth(), label = { Text("Username") }, singleLine = true)
+                    OutlinedTextField(slUser, { slUser = it }, Modifier.fillMaxWidth(), label = { Text(tr("Username")) }, singleLine = true)
                     OutlinedTextField(slPass, { slPass = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(if (st.item("soulseek_password")?.isSet == true) "Password (saved; leave empty to keep)" else "Password") },
+                        label = { Text(if (st.item("soulseek_password")?.isSet == true) tr("Password (saved; leave empty to keep)") else tr("Password")) },
                         visualTransformation = PasswordVisualTransformation())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                         Button(onClick = {
-                            act("Connected") { g.api.soulseekLogin(slUser.trim(), slPass); slPass = "" }
-                        }, enabled = !busy && slUser.isNotBlank()) { Text("Save and connect") }
-                        OutlinedButton(onClick = { askNew = true }, enabled = !busy) { Text("New account") }
+                            act(tr("Connected")) { g.api.soulseekLogin(slUser.trim(), slPass); slPass = "" }
+                        }, enabled = !busy && slUser.isNotBlank()) { Text(tr("Save and connect")) }
+                        OutlinedButton(onClick = { askNew = true }, enabled = !busy) { Text(tr("New account")) }
                     }
-                    Hint("A name nobody has yet creates a new account on first login.")
+                    Hint(tr("A name nobody has yet creates a new account on first login."))
                     created?.let { acc ->
                         SelectionContainer {
                             Column(Modifier.padding(top = 6.dp)) {
@@ -201,7 +202,7 @@ fun AdminScreen(padding: PaddingValues) {
                                 Text("Password: ${acc.password}")
                             }
                         }
-                        Hint("Note the password down: it isn't shown again.")
+                        Hint(tr("Note the password down: it isn't shown again."))
                     }
                 }
             }
@@ -215,58 +216,58 @@ fun AdminScreen(padding: PaddingValues) {
             if (groups.isNotEmpty()) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Button(onClick = {
-                        act("Saved") {
+                        act(tr("Saved")) {
                             settings = g.api.saveServerSettings(edited.toMap())
                             edited.clear()
                         }
-                    }, enabled = !busy && edited.isNotEmpty()) { Text("Save settings") }
+                    }, enabled = !busy && edited.isNotEmpty()) { Text(tr("Save settings")) }
                 }
             }
         }
 
-        AdminGroup("People") {
+        AdminGroup(tr("People")) {
             people.forEach { p ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(p.username + if (p.id == me?.id) " (you)" else "", Modifier.weight(1f))
-                    Text("Admin", style = MaterialTheme.typography.bodySmall)
+                    Text(p.username + if (p.id == me?.id) tr(" (you)") else "", Modifier.weight(1f))
+                    Text(tr("Admin"), style = MaterialTheme.typography.bodySmall)
                     Checkbox(p.isAdmin, { on -> act { g.api.setAdmin(p.id, on) } }, enabled = !busy && p.id != me?.id)
-                    TextButton(onClick = { toDelete = p }, enabled = !busy && p.id != me?.id) { Text("Remove", color = Grail.Pink) }
+                    TextButton(onClick = { toDelete = p }, enabled = !busy && p.id != me?.id) { Text(tr("Remove"), color = Grail.Pink) }
                 }
             }
             Spacer(Modifier.height(6.dp))
-            OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = { Text("New person's username") }, singleLine = true)
-            OutlinedTextField(newPass, { newPass = it }, Modifier.fillMaxWidth(), label = { Text("Their password") }, singleLine = true,
+            OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = { Text(tr("New person's username")) }, singleLine = true)
+            OutlinedTextField(newPass, { newPass = it }, Modifier.fillMaxWidth(), label = { Text(tr("Their password")) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation())
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(newAdmin, { newAdmin = it })
-                Text("Admin")
+                Text(tr("Admin"))
                 Spacer(Modifier.weight(1f))
                 Button(onClick = {
-                    act("Added ${newName.trim()}") {
+                    act(tr("Added {0}", newName.trim())) {
                         g.api.addPerson(newName.trim(), newPass, newAdmin)
                         newName = ""; newPass = ""; newAdmin = false
                     }
-                }, enabled = !busy && newName.isNotBlank() && newPass.isNotEmpty()) { Text("Add") }
+                }, enabled = !busy && newName.isNotBlank() && newPass.isNotEmpty()) { Text(tr("Add")) }
             }
         }
 
         if (settings != null) {
-            AdminGroup("Music folder") {
-                Hint("Adds music copied into the library folder by hand. Nothing is moved or renamed.")
+            AdminGroup(tr("Music folder")) {
+                Hint(tr("Adds music copied into the library folder by hand. Nothing is moved or renamed."))
                 OutlinedButton(onClick = {
                     scanning = true
                     act {
                         val r = g.api.scanLibrary()
                         scanning = false
                         message = when {
-                            r.running -> "Still scanning on the server"
-                            r.added == null -> "Scan failed (see the server's log)"
-                            r.added == 0 -> "Nothing new"
-                            else -> "Added ${r.added} tracks"
+                            r.running -> tr("Still scanning on the server")
+                            r.added == null -> tr("Scan failed (see the server's log)")
+                            r.added == 0 -> tr("Nothing new")
+                            else -> tr("Added {0} tracks", r.added)
                         }
                         if (r.added != null && r.added > 0) g.library.sync()
                     }
-                }, enabled = !busy) { Text(if (scanning) "Scanning…" else "Scan the music folder") }
+                }, enabled = !busy) { Text(if (scanning) tr("Scanning…") else tr("Scan the music folder")) }
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -275,45 +276,45 @@ fun AdminScreen(padding: PaddingValues) {
     if (askNew) {
         AlertDialog(
             onDismissRequest = { askNew = false },
-            title = { Text("Make a new Soulseek account?") },
-            text = { Text("Grail picks a free name and a password and switches to them. The current login is replaced.") },
+            title = { Text(tr("Make a new Soulseek account?")) },
+            text = { Text(tr("Grail picks a free name and a password and switches to them. The current login is replaced.")) },
             confirmButton = {
                 TextButton(onClick = {
                     askNew = false
-                    act("Connected") {
+                    act(tr("Connected")) {
                         val acc = g.api.soulseekNewAccount()
                         created = acc
                         slUser = acc.username
                         slPass = ""
                     }
-                }) { Text("Make it") }
+                }) { Text(tr("Make it")) }
             },
-            dismissButton = { TextButton(onClick = { askNew = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { askNew = false }) { Text(tr("Cancel")) } },
         )
     }
     if (askUpdate) {
         AlertDialog(
             onDismissRequest = { askUpdate = false },
-            title = { Text("Update Grail now?") },
-            text = { Text("The server restarts: music stops for a minute or two.") },
+            title = { Text(tr("Update Grail now?")) },
+            text = { Text(tr("The server restarts: music stops for a minute or two.")) },
             confirmButton = {
                 TextButton(onClick = {
                     askUpdate = false
                     act { g.api.startUpdate(); updating = true }
-                }) { Text("Update now") }
+                }) { Text(tr("Update now")) }
             },
-            dismissButton = { TextButton(onClick = { askUpdate = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { askUpdate = false }) { Text(tr("Cancel")) } },
         )
     }
     toDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Remove ${p.username}?") },
-            text = { Text("Their playlists and likes are removed. Tracks they downloaded stay in the library.") },
+            title = { Text(tr("Remove {0}?", p.username)) },
+            text = { Text(tr("Their playlists and likes are removed. Tracks they downloaded stay in the library.")) },
             confirmButton = {
-                TextButton(onClick = { toDelete = null; act("Removed") { g.api.deletePerson(p.id) } }) { Text("Remove", color = Grail.Pink) }
+                TextButton(onClick = { toDelete = null; act(tr("Removed")) { g.api.deletePerson(p.id) } }) { Text(tr("Remove"), color = Grail.Pink) }
             },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -335,12 +336,12 @@ private fun SettingField(s: ServerSettings.Item, edited: MutableMap<String, Stri
             else -> OutlinedTextField(
                 value, ::set, Modifier.fillMaxWidth(), enabled = on,
                 label = { Text(s.label) },
-                placeholder = { Text(if (s.secret && s.isSet) "Saved; leave empty to keep" else "Not set") },
+                placeholder = { Text(if (s.secret && s.isSet) tr("Saved; leave empty to keep") else tr("Not set")) },
                 singleLine = s.kind != "textarea",
                 visualTransformation = if (s.secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             )
         }
-        val note = if (s.fromEnv) "Set by the server's environment (${s.env.orEmpty()})" else s.help
+        val note = if (s.fromEnv) tr("Set by the server's environment ({0})", s.env.orEmpty()) else s.help
         if (note.isNotBlank()) Hint(note)
     }
 }

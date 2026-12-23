@@ -81,12 +81,12 @@ final class LibraryStore: ObservableObject {
                         liked: likedIDs.filter { !gone.contains($0) },
                         syncedAt: lastSync ?? Date()))
             persist()
-            let what = deleted.count == 1 ? "1 track" : "\(deleted.count) tracks"
-            return errors.isEmpty ? "Deleted \(what)" : "Deleted \(what); failed: \(errors.joined(separator: ", "))"
+            let what = L("{0} tracks", deleted.count)
+            return errors.isEmpty ? L("Deleted {0}", what) : L("Deleted {0}; failed: {1}", what, errors.joined(separator: ", "))
         } catch APIError.http(403, _) {
-            return "Only an admin can delete from the server"
+            return L("Only an admin can delete from the server")
         } catch {
-            return "Delete failed: \(error.localizedDescription)"
+            return L("Delete failed: {0}", error.localizedDescription)
         }
     }
 
@@ -167,7 +167,7 @@ final class LibraryStore: ObservableObject {
         var groups: [String: [Track]] = [:]
         var names: [String: String] = [:]
         for t in tracks {
-            let name = t.displayAlbumArtist.isEmpty ? "Unknown artist" : t.displayAlbumArtist
+            let name = t.displayAlbumArtist.isEmpty ? L("Unknown artist") : t.displayAlbumArtist
             let key = name.lowercased()
             groups[key, default: []].append(t)
             if names[key] == nil { names[key] = name }
@@ -201,7 +201,7 @@ final class LibraryStore: ObservableObject {
         albums = order.compactMap { key in
             guard let list = groups[key], let first = list.first else { return nil }
             return Album(id: key,
-                         title: first.album.isEmpty ? "Unknown album" : first.album,
+                         title: first.album.isEmpty ? L("Unknown album") : first.album,
                          artist: first.displayAlbumArtist,
                          year: first.year,
                          tracks: list.sorted(by: Track.albumOrder))

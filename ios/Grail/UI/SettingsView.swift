@@ -31,22 +31,22 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .onSubmit(saveServer)
                     HStack {
-                        Text("Status")
+                        Text(L("Status"))
                         Spacer()
                         Text(statusText).foregroundStyle(.secondary)
                     }
-                    Button("Check now", action: saveServer)
+                    Button(L("Check now"), action: saveServer)
                 } header: {
-                    Text("Server")
+                    Text(L("Server"))
                 } footer: {
-                    Text("When the server can't be reached, the app plays what is saved on the phone.")
+                    Text(L("When the server can't be reached, the app plays what is saved on the phone."))
                 }
 
-                Section("Account") {
+                Section(L("Account")) {
                     switch connectivity.state {
                     case .online:
-                        LabeledContent("Signed in as", value: connectivity.user?.username ?? "")
-                        Button("Sign out", role: .destructive) {
+                        LabeledContent(L("Signed in as"), value: connectivity.user?.username ?? "")
+                        Button(L("Sign out"), role: .destructive) {
                             Task {
                                 await APIClient.shared.logout()
                                 RecentSearches.shared.clear()
@@ -54,21 +54,21 @@ struct SettingsView: View {
                             }
                         }
                     case .signedOut:
-                        TextField("Username", text: $username)
+                        TextField(L("Username"), text: $username)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .textContentType(.username)
-                        SecureField("Password", text: $password)
+                        SecureField(L("Password"), text: $password)
                             .textContentType(.password)
                         Button {
                             signIn()
                         } label: {
-                            if busy { ProgressView() } else { Text("Sign in") }
+                            if busy { ProgressView() } else { Text(L("Sign in")) }
                         }
                         .disabled(busy || username.isEmpty || password.isEmpty)
                     default:
-                        Text(connectivity.user.map { "Signed in as \($0.username) — server not reachable now" }
-                             ?? "Connect to the server to sign in")
+                        Text(connectivity.user.map { L("Signed in as {0} — server not reachable now", $0.username) }
+                             ?? L("Connect to the server to sign in"))
                             .foregroundStyle(.secondary)
                     }
                     if let error {
@@ -78,22 +78,22 @@ struct SettingsView: View {
 
                 if connectivity.isOnline, connectivity.user?.isAdmin == true {
                     Section {
-                        NavigationLink { AdminView() } label: { Label("Server admin", systemImage: "wrench.and.screwdriver") }
+                        NavigationLink { AdminView() } label: { Label(L("Server admin"), systemImage: "wrench.and.screwdriver") }
                     } footer: {
-                        Text("People, speakers, sharing and the server's library.")
+                        Text(L("People, speakers, sharing and the server's library."))
                     }
                 }
 
-                Section("Library") {
-                    LabeledContent("Tracks", value: "\(library.tracks.count)")
-                    LabeledContent("Albums", value: "\(library.albums.count)")
-                    LabeledContent("Last synced", value: library.lastSync.map {
+                Section(L("Library")) {
+                    LabeledContent(L("Tracks"), value: "\(library.tracks.count)")
+                    LabeledContent(L("Albums"), value: "\(library.albums.count)")
+                    LabeledContent(L("Last synced"), value: library.lastSync.map {
                         $0.formatted(.relative(presentation: .named))
                     } ?? "never")
                     Button {
                         Task { await library.sync(force: true) }
                     } label: {
-                        if library.syncing { ProgressView() } else { Text("Sync now") }
+                        if library.syncing { ProgressView() } else { Text(L("Sync now")) }
                     }
                     .disabled(!connectivity.isOnline || library.syncing)
                     if let e = library.lastError {
@@ -106,7 +106,7 @@ struct SettingsView: View {
                         Button {
                             pickingMusic = true
                         } label: {
-                            Label("Choose files or a folder", systemImage: "square.and.arrow.up")
+                            Label(L("Choose files or a folder"), systemImage: "square.and.arrow.up")
                         }
                         .disabled(uploads.sending)
                         if uploads.sending {
@@ -122,7 +122,7 @@ struct SettingsView: View {
                         }
                         if let s = uploads.status {
                             if let now = s.current {
-                                Text("Filing \((now as NSString).lastPathComponent)" + (s.waiting > 1 ? " · \(s.waiting - 1) more waiting" : ""))
+                                Text(L("Filing {0}", (now as NSString).lastPathComponent) + (s.waiting > 1 ? L(" · {0} more waiting", s.waiting - 1) : ""))
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
                             ForEach(s.log.prefix(6)) { e in
@@ -141,62 +141,67 @@ struct SettingsView: View {
                             }
                         }
                     } header: {
-                        Text("Add music")
+                        Text(L("Add music"))
                     } footer: {
-                        Text("Music from Files on this phone goes to the server, whole albums too. Grail identifies each track, tags it, adds the cover and files it into the library. Keep the app open while it sends.")
+                        Text(L("Music from Files on this phone goes to the server, whole albums too. Grail identifies each track, tags it, adds the cover and files it into the library. Keep the app open while it sends."))
                     }
                     .task { await uploads.refresh() }
                 }
 
-                Section("Appearance") {
-                    Picker("Theme", selection: $theme) {
-                        ForEach(AppTheme.allCases) { Text($0.rawValue).tag($0) }
+                Section(L("Appearance")) {
+                    Picker(L("Theme"), selection: $theme) {
+                        ForEach(AppTheme.allCases) { Text(L($0.rawValue)).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .onChange(of: theme) { AppTheme.apply() }
+                    Picker(L("Language"), selection: Binding(get: { I18n.shared.choice },
+                                                             set: { I18n.shared.choice = $0 })) {
+                        Text(L("As the phone")).tag("")
+                        ForEach(I18n.shared.languages) { Text($0.name).tag($0.code) }
+                    }
                 }
 
                 Section {
-                    Toggle("Speaker on the lock screen", isOn: $lockScreen)
+                    Toggle(L("Speaker on the lock screen"), isOn: $lockScreen)
                         .onChange(of: lockScreen) { player.followRemote() }
-                    Toggle("Volume buttons turn the speaker", isOn: $volumeButtons)
+                    Toggle(L("Volume buttons turn the speaker"), isOn: $volumeButtons)
                         .onChange(of: volumeButtons) { player.followRemote() }
                         .disabled(!lockScreen)
                 } header: {
-                    Text("Speakers and jams")
+                    Text(L("Speakers and jams"))
                 } footer: {
-                    Text("Shows what a speaker or a jam plays on the lock screen, with working buttons. With the volume buttons on the speaker, the phone's own volume can't be changed while it plays. Not while headphones are connected, so they can't stop the speaker. The phone plays silence meanwhile, which uses a little battery.")
+                    Text(L("Shows what a speaker or a jam plays on the lock screen, with working buttons. With the volume buttons on the speaker, the phone's own volume can't be changed while it plays. Not while headphones are connected, so they can't stop the speaker. The phone plays silence meanwhile, which uses a little battery."))
                 }
 
-                Section("On this phone") {
-                    LabeledContent("Saved tracks", value: "\(downloads.saved.count)")
-                    LabeledContent("Space used", value: ByteCountFormatter.string(fromByteCount: downloads.totalBytes, countStyle: .file))
+                Section(L("On this phone")) {
+                    LabeledContent(L("Saved tracks"), value: "\(downloads.saved.count)")
+                    LabeledContent(L("Space used"), value: ByteCountFormatter.string(fromByteCount: downloads.totalBytes, countStyle: .file))
                     if !live.value.isEmpty {
-                        LabeledContent("Downloading", value: "\(live.value.count)")
+                        LabeledContent(L("Downloading"), value: "\(live.value.count)")
                     }
                     if !downloads.failed.isEmpty {
-                        Button("Retry \(downloads.failed.count) failed") {
+                        Button(L("Retry {0} failed", downloads.failed.count)) {
                             downloads.retryFailed(library.tracks)
                         }
                         .disabled(!connectivity.isOnline)
                     }
-                    Button("Save all liked tracks") {
+                    Button(L("Save all liked tracks")) {
                         downloads.save(library.tracks.filter { library.isLiked($0.id) })
                     }
                     .disabled(!connectivity.isOnline)
-                    Button("Remove all saved tracks", role: .destructive) { confirmRemoveAll = true }
+                    Button(L("Remove all saved tracks"), role: .destructive) { confirmRemoveAll = true }
                         .disabled(downloads.saved.isEmpty && live.value.isEmpty)
                 }
 
                 Section {
-                    LabeledContent("Plays waiting to sync", value: "\(PlayJournal.shared.unsentCount)")
+                    LabeledContent(L("Plays waiting to sync"), value: "\(PlayJournal.shared.unsentCount)")
                 } footer: {
-                    Text("Plays made on the phone, online or not, reach the server (for the radio) whenever it is reachable.")
+                    Text(L("Plays made on the phone, online or not, reach the server (for the radio) whenever it is reachable."))
                 }
 
                 Section {
-                    LabeledContent("Version", value: About.version)
-                    LabeledContent("Made by") {
+                    LabeledContent(L("Version"), value: About.version)
+                    LabeledContent(L("Made by")) {
                         HStack(spacing: 8) {
                             Text(About.developer)
                             UkraineFlag()
@@ -209,25 +214,25 @@ struct SettingsView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding()
                         }
-                        .navigationTitle("Why “Grail”?")
+                        .navigationTitle(L("Why “Grail”?"))
                     } label: {
-                        Label("Why “Grail”?", systemImage: "sparkles")
+                        Label(L("Why “Grail”?"), systemImage: "sparkles")
                     }
                     Link(destination: About.email) {
-                        Label("Write to us", systemImage: "envelope")
+                        Label(L("Write to us"), systemImage: "envelope")
                     }
                     if let coffee = About.coffee {
                         Link(destination: coffee) {
-                            Label("Buy me a coffee", systemImage: "cup.and.saucer")
+                            Label(L("Buy me a coffee"), systemImage: "cup.and.saucer")
                         }
                     }
                     Link(destination: About.source) {
-                        Label("Source code", systemImage: "chevron.left.forwardslash.chevron.right")
+                        Label(L("Source code"), systemImage: "chevron.left.forwardslash.chevron.right")
                     }
                 } header: {
-                    Text("About")
+                    Text(L("About"))
                 } footer: {
-                    Text("Grail is free and open source (AGPL-3.0). Ideas, bugs and questions are welcome by email or on GitHub.")
+                    Text(L("Grail is free and open source (AGPL-3.0). Ideas, bugs and questions are welcome by email or on GitHub."))
                 }
                 }
                 // Cards in the app's colours, light or dark, instead of system ones.
@@ -236,17 +241,17 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(PaperBackground().ignoresSafeArea())
-            .grailHeader("Settings", leading: { ConnectionBadge() }) {
-                Button { dismiss() } label: { Text("Done").font(.grailHand(17)).grailChip() }
+            .grailHeader(L("Settings"), leading: { ConnectionBadge() }) {
+                Button { dismiss() } label: { Text(L("Done")).font(.grailHand(17)).grailChip() }
                     .keyboardShortcut(.defaultAction)
             }
             .fileImporter(isPresented: $pickingMusic, allowedContentTypes: UploadStore.pickerTypes,
                           allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { uploads.send(urls) }
             }
-            .confirmationDialog("Remove all \(downloads.saved.count) saved tracks from this phone?",
+            .confirmationDialog(L("Remove all {0} saved tracks from this phone?", downloads.saved.count),
                                 isPresented: $confirmRemoveAll, titleVisibility: .visible) {
-                Button("Remove all", role: .destructive) { downloads.removeAll() }
+                Button(L("Remove all"), role: .destructive) { downloads.removeAll() }
             }
         }
     }
@@ -261,18 +266,18 @@ struct SettingsView: View {
 
     private var statusText: String {
         switch connectivity.state {
-        case .checking: return "Checking…"
-        case .notConfigured: return "Not set"
-        case .offline: return "Unreachable"
-        case .signedOut: return "Reachable, not signed in"
-        case .online: return "Connected"
+        case .checking: return L("Checking…")
+        case .notConfigured: return L("Not set")
+        case .offline: return L("Unreachable")
+        case .signedOut: return L("Reachable, not signed in")
+        case .online: return L("Connected")
         }
     }
 
     private func saveServer() {
         error = nil
         guard let url = AppConfig.normalize(serverText) else {
-            error = "That doesn't look like a server address"
+            error = L("That doesn't look like a server address")
             return
         }
         if url != AppConfig.serverURL {
@@ -308,18 +313,18 @@ struct UkraineFlag: View {
         }
         .frame(width: 24, height: 16)
         .clipShape(RoundedRectangle(cornerRadius: 2))
-        .accessibilityLabel("Ukraine")
+        .accessibilityLabel(L("Ukraine"))
     }
 }
 
 /// Who makes Grail and where to reach them (Settings → About).
 enum About {
-    static let developer = "Grail Studio"
+    static let developer = L("Grail Studio")
     static let email = URL(string: "mailto:grailstudio.dev@gmail.com?subject=Grail")!
     /// Buy Me a Coffee page; nil hides the row.
     static let coffee: URL? = URL(string: "https://buymeacoffee.com/grailstudio")
     static let source = URL(string: "https://github.com/grail-studio/grail")!
-    static let why = "Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found."
+    static let why = L("Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found.")
 
     static var version: String {
         let info = Bundle.main.infoDictionary

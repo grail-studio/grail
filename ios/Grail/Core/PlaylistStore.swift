@@ -93,7 +93,7 @@ final class PlaylistStore: ObservableObject {
             try await APIClient.shared.addToPlaylist(id, trackIDs: tracks.map(\.id))
             if let i = index(id) { playlists[i].trackIDs += tracks.map(\.id) }
             persist()
-            notify(tracks.count == 1 ? "Added to \(name)" : "Added \(tracks.count) tracks to \(name)")
+            notify(tracks.count == 1 ? L("Added to {0}", name) : L("Added {0} tracks to {1}", tracks.count, name))
         } catch {
             notify(error.localizedDescription)
         }

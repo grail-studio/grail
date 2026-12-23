@@ -39,14 +39,14 @@ struct NowPlayingView: View {
                     Button { router.go(.trackInfo(track.id)) } label: {
                         Image(systemName: "info.circle").font(.title2).foregroundStyle(.secondary)
                     }
-                    .accessibilityLabel("Track info")
+                    .accessibilityLabel(L("Track info"))
                     .padding(.trailing, 14)
                     if connectivity.isOnline {
                         // What in the library is like this track.
                         Button { router.go(.similar(track.id)) } label: {
                             Image(systemName: "sparkles").font(.title2).foregroundStyle(.secondary)
                         }
-                        .accessibilityLabel("Similar tracks")
+                        .accessibilityLabel(L("Similar tracks"))
                         .padding(.trailing, 14)
                         Button {
                             Task { await library.toggleLike(track) }
@@ -62,7 +62,7 @@ struct NowPlayingView: View {
             Scrubber()
 
             if let remote = player.remote {
-                Label(player.jamHostID != nil ? "In \(remote.speakerName)" : "Playing on \(remote.speakerName)",
+                Label(player.jamHostID != nil ? L("In {0}", remote.speakerName) : L("Playing on {0}", remote.speakerName),
                       systemImage: player.jamHostID != nil ? "person.2.fill" : "hifispeaker.fill")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.tint)
@@ -165,7 +165,7 @@ private struct QueueList: View {
     /// "Artist · added by Ann", while several people share the queue.
     private func line(_ track: Track) -> String {
         guard player.jamHostID != nil || jam.hosting, let who = player.addedBy[track.id] else { return track.artist }
-        return "\(track.artist) · added by \(who)"
+        return L("{0} · added by {1}", track.artist, who)
     }
 
     var body: some View {
@@ -173,16 +173,16 @@ private struct QueueList: View {
             Group {
                 // A row, not a Section: a plain list's header sticks over the rows behind it.
                 HStack {
-                    Text("Up next").font(.headline)
+                    Text(L("Up next")).font(.headline)
                     Spacer()
                     if !player.upNext.isEmpty {
-                        Button("Clear", role: .destructive) { player.clearUpNext() }
+                        Button(L("Clear"), role: .destructive) { player.clearUpNext() }
                             .buttonStyle(.borderless)
                     }
                 }
                 .listRowSeparator(.hidden)
                 if player.upNext.isEmpty {
-                    Text("Nothing queued").foregroundStyle(.secondary)
+                    Text(L("Nothing queued")).foregroundStyle(.secondary)
                 }
                 ForEach(Array(player.upNext.enumerated()), id: \.offset) { offset, track in
                     let queueIndex = player.index + 1 + offset
@@ -200,7 +200,7 @@ private struct QueueList: View {
                     .onTapGesture { player.jump(to: queueIndex) }
                         .swipeActions {
                             Button(role: .destructive) { player.removeFromQueue(at: queueIndex) } label: {
-                                Label("Remove", systemImage: "minus.circle")
+                                Label(L("Remove"), systemImage: "minus.circle")
                             }
                         }
                 }
@@ -255,7 +255,7 @@ struct PreviewBar: View {
                     RemoteCover(url: t.coverURL, size: 36)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(t.title).font(.subheadline.weight(.medium)).lineLimit(1)
-                        Text("Preview · \(t.artist)").font(.caption).foregroundStyle(.purple).lineLimit(1)
+                        Text(L("Preview · {0}", t.artist)).font(.caption).foregroundStyle(.purple).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     if preview.loadingID != nil {
@@ -264,12 +264,12 @@ struct PreviewBar: View {
                     Button { getter.get(t) } label: {
                         Image(systemName: "arrow.down.circle").font(.title2)
                     }
-                    .accessibilityLabel("Get")
+                    .accessibilityLabel(L("Get"))
                     Button { preview.stop() } label: {
                         Image(systemName: "stop.circle.fill").font(.title2)
                     }
                     .tint(.purple)
-                    .accessibilityLabel("Stop preview")
+                    .accessibilityLabel(L("Stop preview"))
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)

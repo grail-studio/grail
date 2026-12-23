@@ -26,12 +26,12 @@ class LibraryStore(context: Context, private val api: Api, private val scope: Co
             tracks.groupBy { it.albumKey }.map { (key, list) ->
                 val ordered = list.sortedWith(Track.albumOrder())
                 val first = ordered.first()
-                Album(key, first.album.ifEmpty { "Unknown album" }, first.displayAlbumArtist, ordered.mapNotNull { it.realYear }.maxOrNull(), ordered)
+                Album(key, first.album.ifEmpty { tr("Unknown album") }, first.displayAlbumArtist, ordered.mapNotNull { it.realYear }.maxOrNull(), ordered)
             }.sortedWith(compareBy({ it.artist.lowercase() }, { it.year ?: 0 }, { it.title.lowercase() }))
         }
         val artists: List<Artist> by lazy {
             tracks.groupBy { it.displayAlbumArtist.lowercase() }.map { (_, list) ->
-                Artist(list.first().displayAlbumArtist.ifEmpty { "Unknown artist" }, list.sortedWith(Track.libraryOrder))
+                Artist(list.first().displayAlbumArtist.ifEmpty { tr("Unknown artist") }, list.sortedWith(Track.libraryOrder))
             }.sortedBy { it.name.lowercase() }
         }
         private val folded: Map<Int, String> by lazy {

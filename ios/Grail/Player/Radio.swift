@@ -8,9 +8,9 @@ enum RadioSource: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .library: return "Whole library"
-        case .liked: return "Liked"
-        case .saved: return "On this phone"
+        case .library: return L("Whole library")
+        case .liked: return L("Liked")
+        case .saved: return L("On this phone")
         }
     }
 

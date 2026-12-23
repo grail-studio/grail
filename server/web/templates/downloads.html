@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Downloads — Grail{% endblock %}
+{% block title %}{{ _("Downloads — Grail") }}{% endblock %}
 
 {% block content %}
 <style>
@@ -24,9 +24,9 @@
 </style>
 <div class="admin-page dlp-page">
   <div class="dlp-head">
-    <h1>Downloads</h1>
-    <button class="btn btn-ghost btn-sm" onclick="openDrawer()">New search</button>
-    <button class="btn btn-ghost btn-sm" id="dlp-clear" onclick="downloadsPageClear()">Clear</button>
+    <h1>{{ _("Downloads") }}</h1>
+    <button class="btn btn-ghost btn-sm" onclick="openDrawer()">{{ _("New search") }}</button>
+    <button class="btn btn-ghost btn-sm" id="dlp-clear" onclick="downloadsPageClear()">{{ _("Clear") }}</button>
   </div>
   <div id="dlp-body"><div class="spinner"></div></div>
 </div>

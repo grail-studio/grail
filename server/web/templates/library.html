@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Library — Grail{% endblock %}
+{% block title %}{{ _("Library — Grail") }}{% endblock %}
 
 {% block content %}
 <div class="page-library">
 
   <div class="lib-topbar">
-    <h1>Library</h1>
+    <h1>{{ _("Library") }}</h1>
     <div class="lib-topbar-row">
       <div class="lib-tabs">
-        <button class="lib-tab active" onclick="libTab('tracks', this)">All Tracks</button>
-        <button class="lib-tab" onclick="libTab('albums', this)">Albums</button>
-        <button class="lib-tab" onclick="libTab('artists', this)">Artists</button>
-        <button class="lib-tab" onclick="libTab('playlists', this)">Playlists</button>
+        <button class="lib-tab active" onclick="libTab('tracks', this)">{{ _("All Tracks") }}</button>
+        <button class="lib-tab" onclick="libTab('albums', this)">{{ _("Albums") }}</button>
+        <button class="lib-tab" onclick="libTab('artists', this)">{{ _("Artists") }}</button>
+        <button class="lib-tab" onclick="libTab('playlists', this)">{{ _("Playlists") }}</button>
       </div>
       <div class="lib-topbar-actions">
         <input id="lib-search" type="text" class="search-input search-input-sm"
-               placeholder="Search library…" oninput="libSearch(this.value)" />
-        <a class="btn btn-sm btn-addmusic" href="/inbox" title="Upload music files">+ Add music</a>
+               placeholder="{{ _("Search library…") }}" oninput="libSearch(this.value)" />
+        <a class="btn btn-sm btn-addmusic" href="/inbox" title="{{ _("Upload music files") }}">{{ _("+ Add music") }}</a>
       </div>
     </div>
   </div>
@@ -25,22 +25,22 @@
   <div id="tab-tracks" class="lib-tab-content">
     <div class="lib-albums-toolbar lib-tracks-toolbar">
       <div class="lib-tracks-actions">
-        <button class="btn btn-sm btn-primary" onclick="playShownTracks(false)">▶︎ Play</button>
-        <button class="btn btn-sm btn-ghost" onclick="playShownTracks(true)">⇄ Shuffle</button>
-        <button class="btn btn-sm btn-ghost" id="lib-offline-only" onclick="toggleOfflineOnly(this)" title="Show only tracks saved on this device">⤓ Saved only</button>
+        <button class="btn btn-sm btn-primary" onclick="playShownTracks(false)">{{ _("▶︎ Play") }}</button>
+        <button class="btn btn-sm btn-ghost" onclick="playShownTracks(true)">{{ _("⇄ Shuffle") }}</button>
+        <button class="btn btn-sm btn-ghost" id="lib-offline-only" onclick="toggleOfflineOnly(this)" title="{{ _("Show only tracks saved on this device") }}">{{ _("⤓ Saved only") }}</button>
         <span class="lib-albums-count" id="lib-tracks-count"></span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted)">
         <select id="lib-added-by" class="select-sm" onchange="setTracksAddedBy(this.value)">
-          <option value="">Added by: everyone</option>
+          <option value="">{{ _("Added by: everyone") }}</option>
         </select>
-        Sort
+        {{ _("Sort") }}
         <select class="select-sm" id="lib-tracks-sort" onchange="setTracksSort(this.value)" style="margin-left:4px">
-          <option value="added">Recently added</option>
-          <option value="title">Title</option>
-          <option value="artist">Artist</option>
-          <option value="album">Album</option>
-          <option value="year">Year</option>
+          <option value="added">{{ _("Recently added") }}</option>
+          <option value="title">{{ _("Title") }}</option>
+          <option value="artist">{{ _("Artist") }}</option>
+          <option value="album">{{ _("Album") }}</option>
+          <option value="year">{{ _("Year") }}</option>
         </select>
       </div>
     </div>
@@ -52,12 +52,12 @@
     <div class="lib-albums-toolbar">
       <span class="lib-albums-count" id="lib-albums-count"></span>
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted)">
-        Sort
+        {{ _("Sort") }}
         <select class="select-sm" id="lib-albums-sort" onchange="setAlbumsSort(this.value)" style="margin-left:4px">
-          <option value="added">Recently added</option>
-          <option value="title">Title</option>
-          <option value="artist">Artist</option>
-          <option value="year">Year</option>
+          <option value="added">{{ _("Recently added") }}</option>
+          <option value="title">{{ _("Title") }}</option>
+          <option value="artist">{{ _("Artist") }}</option>
+          <option value="year">{{ _("Year") }}</option>
         </select>
       </div>
     </div>
@@ -74,35 +74,33 @@
     <div class="lib-playlists-layout" id="lib-playlists-layout">
       <aside class="lib-playlists-sidebar">
         <div class="lib-sidebar-header">
-          <span>Playlists</span>
-          <button class="btn-icon" onclick="promptCreatePlaylist()" title="New playlist">+</button>
+          <span>{{ _("Playlists") }}</span>
+          <button class="btn-icon" onclick="promptCreatePlaylist()" title="{{ _("New playlist") }}">+</button>
         </div>
         <ul class="playlist-list">
           <li class="playlist-item" id="liked-playlist-item" onclick="selectLikedTracks()">
-            <span>♥ Liked</span>
+            <span>{{ _("♥ Liked") }}</span>
           </li>
         </ul>
         <ul id="playlist-list" class="playlist-list"></ul>
 
         <!-- Soulseek sharing — only the "Shared" playlist is ever exposed -->
         <div class="lib-sharing" id="lib-sharing">
-          <div class="lib-sidebar-header"><span>Sharing</span></div>
+          <div class="lib-sidebar-header"><span>{{ _("Sharing") }}</span></div>
           <label class="lib-sharing-row">
             <input type="checkbox" id="sharing-toggle" onchange="toggleSharing(this.checked)">
-            <span>Share on Soulseek</span>
+            <span>{{ _("Share on Soulseek") }}</span>
           </label>
           <div class="lib-sharing-status" id="sharing-status">—</div>
           <button class="btn btn-ghost btn-sm lib-sharing-sync hidden"
-                  id="sharing-sync-btn" onclick="syncSharing()">Sync now</button>
+                  id="sharing-sync-btn" onclick="syncSharing()">{{ _("Sync now") }}</button>
           <div class="lib-sharing-note">
-            Only tracks in the <strong>Shared</strong> playlist become
-            downloadable by other Soulseek users. Turning this off removes
-            all of them immediately.
+            {{ _("Only tracks in the") }} <strong>{{ _("Shared") }}</strong> {{ _("playlist become downloadable by other Soulseek users. Turning this off removes all of them immediately.") }}
           </div>
         </div>
       </aside>
       <div id="lib-playlist-tracks" class="lib-track-list lib-playlist-main">
-        <div class="placeholder-msg">Select a playlist</div>
+        <div class="placeholder-msg">{{ _("Select a playlist") }}</div>
       </div>
     </div>
   </div>

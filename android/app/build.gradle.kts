@@ -18,6 +18,10 @@ android {
     namespace = "app.grail.android"
     compileSdk = 35
 
+    // Grail's words in other languages, shared with the server and the
+    // iPhone app (server/locales, see server/i18n.py).
+    sourceSets["main"].assets.srcDir("../../server/locales")
+
     defaultConfig {
         applicationId = "app.grail.android"
         minSdk = 26

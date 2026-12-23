@@ -115,11 +115,11 @@ struct TracksView: View {
                                     player.play(rows, startAt: first, whole: true)
                                 }
                             } label: {
-                                Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                                Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(GrailButtonStyle(prominent: true))
                             Button { player.playShuffled(rows) } label: {
-                                Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                                Label(L("Shuffle"), systemImage: "shuffle").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(GrailButtonStyle(prominent: false))
                         }
@@ -148,9 +148,9 @@ struct TracksView: View {
             }
             .listStyle(.plain)
             .grailHeader(selecting ? "\(selected.count) selected" : "Tracks",
-                         search: $query, prompt: library.tracks.isEmpty ? "Title, artist, album" : "Search \(library.tracks.count) tracks", leading: {
+                         search: $query, prompt: library.tracks.isEmpty ? L("Title, artist, album") : L("Search {0} tracks", library.tracks.count), leading: {
                 if selecting {
-                    Button(selected.count == rows.count ? "None" : "All") {
+                    Button(selected.count == rows.count ? L("None") : L("All")) {
                         selected = selected.count == rows.count ? [] : Set(rows.map(\.id))
                     }
                     .grailChip()
@@ -160,7 +160,7 @@ struct TracksView: View {
                 }
             }, trailing: {
                 if selecting {
-                    Button("Done") { selecting = false; selected = [] }.bold().grailChip()
+                    Button(L("Done")) { selecting = false; selected = [] }.bold().grailChip()
                 } else {
                     DownloadsButton()
                     SettingsButton()
@@ -171,18 +171,18 @@ struct TracksView: View {
                         SortPicker(sort: $sort)
                         if connectivity.user?.isAdmin == true && connectivity.isOnline {
                             Button { selecting = true } label: {
-                                Label("Select to delete…", systemImage: "checkmark.circle")
+                                Label(L("Select to delete…"), systemImage: "checkmark.circle")
                             }
                         }
                         if connectivity.isOnline {
                             Button { downloads.save(rows) } label: {
-                                Label("Save these \(rows.count) to phone", systemImage: "arrow.down.circle")
+                                Label(L("Save these {0} to phone", rows.count), systemImage: "arrow.down.circle")
                             }
                         }
                     } label: {
                         Image(systemName: "ellipsis").grailChip()
                     }
-                    .accessibilityLabel("More")
+                    .accessibilityLabel(L("More"))
                 }
             })
             // In select mode a delete key above the recorder (the system
@@ -192,7 +192,7 @@ struct TracksView: View {
                     Button(role: .destructive) { confirmDelete = true } label: {
                         HStack(spacing: 8) {
                             if deleting { ProgressView().tint(.white) } else { Image(systemName: "trash") }
-                            Text(selected.isEmpty ? "Select tracks to delete" : "Delete \(selected.count) from server")
+                            Text(selected.isEmpty ? L("Select tracks to delete") : L("Delete {0} from server", selected.count))
                         }
                         .font(.grailHand(18))
                         .foregroundStyle(.white)
@@ -208,9 +208,9 @@ struct TracksView: View {
                     .padding(.vertical, 8)
                 }
             }
-            .confirmationDialog("Delete \(selected.count) tracks from the server?", isPresented: $confirmDelete,
+            .confirmationDialog(L("Delete {0} tracks from the server?", selected.count), isPresented: $confirmDelete,
                                 titleVisibility: .visible) {
-                Button("Delete for good", role: .destructive) {
+                Button(L("Delete for good"), role: .destructive) {
                     let doomed = library.tracks.filter { selected.contains($0.id) }
                     deleting = true
                     Task {
@@ -221,7 +221,7 @@ struct TracksView: View {
                     }
                 }
             } message: {
-                Text("The files are removed from the server's disk, with their lyrics, likes and playlist entries. This can't be undone.")
+                Text(L("The files are removed from the server's disk, with their lyrics, likes and playlist entries. This can't be undone."))
             }
             .refreshable { await library.sync(force: true) }
             .withMiniPlayer()
@@ -236,8 +236,8 @@ struct TracksView: View {
         let playable = rows.filter { player.canPlay($0) }
         guard let i = playable.firstIndex(of: track) else {
             player.message = track.isPlayableOnDevice
-                ? "Not saved on this phone — connect to the server to stream it"
-                : "\(track.format) can't play on iPhone yet"
+                ? L("Not saved on this phone — connect to the server to stream it")
+                : L("{0} can't play on iPhone yet", track.format)
             return
         }
         player.play(playable, startAt: i)
@@ -253,18 +253,18 @@ private struct EmptyLibraryNote: View {
     var body: some View {
         VStack(spacing: 8) {
             if library.tracks.isEmpty {
-                Text(connectivity.isOnline ? "Loading the library…" : "No library on this phone yet")
+                Text(connectivity.isOnline ? L("Loading the library…") : L("No library on this phone yet"))
                     .font(.headline)
-                Text("Connect to the server once: the library is copied to the phone and stays browsable offline.")
+                Text(L("Connect to the server once: the library is copied to the phone and stays browsable offline."))
                     .font(.footnote).foregroundStyle(.secondary)
             } else if searching {
-                Text("Nothing found").font(.headline)
+                Text(L("Nothing found")).font(.headline)
             } else if filter == .saved {
-                Text("Nothing saved yet").font(.headline)
-                Text("Swipe a track left, or use ⋯ on an album, to keep it on the phone.")
+                Text(L("Nothing saved yet")).font(.headline)
+                Text(L("Swipe a track left, or use ⋯ on an album, to keep it on the phone."))
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
-                Text("Nothing here").font(.headline)
+                Text(L("Nothing here")).font(.headline)
             }
         }
         .multilineTextAlignment(.center)
@@ -326,11 +326,11 @@ struct AlbumsView: View {
             }
             .listStyle(.plain)
             .navigationDestination(for: Album.self) { AlbumDetailView(albumID: $0.id).grailScreen(deckHeight: deckHeight) }
-            .grailTabHeader("Albums", search: $query, prompt: library.albums.isEmpty ? "Album or artist" : "Search \(library.albums.count) albums") {
+            .grailTabHeader(L("Albums"), search: $query, prompt: library.albums.isEmpty ? L("Album or artist") : L("Search {0} albums", library.albums.count)) {
                 Menu { SortPicker(sort: $sort) } label: {
                     Image(systemName: "arrow.up.arrow.down").grailChip()
                 }
-                .accessibilityLabel("Sort")
+                .accessibilityLabel(L("Sort"))
             }
             .refreshable { await library.sync(force: true) }
             .withMiniPlayer()
@@ -379,7 +379,7 @@ struct AlbumSpine: View {
                     Circle().fill(Color.grailYellow)
                         .overlay(Circle().strokeBorder(Color.grailInk, lineWidth: 1))
                         .frame(width: 8, height: 8)
-                        .accessibilityLabel("On phone")
+                        .accessibilityLabel(L("On phone"))
                 }
             }
             .padding(.horizontal, 8)
@@ -430,13 +430,13 @@ struct AlbumDetailView: View {
                             Button {
                                 if !playable.isEmpty { player.play(playable, startAt: 0, whole: true) }
                             } label: {
-                                Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                                Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(GrailButtonStyle(prominent: true))
                             Button {
                                 player.playShuffled(album.tracks)
                             } label: {
-                                Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                                Label(L("Shuffle"), systemImage: "shuffle").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(GrailButtonStyle(prominent: false))
                         }
@@ -451,7 +451,7 @@ struct AlbumDetailView: View {
                                                                      year: album.year.map { String($0) })))
                             } label: {
                                 HStack(spacing: 6) {
-                                    Text("Full album").lineLimit(1)
+                                    Text(L("Full album")).lineLimit(1)
                                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
                                 }
                                 .font(.grailHand(16))
@@ -472,7 +472,7 @@ struct AlbumDetailView: View {
                                 if let i = playable.firstIndex(of: track) {
                                     player.play(playable, startAt: i)
                                 } else {
-                                    player.message = "Not saved on this phone — connect to the server to stream it"
+                                    player.message = L("Not saved on this phone — connect to the server to stream it")
                                 }
                             }
                     }
@@ -488,21 +488,21 @@ struct AlbumDetailView: View {
                     Menu {
                         if connectivity.isOnline && savedCount < album.tracks.count {
                             Button { downloads.save(album.tracks) } label: {
-                                Label("Save album to phone", systemImage: "arrow.down.circle")
+                                Label(L("Save album to phone"), systemImage: "arrow.down.circle")
                             }
                         }
                         if savedCount > 0 {
                             Button(role: .destructive) { downloads.remove(album.tracks.map(\.id)) } label: {
-                                Label("Remove from phone", systemImage: "trash")
+                                Label(L("Remove from phone"), systemImage: "trash")
                             }
                         }
                         Button { player.enqueue(playable) } label: {
-                            Label("Add to queue", systemImage: "text.append")
+                            Label(L("Add to queue"), systemImage: "text.append")
                         }
                         AddToPlaylistMenu(tracks: album.tracks)
                         if connectivity.user?.isAdmin == true && connectivity.isOnline {
                             Button(role: .destructive) { confirmDelete = true } label: {
-                                Label("Delete album from server", systemImage: "trash")
+                                Label(L("Delete album from server"), systemImage: "trash")
                             }
                         }
                     } label: {
@@ -510,9 +510,9 @@ struct AlbumDetailView: View {
                     }
                 }
             }
-            .confirmationDialog("Delete “\(album.title)” from the server?", isPresented: $confirmDelete,
+            .confirmationDialog(L("Delete “{0}” from the server?", album.title), isPresented: $confirmDelete,
                                 titleVisibility: .visible) {
-                Button("Delete \(album.tracks.count) tracks for good", role: .destructive) {
+                Button(L("Delete {0} tracks for good", album.tracks.count), role: .destructive) {
                     let doomed = album.tracks
                     Task {
                         player.message = await library.deleteFromServer(doomed, downloads: downloads, player: player)
@@ -520,11 +520,11 @@ struct AlbumDetailView: View {
                     }
                 }
             } message: {
-                Text("The files are removed from the server's disk. This can't be undone.")
+                Text(L("The files are removed from the server's disk. This can't be undone."))
             }
             .withMiniPlayer()
         } else {
-            ContentUnavailableView("Album not found", systemImage: "square.stack")
+            ContentUnavailableView(L("Album not found"), systemImage: "square.stack")
         }
     }
 }
@@ -539,7 +539,9 @@ struct LibraryCount: View {
     let noun: String
 
     var body: some View {
-        Text(shown == total ? "\(total) \(noun)\(total == 1 ? "" : "s")" : "\(shown) of \(total) \(noun)s")
+        Text(noun == "album"
+             ? (shown == total ? L("{0} albums", total) : L("{0} of {1} albums", shown, total))
+             : (shown == total ? L("{0} tracks", total) : L("{0} of {1} tracks", shown, total)))
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -564,10 +566,10 @@ struct TrackInfoView: View {
             if let track = library.track(trackID) {
                 list(track)
             } else {
-                ContentUnavailableView("Not in the library", systemImage: "music.note")
+                ContentUnavailableView(L("Not in the library"), systemImage: "music.note")
             }
         }
-        .navigationTitle("Track info")
+        .navigationTitle(L("Track info"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .withMiniPlayer()
@@ -592,67 +594,67 @@ struct TrackInfoView: View {
                 .padding(.vertical, 4)
             }
 
-            Section("File") {
-                row("Format", t.format.isEmpty ? nil : t.format)
-                row("Quality", quality(t))
-                row("Channels", info?.channels.map { $0 == 1 ? "Mono" : $0 == 2 ? "Stereo" : "\($0)" })
-                row("Length", t.duration > 0 ? formatTime(t.duration) : nil)
-                row("Size", info?.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) })
-                row("File", info?.file ?? (t.path as NSString).lastPathComponent)
+            Section(L("File")) {
+                row(L("Format"), t.format.isEmpty ? nil : t.format)
+                row(L("Quality"), quality(t))
+                row(L("Channels"), info?.channels.map { $0 == 1 ? L("Mono") : $0 == 2 ? L("Stereo") : "\($0)" })
+                row(L("Length"), t.duration > 0 ? formatTime(t.duration) : nil)
+                row(L("Size"), info?.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) })
+                row(L("File"), info?.file ?? (t.path as NSString).lastPathComponent)
             }
 
             if let verdict = info?.qualityVerdict, !verdict.isEmpty {
                 Section {
-                    row("Check", verdictText(verdict))
-                    row("Highest sound", info?.qualityCutoffHz.map { String(format: "%.1f kHz", Double($0) / 1000) })
+                    row(L("Check"), verdictText(verdict))
+                    row(L("Highest sound"), info?.qualityCutoffHz.map { String(format: "%.1f kHz", Double($0) / 1000) })
                 } header: {
-                    Text("Quality check")
+                    Text(L("Quality check"))
                 } footer: {
                     let u = verdict.uppercased()
                     if u.hasPrefix("SUSPICIOUS") || u.hasPrefix("LOW") {
-                        Text("The high frequencies stop early: this file was probably made from a lower-quality copy.")
+                        Text(L("The high frequencies stop early: this file was probably made from a lower-quality copy."))
                     } else if u.hasPrefix("CORRUPTED") {
-                        Text("Part of the file can't be read: it's worth getting again.")
+                        Text(L("Part of the file can't be read: it's worth getting again."))
                     }
                 }
             }
 
-            Section("Tags") {
-                row("Year", t.year.map(String.init))
-                row("Track", t.trackNumber.map { n in t.disc.map { $0 > 1 ? "\(n) · disc \($0)" : "\(n)" } ?? "\(n)" })
-                row("Genre", info?.genre)
-                row("Label", info?.label)
+            Section(L("Tags")) {
+                row(L("Year"), t.year.map(String.init))
+                row(L("Track"), t.trackNumber.map { n in t.disc.map { $0 > 1 ? L("{0} · disc {1}", n, $0) : "\(n)" } ?? "\(n)" })
+                row(L("Genre"), info?.genre)
+                row(L("Label"), info?.label)
             }
 
-            Section("In the library") {
-                row("Added", t.added.map { Date(timeIntervalSince1970: $0).formatted(date: .abbreviated, time: .shortened) })
-                row("Added by", info?.addedBy)
-                row("From", info?.source.map { $0 == "soulseek" ? "Soulseek" : $0 == "youtube" ? "YouTube" : $0.capitalized })
-                row("On this phone", downloads.isSaved(t.id) ? "Saved" : StreamCache.shared.has(t.id) ? "Kept for a while" : "No")
+            Section(L("In the library")) {
+                row(L("Added"), t.added.map { Date(timeIntervalSince1970: $0).formatted(date: .abbreviated, time: .shortened) })
+                row(L("Added by"), info?.addedBy)
+                row(L("From"), info?.source.map { $0 == "soulseek" ? "Soulseek" : $0 == "youtube" ? "YouTube" : $0.capitalized })
+                row(L("On this phone"), downloads.isSaved(t.id) ? L("Saved") : StreamCache.shared.has(t.id) ? L("Kept for a while") : L("No"))
             }
 
             if let s = info?.sound {
                 Section {
-                    meter("Energy", s.energy)
-                    meter("Mood (dark → bright)", s.brightness)
-                    meter("Danceable", s.danceable)
-                    meter("Relaxed", s.relaxed)
-                    meter("Happy", s.happy)
-                    meter("Sad", s.sad)
-                    meter("Aggressive", s.aggressive)
+                    meter(L("Energy"), s.energy)
+                    meter(L("Mood (dark → bright)"), s.brightness)
+                    meter(L("Danceable"), s.danceable)
+                    meter(L("Relaxed"), s.relaxed)
+                    meter(L("Happy"), s.happy)
+                    meter(L("Sad"), s.sad)
+                    meter(L("Aggressive"), s.aggressive)
                     if let styles = s.styles, !styles.isEmpty {
-                        row("Styles", styles.joined(separator: ", "))
+                        row(L("Styles"), styles.joined(separator: ", "))
                     }
                 } header: {
-                    Text("Sound")
+                    Text(L("Sound"))
                 } footer: {
-                    Text("Heard by the server's sound models; used for Similar tracks and the radio.")
+                    Text(L("Heard by the server's sound models; used for Similar tracks and the radio."))
                 }
             } else if loading {
                 Section { ProgressView().frame(maxWidth: .infinity) }
             } else if !connectivity.isOnline {
                 Section {
-                    Text("Connect to the server for the quality check, the source and how it sounds.")
+                    Text(L("Connect to the server for the quality check, the source and how it sounds."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -673,11 +675,11 @@ struct TrackInfoView: View {
 
     private func verdictText(_ v: String) -> String {
         let u = v.uppercased()
-        if u.hasPrefix("OK") { return "Full range" }
-        if u.hasPrefix("BORDERLINE") { return "Like a good MP3 (256–320 kbps)" }
-        if u.hasPrefix("SUSPICIOUS") { return "Probably converted" }
-        if u.hasPrefix("LOW") { return "Low quality" }
-        if u.hasPrefix("CORRUPTED") { return "Damaged" }
+        if u.hasPrefix("OK") { return L("Full range") }
+        if u.hasPrefix("BORDERLINE") { return L("Like a good MP3 (256–320 kbps)") }
+        if u.hasPrefix("SUSPICIOUS") { return L("Probably converted") }
+        if u.hasPrefix("LOW") { return L("Low quality") }
+        if u.hasPrefix("CORRUPTED") { return L("Damaged") }
         return v
     }
 

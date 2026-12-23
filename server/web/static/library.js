@@ -123,7 +123,7 @@ async function loadAllTracks(reset = true) {
   const el = document.getElementById('lib-tracks');
   if (!el) return;
   _loadAddedByOptions();
-  if (reset) el.innerHTML = '<div class="placeholder-msg">Loading…</div>';
+  if (reset) el.innerHTML = '<div class="placeholder-msg">' + tr('Loading…') + '</div>';
   try {
     // Load all tracks in batches
     let all = [], offset = 0;
@@ -140,7 +140,7 @@ async function loadAllTracks(reset = true) {
     if (sel) sel.value = _tracksSort;
     await _refreshOfflineIds();      // so the ⤓ marks are right from the first paint
     _renderAllTracks();
-  } catch { el.innerHTML = '<div class="placeholder-msg">Load failed</div>'; }
+  } catch { el.innerHTML = '<div class="placeholder-msg">' + tr('Load failed') + '</div>'; }
 }
 
 function _renderAllTracks() {
@@ -156,8 +156,8 @@ function _renderAllTracks() {
   if (countEl) countEl.textContent = rows.length + (_tracksOfflineOnly || by ? ' of ' + _allTracksCache.length : '') + ' tracks';
   if (!rows.length) {
     el.innerHTML = `<div class="placeholder-msg">${_tracksOfflineOnly
-      ? 'Nothing saved on this device yet — use “⤓ Save offline” on a track, album, artist or playlist'
-      : 'No tracks found'}</div>`;
+      ? tr('Nothing saved on this device yet — use “⤓ Save offline” on a track, album, artist or playlist')
+      : tr('No tracks found')}</div>`;
     return;
   }
   _renderChunked(el, rows, t => trackRowHtml(t), {after: c => { syncLikedHearts(c); markOfflineRows(c); }});
@@ -166,7 +166,7 @@ function _renderAllTracks() {
 // Play / shuffle exactly the tracks currently listed — respects the "Added by"
 // and "Saved only" filters (and a library search, which sets _shownTracks too).
 function playShownTracks(shuffle) {
-  if (!_shownTracks.length) { showToast('No tracks to play', 'info'); return; }
+  if (!_shownTracks.length) { showToast(tr('No tracks to play'), 'info'); return; }
   playerPlayTracks(_shownTracks, shuffle);
 }
 
@@ -188,9 +188,9 @@ async function _loadAddedByOptions() {
   if (!sel || sel.dataset.loaded) return;
   try {
     const users = await fetch('/api/users').then(r => r.json());
-    sel.innerHTML = '<option value="">Added by: everyone</option>' +
+    sel.innerHTML = '<option value="">' + tr('Added by: everyone') + '</option>' +
       users.map(u => `<option value="${u.id}">${escHtml(u.username)}</option>`).join('') +
-      '<option value="none">Unknown</option>';
+      '<option value="none">' + tr('Unknown') + '</option>';
     sel.value = _tracksAddedBy;
     sel.dataset.loaded = '1';
   } catch {}
@@ -227,7 +227,7 @@ let _allAlbumsCache = [];
 async function loadAlbums() {
   const el = document.getElementById('lib-albums');
   _setDrill(el, false);
-  el.innerHTML = '<div class="placeholder-msg">Loading…</div>';
+  el.innerHTML = '<div class="placeholder-msg">' + tr('Loading…') + '</div>';
   const sel = document.getElementById('lib-albums-sort');
   if (sel) sel.value = _albumsSort;
   try {
@@ -235,7 +235,7 @@ async function loadAlbums() {
     _albumsNewest = await r.json();
     _allAlbumsCache = _sortAlbums(_albumsNewest, _albumsSort);
     _renderAlbumsGrid(_allAlbumsCache);
-  } catch { el.innerHTML = '<div class="placeholder-msg">Load failed</div>'; }
+  } catch { el.innerHTML = '<div class="placeholder-msg">' + tr('Load failed') + '</div>'; }
 }
 
 // The Albums/Artists panes are CSS grids of cards. Drilling into one puts a
@@ -247,7 +247,7 @@ function _setDrill(el, on) { el?.classList.toggle('lib-drill', on); }
 function _renderAlbumsGrid(albums) {
   const el = document.getElementById('lib-albums');
   _setDrill(el, false);
-  if (!albums.length) { el.innerHTML = '<div class="placeholder-msg">No albums</div>'; return; }
+  if (!albums.length) { el.innerHTML = '<div class="placeholder-msg">' + tr('No albums') + '</div>'; return; }
   const countEl = document.getElementById('lib-albums-count');
   if (countEl) countEl.textContent = albums.length + ' albums';
   _renderChunked(el, albums, a =>
@@ -274,18 +274,18 @@ async function showAlbumTracks(albumId, albumName) {
   _setDrill(el, true);
   el.innerHTML = `
     <div class="lib-album-back">
-      <button class="btn btn-ghost btn-sm" onclick="loadAlbums()">← Albums</button>
+      <button class="btn btn-ghost btn-sm" onclick="loadAlbums()">${tr('← Albums')}</button>
       <h3>${escHtml(albumName)}</h3>
-      <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">▶︎ Play all</button>
-      <button class="btn btn-sm btn-ghost" onclick="_playAlbum(${albumId}, true)">⇄ Shuffle</button>
-      <button class="btn btn-sm btn-ghost" onclick="saveAlbumOffline(${albumId}, this)">⤓ Save offline</button>
+      <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">${tr('▶︎ Play all')}</button>
+      <button class="btn btn-sm btn-ghost" onclick="_playAlbum(${albumId}, true)">${tr('⇄ Shuffle')}</button>
+      <button class="btn btn-sm btn-ghost" onclick="saveAlbumOffline(${albumId}, this)">${tr('⤓ Save offline')}</button>
     </div>
     <div id="lib-album-tracks" class="lib-track-list"></div>`;
   try {
     const r = await fetch(`/api/beets/album/${albumId}/tracks`);
     const tracks = r.ok ? await r.json() : [];
     const tracksEl = document.getElementById('lib-album-tracks');
-    if (!tracks.length) { tracksEl.innerHTML = '<div class="placeholder-msg">No tracks</div>'; return; }
+    if (!tracks.length) { tracksEl.innerHTML = '<div class="placeholder-msg">' + tr('No tracks') + '</div>'; return; }
     tracksEl.innerHTML = tracks.map(t => trackRowHtml(t)).join('');
     syncLikedHearts(tracksEl);
   } catch {}
@@ -296,7 +296,7 @@ async function _playAlbum(albumId, shuffle = false) {
     const r = await fetch(`/api/beets/album/${albumId}/tracks`);
     const tracks = await r.json();
     if (tracks.length) playerPlayTracks(tracks, shuffle);
-  } catch { showToast('Could not load album', 'error'); }
+  } catch { showToast(tr('Could not load album'), 'error'); }
 }
 
 async function _playArtist(name, mbid, shuffle) {
@@ -305,8 +305,8 @@ async function _playArtist(name, mbid, shuffle) {
     if (mbid) params.set('mbid', mbid);
     const tracks = await fetch(`/api/library/artist_tracks?${params}`).then(r => r.json());
     if (tracks.length) playerPlayTracks(tracks, shuffle);
-    else showToast('No tracks in library', 'error');
-  } catch { showToast('Could not load tracks', 'error'); }
+    else showToast(tr('No tracks in library'), 'error');
+  } catch { showToast(tr('Could not load tracks'), 'error'); }
 }
 
 // ── Artists ───────────────────────────────────────────────────────────────────
@@ -323,18 +323,18 @@ let _allArtistsCache = [];
 async function loadArtists() {
   const el = document.getElementById('lib-artists');
   _setDrill(el, false);
-  el.innerHTML = '<div class="placeholder-msg">Loading…</div>';
+  el.innerHTML = '<div class="placeholder-msg">' + tr('Loading…') + '</div>';
   try {
     const r = await fetch('/api/library/artists');
     _allArtistsCache = await r.json();
     _renderArtistsGrid(_allArtistsCache);
-  } catch { el.innerHTML = '<div class="placeholder-msg">Load failed</div>'; }
+  } catch { el.innerHTML = '<div class="placeholder-msg">' + tr('Load failed') + '</div>'; }
 }
 
 function _renderArtistsGrid(artists) {
   const el = document.getElementById('lib-artists');
   _setDrill(el, false);
-  if (!artists.length) { el.innerHTML = '<div class="placeholder-msg">No artists</div>'; return; }
+  if (!artists.length) { el.innerHTML = '<div class="placeholder-msg">' + tr('No artists') + '</div>'; return; }
   el.innerHTML = artists.map(a => `
     <div class="lib-artist-card" onclick="showArtistAlbums(${escAttr(JSON.stringify(a.name))}, ${escAttr(JSON.stringify(a.mbid || ''))})">
       <div class="lib-artist-avatar" style="background:${_artistColor(a.name)}">${escHtml((a.name || '?')[0].toUpperCase())}</div>
@@ -358,24 +358,24 @@ function _filterArtistsView(q) {
 async function showArtistAlbums(name, mbid) {
   const el = document.getElementById('lib-artists');
   _setDrill(el, true);
-  el.innerHTML = '<div class="placeholder-msg">Loading…</div>';
+  el.innerHTML = '<div class="placeholder-msg">' + tr('Loading…') + '</div>';
   try {
     const params = new URLSearchParams({name});
     if (mbid) params.set('mbid', mbid);
     const r = await fetch(`/api/library/artist_albums?${params}`);
     const albums = await r.json();
     const back = `<div class="lib-album-back">
-      <button class="btn btn-ghost btn-sm" onclick="loadArtists()">← Artists</button>
+      <button class="btn btn-ghost btn-sm" onclick="loadArtists()">${tr('← Artists')}</button>
       <h3>${escHtml(name)}</h3>
-      <button class="btn btn-sm btn-primary" onclick="_playArtist(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, false)">▶︎ Play all</button>
-      <button class="btn btn-sm btn-ghost" onclick="_playArtist(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, true)">⇄ Shuffle</button>
-      <button class="btn btn-sm btn-ghost" onclick="saveArtistOffline(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, this)">⤓ Save offline</button>
+      <button class="btn btn-sm btn-primary" onclick="_playArtist(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, false)">${tr('▶︎ Play all')}</button>
+      <button class="btn btn-sm btn-ghost" onclick="_playArtist(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, true)">${tr('⇄ Shuffle')}</button>
+      <button class="btn btn-sm btn-ghost" onclick="saveArtistOffline(${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))}, this)">${tr('⤓ Save offline')}</button>
     </div>`;
-    if (!albums.length) { el.innerHTML = back + '<div class="placeholder-msg">No albums</div>'; return; }
+    if (!albums.length) { el.innerHTML = back + '<div class="placeholder-msg">' + tr('No albums') + '</div>'; return; }
     el.innerHTML = back + `<div class="lib-albums-grid">${albums.map(a =>
       _albumCardHtml(a, `showArtistAlbumTracks(${a.id}, ${escAttr(JSON.stringify(a.title || ''))}, ${escAttr(JSON.stringify(name))}, ${escAttr(JSON.stringify(mbid || ''))})`)
     ).join('')}</div>`;
-  } catch { el.innerHTML = '<div class="placeholder-msg">Load failed</div>'; }
+  } catch { el.innerHTML = '<div class="placeholder-msg">' + tr('Load failed') + '</div>'; }
 }
 
 async function showArtistAlbumTracks(albumId, albumName, artistName, artistMbid) {
@@ -385,16 +385,16 @@ async function showArtistAlbumTracks(albumId, albumName, artistName, artistMbid)
     <div class="lib-album-back">
       <button class="btn btn-ghost btn-sm" onclick="showArtistAlbums(${escAttr(JSON.stringify(artistName))}, ${escAttr(JSON.stringify(artistMbid || ''))})">← ${escHtml(artistName)}</button>
       <h3>${escHtml(albumName)}</h3>
-      <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">▶︎ Play all</button>
-      <button class="btn btn-sm btn-ghost" onclick="_playAlbum(${albumId}, true)">⇄ Shuffle</button>
-      <button class="btn btn-sm btn-ghost" onclick="saveAlbumOffline(${albumId}, this)">⤓ Save offline</button>
+      <button class="btn btn-sm btn-primary" onclick="_playAlbum(${albumId})">${tr('▶︎ Play all')}</button>
+      <button class="btn btn-sm btn-ghost" onclick="_playAlbum(${albumId}, true)">${tr('⇄ Shuffle')}</button>
+      <button class="btn btn-sm btn-ghost" onclick="saveAlbumOffline(${albumId}, this)">${tr('⤓ Save offline')}</button>
     </div>
     <div id="lib-artist-album-tracks" class="lib-track-list"></div>`;
   try {
     const r = await fetch(`/api/beets/album/${albumId}/tracks`);
     const tracks = r.ok ? await r.json() : [];
     const tracksEl = document.getElementById('lib-artist-album-tracks');
-    if (!tracks.length) { tracksEl.innerHTML = '<div class="placeholder-msg">No tracks</div>'; return; }
+    if (!tracks.length) { tracksEl.innerHTML = '<div class="placeholder-msg">' + tr('No tracks') + '</div>'; return; }
     tracksEl.innerHTML = tracks.map(t => trackRowHtml(t)).join('');
     syncLikedHearts(tracksEl);
   } catch {}
@@ -410,14 +410,14 @@ async function loadPlaylists() {
     const r = await fetch('/api/library/playlists');
     _playlists = await r.json();
     _renderPlaylistsList(_playlists);
-  } catch { showToast('Could not load playlists', 'error'); }
+  } catch { showToast(tr('Could not load playlists'), 'error'); }
 }
 
 function _renderPlaylistsList(playlists) {
   const ul = document.getElementById('playlist-list');
   if (!ul) return;
   if (!playlists.length) {
-    ul.innerHTML = `<li class="lib-pl-empty">${_playlists.length ? 'No matches' : 'No playlists yet'}</li>`;
+    ul.innerHTML = `<li class="lib-pl-empty">${_playlists.length ? tr('No matches') : tr('No playlists yet')}</li>`;
     return;
   }
   // JSON-encoded args, not bare '...' interpolation — escHtml leaves the
@@ -445,7 +445,7 @@ function plBackToList() {
 }
 
 function _plBackBtnHtml() {
-  return `<button class="btn btn-ghost btn-sm lib-pl-back" onclick="plBackToList()">← Playlists</button>`;
+  return `<button class="btn btn-ghost btn-sm lib-pl-back" onclick="plBackToList()">${tr('← Playlists')}</button>`;
 }
 
 // Same fix as _filterAlbumsView/_filterArtistsView — narrows the sidebar
@@ -467,27 +467,27 @@ async function selectLikedTracks() {
   document.querySelectorAll('#playlist-list .playlist-item').forEach(el => el.classList.remove('active'));
   _plShowDetail();
   const el = document.getElementById('lib-playlist-tracks');
-  el.innerHTML = '<div class="placeholder-msg">Loading…</div>';
+  el.innerHTML = '<div class="placeholder-msg">' + tr('Loading…') + '</div>';
   try {
     const r = await fetch('/api/library/liked');
     _likedSongs = await r.json();
     const header = `
       <div class="lib-playlist-header">
         ${_plBackBtnHtml()}
-        <h3>♥ Liked</h3>
+        <h3>${tr('♥ Liked')}</h3>
         <div class="lib-playlist-header-actions">
-          ${_likedSongs.length ? `<button class="btn btn-sm btn-primary" onclick="_playLikedTracks()">▶︎ Play all</button>
-          <button class="btn btn-sm btn-ghost" onclick="_playLikedTracks(true)">⇄ Shuffle</button>
-          <button class="btn btn-sm btn-ghost" onclick="saveLikedOffline(this)">⤓ Save offline</button>` : ''}
+          ${_likedSongs.length ? `<button class="btn btn-sm btn-primary" onclick="_playLikedTracks()">${tr('▶︎ Play all')}</button>
+          <button class="btn btn-sm btn-ghost" onclick="_playLikedTracks(true)">${tr('⇄ Shuffle')}</button>
+          <button class="btn btn-sm btn-ghost" onclick="saveLikedOffline(this)">${tr('⤓ Save offline')}</button>` : ''}
         </div>
       </div>`;
     if (!_likedSongs.length) {
-      el.innerHTML = header + '<div class="placeholder-msg">No liked tracks yet</div>';
+      el.innerHTML = header + '<div class="placeholder-msg">' + tr('No liked tracks yet') + '</div>';
       return;
     }
     el.innerHTML = header + _likedSongs.map(t => trackRowHtml(t)).join('');
     syncLikedHearts(el);
-  } catch { el.innerHTML = '<div class="placeholder-msg">Failed to load</div>'; }
+  } catch { el.innerHTML = '<div class="placeholder-msg">' + tr('Failed to load') + '</div>'; }
 }
 
 function _playLikedTracks(shuffle = false) {
@@ -505,12 +505,12 @@ async function selectPlaylist(id, name) {
   _plShowDetail();
   loadPlaylists();
   const el = document.getElementById('lib-playlist-tracks');
-  el.innerHTML = '<div class="placeholder-msg">Loading…</div>';
+  el.innerHTML = '<div class="placeholder-msg">' + tr('Loading…') + '</div>';
   try {
     const r = await fetch(`/api/library/playlist/${encodeURIComponent(id)}/songs`);
     _activePlaylistSongs = await r.json();
     _renderActivePlaylist();
-  } catch { el.innerHTML = '<div class="placeholder-msg">Failed to load</div>'; }
+  } catch { el.innerHTML = '<div class="placeholder-msg">' + tr('Failed to load') + '</div>'; }
 }
 
 function _renderActivePlaylist() {
@@ -522,11 +522,11 @@ function _renderActivePlaylist() {
       ${_plBackBtnHtml()}
       <h3>${escHtml(_activePlaylistName)}</h3>
       <div class="lib-playlist-header-actions">
-        ${_activePlaylistSongs.length ? `<button class="btn btn-sm btn-primary" onclick="_playActivePlaylist()">▶︎ Play all</button>
-        <button class="btn btn-sm btn-ghost" onclick="_playActivePlaylist(true)">⇄ Shuffle</button>` : ''}
-        ${_activePlaylistSongs.length ? `<button class="btn btn-ghost btn-sm" id="pl-offline-btn" onclick="savePlaylistOffline()">⤓ Save offline</button>` : ''}
-        <button class="btn btn-ghost btn-sm" onclick="promptRenamePlaylist(${idJ}, ${nameJ})">Rename</button>
-        <button class="btn btn-ghost btn-sm track-danger-btn" onclick="confirmDeletePlaylist(${idJ}, ${nameJ})">Delete</button>
+        ${_activePlaylistSongs.length ? `<button class="btn btn-sm btn-primary" onclick="_playActivePlaylist()">${tr('▶︎ Play all')}</button>
+        <button class="btn btn-sm btn-ghost" onclick="_playActivePlaylist(true)">${tr('⇄ Shuffle')}</button>` : ''}
+        ${_activePlaylistSongs.length ? `<button class="btn btn-ghost btn-sm" id="pl-offline-btn" onclick="savePlaylistOffline()">${tr('⤓ Save offline')}</button>` : ''}
+        <button class="btn btn-ghost btn-sm" onclick="promptRenamePlaylist(${idJ}, ${nameJ})">${tr('Rename')}</button>
+        <button class="btn btn-ghost btn-sm track-danger-btn" onclick="confirmDeletePlaylist(${idJ}, ${nameJ})">${tr('Delete')}</button>
       </div>
     </div>`;
   if (!_activePlaylistSongs.length) {
@@ -546,10 +546,10 @@ function _playlistTrackRowHtml(t, idx) {
       rowOnclick: `playerPlayById(${t.id})`,
       menuId: t.id,
       extraBtns: [
-        {label: '▶︎', onclick: `playerPlayById(${t.id})`, title: 'Play now'},
-        {label: '↑', onclick: `movePlaylistTrack(${idx}, -1)`, title: 'Move up'},
-        {label: '↓', onclick: `movePlaylistTrack(${idx}, 1)`, title: 'Move down'},
-        {label: '✕', onclick: `removeFromActivePlaylist(${t.id})`, title: 'Remove from playlist', danger: true},
+        {label: '▶︎', onclick: `playerPlayById(${t.id})`, title: tr('Play now')},
+        {label: '↑', onclick: `movePlaylistTrack(${idx}, -1)`, title: tr('Move up')},
+        {label: '↓', onclick: `movePlaylistTrack(${idx}, 1)`, title: tr('Move down')},
+        {label: '✕', onclick: `removeFromActivePlaylist(${t.id})`, title: tr('Remove from playlist'), danger: true},
       ],
     },
   );
@@ -565,7 +565,7 @@ async function movePlaylistTrack(idx, delta) {
       method: 'PUT', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({beets_ids: _activePlaylistSongs.map(t => t.id)}),
     });
-  } catch { showToast('Network error', 'error'); }
+  } catch { showToast(tr('Network error'), 'error'); }
 }
 
 async function removeFromActivePlaylist(beetsId) {
@@ -576,12 +576,12 @@ async function removeFromActivePlaylist(beetsId) {
       _activePlaylistSongs = _activePlaylistSongs.filter(t => t.id !== beetsId);
       _renderActivePlaylist();
       loadPlaylists();
-    } else showToast('Failed to remove', 'error');
-  } catch { showToast('Network error', 'error'); }
+    } else showToast(tr('Failed to remove'), 'error');
+  } catch { showToast(tr('Network error'), 'error'); }
 }
 
 async function promptRenamePlaylist(id, oldName) {
-  const name = prompt('Rename playlist:', oldName);
+  const name = prompt(tr('Rename playlist:'), oldName);
   if (!name?.trim() || name.trim() === oldName) return;
   try {
     const r = await fetch(`/api/library/playlists/${id}`, {
@@ -593,36 +593,36 @@ async function promptRenamePlaylist(id, oldName) {
       _activePlaylistName = name.trim();
       _renderActivePlaylist();
       loadPlaylists();
-    } else showToast('Rename failed', 'error');
-  } catch { showToast('Network error', 'error'); }
+    } else showToast(tr('Rename failed'), 'error');
+  } catch { showToast(tr('Network error'), 'error'); }
 }
 
 async function confirmDeletePlaylist(id, name) {
-  if (!confirm(`Delete playlist "${name}"? This won't delete the tracks themselves.`)) return;
+  if (!confirm(`${tr('Delete playlist "{0}"? This won\'t delete the tracks themselves.', name)}`)) return;
   try {
     const r = await fetch(`/api/library/playlists/${id}`, {method: 'DELETE'});
     const res = await r.json();
     if (res.success) {
       _activePlaylistId = null;
       _activePlaylistSongs = [];
-      document.getElementById('lib-playlist-tracks').innerHTML = '<div class="placeholder-msg">Select a playlist</div>';
+      document.getElementById('lib-playlist-tracks').innerHTML = '<div class="placeholder-msg">' + tr('Select a playlist') + '</div>';
       plBackToList();
       loadPlaylists();
-    } else showToast('Delete failed', 'error');
-  } catch { showToast('Network error', 'error'); }
+    } else showToast(tr('Delete failed'), 'error');
+  } catch { showToast(tr('Network error'), 'error'); }
 }
 
 async function promptCreatePlaylist() {
-  const name = prompt('New playlist name:');
+  const name = prompt(tr('New playlist name:'));
   if (!name?.trim()) return;
   try {
     const r = await fetch('/api/library/playlists', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({name: name.trim()}),
     });
-    if (r.ok) { showToast('Playlist created', 'success'); loadPlaylists(); }
-    else showToast('Failed to create', 'error');
-  } catch { showToast('Network error', 'error'); }
+    if (r.ok) { showToast(tr('Playlist created'), 'success'); loadPlaylists(); }
+    else showToast(tr('Failed to create'), 'error');
+  } catch { showToast(tr('Network error'), 'error'); }
 }
 
 // ── Renderers ─────────────────────────────────────────────────────────────────
@@ -636,8 +636,8 @@ function trackRowHtml(t) {
       rowOnclick: `playerPlayById(${id})`,
       menuId: id,
       extraBtns: [
-        {label: '▶︎', onclick: `playerPlayById(${id})`, title: 'Play now', cls: 'hide-touch'},
-        {label: '+', onclick: `playerEnqueueById(${id})`, title: 'Add to queue'},
+        {label: '▶︎', onclick: `playerPlayById(${id})`, title: tr('Play now'), cls: 'hide-touch'},
+        {label: '+', onclick: `playerEnqueueById(${id})`, title: tr('Add to queue')},
       ],
     },
   );
@@ -645,7 +645,7 @@ function trackRowHtml(t) {
 
 function renderTrackList(el, tracks, heading = '') {
   if (!tracks || !tracks.length) {
-    el.innerHTML = `<div class="placeholder-msg">${escHtml(heading || 'No tracks')}</div>`;
+    el.innerHTML = `<div class="placeholder-msg">${escHtml(heading || tr('No tracks'))}</div>`;
     return;
   }
   const h = heading ? `<div class="lib-section-heading">${escHtml(heading)}</div>` : '';
@@ -681,8 +681,8 @@ async function _doLibSearch(query) {
     const data = await r.json();
     const tracks = data.songs || [];
     _shownTracks = tracks;
-    renderTrackList(document.getElementById('lib-tracks'), tracks, `Results for "${query}"`);
-  } catch { showToast('Search error', 'error'); }
+    renderTrackList(document.getElementById('lib-tracks'), tracks, `${tr('Results for "{0}"', query)}`);
+  } catch { showToast(tr('Search error'), 'error'); }
 }
 
 // ── Delete track ──────────────────────────────────────────────────────────────
@@ -700,10 +700,10 @@ async function deleteTrack(id, title) {
         _drawerTabs.forEach(tab => _checkDrawerResultsInLibrary(tab));
       }
     } else {
-      showToast(res.error || 'Delete failed', 'error');
+      showToast(res.error || tr('Delete failed'), 'error');
     }
   } catch {
-    showToast('Network error', 'error');
+    showToast(tr('Network error'), 'error');
   }
 }
 
@@ -728,14 +728,14 @@ function _renderSharingStatus(s) {
   if (!toggle || !statusEl) return;
   toggle.checked = !!s.enabled;
   statusEl.textContent = s.enabled
-    ? `${s.file_count} file${s.file_count === 1 ? '' : 's'} shared`
-    : 'Off — nothing shared';
+    ? `${tr('{0} files shared', s.file_count)}`
+    : tr('Off — nothing shared');
   syncBtn?.classList.toggle('hidden', !s.enabled);
 }
 
 async function toggleSharing(enabled) {
   const statusEl = document.getElementById('sharing-status');
-  if (statusEl) statusEl.textContent = enabled ? 'Enabling…' : 'Removing shares…';
+  if (statusEl) statusEl.textContent = enabled ? tr('Enabling…') : tr('Removing shares…');
   try {
     const r = await fetch('/api/sharing/toggle', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -744,23 +744,23 @@ async function toggleSharing(enabled) {
     const s = await r.json();
     _renderSharingStatus(s);
     if (enabled) loadPlaylists();  // the "Shared" playlist is created on first enable
-    showToast(enabled ? 'Sharing on' : 'Sharing off — all shares removed', 'success');
+    showToast(enabled ? tr('Sharing on') : tr('Sharing off — all shares removed'), 'success');
   } catch {
-    showToast('Network error', 'error');
+    showToast(tr('Network error'), 'error');
     loadSharingStatus();
   }
 }
 
 async function syncSharing() {
   const statusEl = document.getElementById('sharing-status');
-  if (statusEl) statusEl.textContent = 'Syncing…';
+  if (statusEl) statusEl.textContent = tr('Syncing…');
   try {
     const r = await fetch('/api/sharing/sync', {method: 'POST'});
     const s = await r.json();
     _renderSharingStatus(s);
-    if (s.result?.missing) showToast(`${s.result.missing} track(s) missing on disk — skipped`, 'info');
+    if (s.result?.missing) showToast(`${tr('{0} track(s) missing on disk — skipped', s.result.missing)}`, 'info');
   } catch {
-    showToast('Network error', 'error');
+    showToast(tr('Network error'), 'error');
     loadSharingStatus();
   }
 }
@@ -781,35 +781,35 @@ document.addEventListener('DOMContentLoaded', () => {
 // into this device's offline cache, one at a time so a slow phone isn't hit with
 // a dozen parallel multi-MB downloads and the button can show real progress.
 // Tracks already saved are skipped. `btn` (optional) shows the progress.
-async function saveTracksOffline(ids, btn = null, idleLabel = '⤓ Save offline') {
+async function saveTracksOffline(ids, btn = null, idleLabel = tr('⤓ Save offline')) {
   ids = [...new Set((ids || []).filter(Boolean))];
-  if (!ids.length) { showToast('Nothing to save', 'info'); return; }
+  if (!ids.length) { showToast(tr('Nothing to save'), 'info'); return; }
 
   const status = await offlineStatus();
   if (status === null) {
-    showToast('Offline saving unavailable on this device', 'error');
+    showToast(tr('Offline saving unavailable on this device'), 'error');
     return;
   }
   const have = new Set(status.ids);
   const todo = ids.filter(id => !have.has(id));
-  if (!todo.length) { showToast(`All ${ids.length} already saved offline`, 'success'); return; }
+  if (!todo.length) { showToast(`${tr('All {0} already saved offline', ids.length)}`, 'success'); return; }
 
-  if (btn) { btn.disabled = true; btn.textContent = `Saving 0/${todo.length}…`; }
+  if (btn) { btn.disabled = true; btn.textContent = `${tr('Saving 0/{0}…', todo.length)}`; }
   let saved = 0, failed = 0;
   for (const id of todo) {
     const res = await offlineSaveTracks([id]);
     if (res && res.saved) saved++; else failed++;
-    if (btn) btn.textContent = `Saving ${saved + failed}/${todo.length}…`;
+    if (btn) btn.textContent = `${tr('Saving {0}/{1}…', saved + failed, todo.length)}`;
   }
   if (btn) { btn.disabled = false; btn.textContent = idleLabel; }
 
   const after = await offlineStatus();
   const mb = after ? Math.round(after.bytes / 1048576) : 0;
-  let msg = failed ? `Saved ${saved}, ${failed} failed (${mb} MB offline)`
-                   : `Saved ${saved} track${saved === 1 ? '' : 's'} offline (${mb} MB)`;
+  let msg = failed ? `${tr('Saved {0}, {1} failed ({2} MB offline)', saved, failed, mb)}`
+                   : `${tr('Saved {0} tracks offline ({1} MB)', saved, mb)}`;
   // The oldest saved tracks are dropped when the limit is reached — say so, otherwise
   // a big save silently pushes out what was saved before it.
-  if (after && after.bytes > after.maxBytes * 0.95) msg += ' — storage limit reached, raise it in Storage & offline';
+  if (after && after.bytes > after.maxBytes * 0.95) msg += tr(' — storage limit reached, raise it in Storage & offline');
   showToast(msg, failed || (after && after.bytes > after.maxBytes * 0.95) ? 'info' : 'success');
 }
 
@@ -823,7 +823,7 @@ async function saveAlbumOffline(albumId, btn) {
   try {
     const tracks = await fetch(`/api/beets/album/${albumId}/tracks`).then(r => r.json());
     saveTracksOffline(tracks.map(t => t.id), btn);
-  } catch { showToast('Could not load album', 'error'); }
+  } catch { showToast(tr('Could not load album'), 'error'); }
 }
 
 async function saveArtistOffline(name, mbid, btn) {
@@ -832,5 +832,5 @@ async function saveArtistOffline(name, mbid, btn) {
     if (mbid) params.set('mbid', mbid);
     const tracks = await fetch(`/api/library/artist_tracks?${params}`).then(r => r.json());
     saveTracksOffline(tracks.map(t => t.id), btn);
-  } catch { showToast('Could not load tracks', 'error'); }
+  } catch { showToast(tr('Could not load tracks'), 'error'); }
 }

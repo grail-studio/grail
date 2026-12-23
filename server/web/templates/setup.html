@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Grail — Setup</title>
+  <title>{{ _("Grail — Setup") }}</title>
+  <script src="/i18n/{{ lang }}.js?v={{ i18n_v }}"></script>
+  <script src="{{ url_for('static', filename='i18n.js') }}?v={{ i18n_v }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}" />
   <script>(function () { try { var t = localStorage.getItem('grail_theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {} })();</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='grail-theme.css') }}?v={{ app_version }}" />
@@ -42,64 +44,62 @@
 
   <!-- 1. Soulseek -->
   <form class="setup-card" data-step="0" onsubmit="return connectSoulseek(event)">
-    <h1>Where music comes from</h1>
-    <p>Grail finds and downloads music on <b>Soulseek</b>, a free file-sharing network
-       with lossless copies of almost everything. It's free.</p>
-    <p><b>New to Soulseek?</b> Grail can make an account for you.</p>
+    <h1>{{ _("Where music comes from") }}</h1>
+    <p>{{ _("Grail finds and downloads music on") }} <b>Soulseek</b>{{ _(", a free file-sharing network with lossless copies of almost everything. It's free.") }}</p>
+    <p><b>{{ _("New to Soulseek?") }}</b> {{ _("Grail can make an account for you.") }}</p>
     <div class="row" style="justify-content:flex-start;margin:0 0 14px">
-      <button type="button" class="btn btn-primary" id="sl-new" onclick="newSoulseek()">Create an account for me</button>
+      <button type="button" class="btn btn-primary" id="sl-new" onclick="newSoulseek()">{{ _("Create an account for me") }}</button>
     </div>
-    <p>Or enter the account you have (any free name and password also works: the account is created on first login).</p>
-    <label class="f">Soulseek username<input type="text" id="sl-user" autocomplete="off" autocapitalize="none" required></label>
-    <label class="f">Password<input type="password" id="sl-pass" autocomplete="new-password"></label>
+    <p>{{ _("Or enter the account you have (any free name and password also works: the account is created on first login).") }}</p>
+    <label class="f">{{ _("Soulseek username") }}<input type="text" id="sl-user" autocomplete="off" autocapitalize="none" required></label>
+    <label class="f">{{ _("Password") }}<input type="password" id="sl-pass" autocomplete="new-password"></label>
     <div class="setup-msg" id="sl-msg"></div>
     <div class="row">
-      <button type="button" class="btn btn-ghost" onclick="go(1)">Skip for now</button>
-      <button type="submit" class="btn btn-ghost" id="sl-btn">Connect</button>
+      <button type="button" class="btn btn-ghost" onclick="go(1)">{{ _("Skip for now") }}</button>
+      <button type="submit" class="btn btn-ghost" id="sl-btn">{{ _("Connect") }}</button>
     </div>
   </form>
 
   <!-- 2. YouTube -->
   <div class="setup-card" data-step="1">
-    <h1>YouTube as a fallback</h1>
-    <p>When Soulseek has nothing, a track can be taken from YouTube instead. The quality is lower
-       (AAC around 128 kbps, the sound of the video), so Grail never does this on its own: you choose it per track.</p>
-    <label class="check"><input type="checkbox" id="yt-on" checked> Offer YouTube as a source</label>
+    <h1>{{ _("YouTube as a fallback") }}</h1>
+    <p>{{ _("When Soulseek has nothing, a track can be taken from YouTube instead. The quality is lower (AAC around 128 kbps, the sound of the video), so Grail never does this on its own: you choose it per track.") }}</p>
+    <label class="check"><input type="checkbox" id="yt-on" checked> {{ _("Offer YouTube as a source") }}</label>
     <div class="row">
-      <button type="button" class="btn btn-ghost" onclick="go(0)">Back</button>
-      <button type="button" class="btn btn-primary" onclick="saveYoutube()">Continue</button>
+      <button type="button" class="btn btn-ghost" onclick="go(0)">{{ _("Back") }}</button>
+      <button type="button" class="btn btn-primary" onclick="saveYoutube()">{{ _("Continue") }}</button>
     </div>
   </div>
 
   <!-- 3. Extras -->
   <form class="setup-card" data-step="2" onsubmit="return saveExtras(event)">
-    <h1>Optional extras</h1>
-    <p>All of this can be left empty and set later in <b>Settings</b>.</p>
+    <h1>{{ _("Optional extras") }}</h1>
+    <p>{{ _("All of this can be left empty and set later in") }} <b>{{ _("Settings") }}</b>.</p>
     <details>
-      <summary>Hide artists from more countries</summary>
-      <p>Russian artists are always hidden.</p>
-      <label class="f">More country codes, comma separated (e.g. <code>XX, YY</code>)<input type="text" data-k="blocked_countries" autocomplete="off"></label>
-      <label class="f">Message on their pages<input type="text" data-k="blocked_message" autocomplete="off" placeholder="Тут не слухають ру лайно"></label>
+      <summary>{{ _("Hide artists from more countries") }}</summary>
+      <p>{{ _("Russian artists are always hidden.") }}</p>
+      <label class="f">{{ _("More country codes, comma separated (e.g.") }} <code>{{ _("XX, YY") }}</code>)<input type="text" data-k="blocked_countries" autocomplete="off"></label>
+      <label class="f">{{ _("Message on their pages") }}<input type="text" data-k="blocked_message" autocomplete="off" placeholder="{{ _("Тут не слухають ру лайно") }}"></label>
     </details>
     <div class="setup-msg" id="ex-msg"></div>
     <div class="row">
-      <button type="button" class="btn btn-ghost" onclick="go(1)">Back</button>
-      <button type="submit" class="btn btn-primary">Continue</button>
+      <button type="button" class="btn btn-ghost" onclick="go(1)">{{ _("Back") }}</button>
+      <button type="submit" class="btn btn-primary">{{ _("Continue") }}</button>
     </div>
   </form>
 
   <!-- 4. Done -->
   <div class="setup-card" data-step="3">
-    <h1>All set</h1>
+    <h1>{{ _("All set") }}</h1>
     <ul>
-      <li><b>Find music:</b> search in Discover, then <b>Get</b> on a track or an album.</li>
-      <li><b>Music you already have:</b> copy it into the music folder you gave Grail; it is picked up on the next scan.</li>
-      <li><b>More people:</b> your name (top right) → <b>Users &amp; speakers</b>.</li>
-      <li><b>iPhone:</b> in the Grail app, enter this server's address: <code id="origin"></code></li>
-      <li><b>Change any of this later:</b> your name → <b>Settings</b>.</li>
+      <li><b>{{ _("Find music:") }}</b> {{ _("search in Discover, then") }} <b>{{ _("Get") }}</b> {{ _("on a track or an album.") }}</li>
+      <li><b>{{ _("Music you already have:") }}</b> {{ _("copy it into the music folder you gave Grail; it is picked up on the next scan.") }}</li>
+      <li><b>{{ _("More people:") }}</b> {{ _("your name (top right) →") }} <b>{{ _("Users & speakers") }}</b>.</li>
+      <li><b>iPhone:</b> {{ _("in the Grail app, enter this server's address:") }} <code id="origin"></code></li>
+      <li><b>{{ _("Change any of this later:") }}</b> {{ _("your name →") }} <b>{{ _("Settings") }}</b>.</li>
     </ul>
     <div class="row">
-      <a class="btn btn-primary" href="/">Open Grail</a>
+      <a class="btn btn-primary" href="/">{{ _("Open Grail") }}</a>
     </div>
   </div>
 </div>
@@ -127,14 +127,14 @@ async function connectSoulseek(e) {
   e.preventDefault();
   const btn = document.getElementById('sl-btn');
   btn.disabled = true;
-  msg('sl-msg', 'Connecting to Soulseek…');
+  msg('sl-msg', tr('Connecting to Soulseek…'));
   try {
     const {ok, d} = await api('POST', '/api/settings/soulseek', {
       username: document.getElementById('sl-user').value.trim(),
       password: document.getElementById('sl-pass').value});
-    if (ok) { msg('sl-msg', '✓ Connected as ' + (d.username || 'you'), 'ok'); setTimeout(() => go(1), 700); }
-    else msg('sl-msg', d.error || 'Could not connect', 'err');
-  } catch { msg('sl-msg', 'Network error', 'err'); }
+    if (ok) { msg('sl-msg', tr('✓ Connected as ') + (d.username || 'you'), 'ok'); setTimeout(() => go(1), 700); }
+    else msg('sl-msg', d.error || tr('Could not connect'), 'err');
+  } catch { msg('sl-msg', tr('Network error'), 'err'); }
   btn.disabled = false;
   return false;
 }
@@ -142,22 +142,22 @@ async function connectSoulseek(e) {
 async function newSoulseek() {
   const btn = document.getElementById('sl-new');
   btn.disabled = true;
-  msg('sl-msg', 'Creating a Soulseek account…');
+  msg('sl-msg', tr('Creating a Soulseek account…'));
   try {
     const {ok, d} = await api('POST', '/api/settings/soulseek/new');
     if (ok) {
       document.getElementById('sl-user').value = d.username;
       const pass = document.getElementById('sl-pass');
       pass.type = 'text'; pass.value = d.password;
-      msg('sl-msg', '✓ Account created and connected. Name: ' + d.username + ', password: ' + d.password +
+      msg('sl-msg', tr('✓ Account created and connected. Name: ') + d.username + tr(', password: ') + d.password +
           '. Grail keeps it in Settings; note it down if you want to use it elsewhere.', 'ok');
-      btn.textContent = 'Continue';
+      btn.textContent = tr('Continue');
       btn.onclick = () => go(1);
       btn.disabled = false;
       return;
     }
-    msg('sl-msg', d.error || 'Could not create an account', 'err');
-  } catch { msg('sl-msg', 'Network error', 'err'); }
+    msg('sl-msg', d.error || tr('Could not create an account'), 'err');
+  } catch { msg('sl-msg', tr('Network error'), 'err'); }
   btn.disabled = false;
 }
 
@@ -171,7 +171,7 @@ async function saveExtras(e) {
   const values = {};
   document.querySelectorAll('[data-k]').forEach(i => { if (i.value.trim()) values[i.dataset.k] = i.value.trim(); });
   const {ok, d} = await api('PUT', '/api/settings', {values, setup_done: true});
-  if (!ok) { msg('ex-msg', d.error || 'Not saved', 'err'); return false; }
+  if (!ok) { msg('ex-msg', d.error || tr('Not saved'), 'err'); return false; }
   go(3);
   return false;
 }
@@ -183,13 +183,13 @@ async function saveExtras(e) {
   const sl = d.soulseek || {};
   const byKey = Object.fromEntries(d.settings.map(s => [s.key, s]));
   if (byKey.soulseek_username.value) document.getElementById('sl-user').value = byKey.soulseek_username.value;
-  if (sl.logged_in) msg('sl-msg', '✓ Already connected as ' + sl.username + '. Change it, or skip.', 'ok');
-  else if (!sl.reachable) msg('sl-msg', 'slskd (the Soulseek client) is not reachable: ' + (sl.error || ''), 'err');
+  if (sl.logged_in) msg('sl-msg', tr('✓ Already connected as ') + sl.username + '. Change it, or skip.', 'ok');
+  else if (!sl.reachable) msg('sl-msg', tr('slskd (the Soulseek client) is not reachable: ') + (sl.error || ''), 'err');
   document.getElementById('yt-on').checked = byKey.youtube_enabled.value !== 'false';
   document.querySelectorAll('[data-k]').forEach(i => {
     const s = byKey[i.dataset.k];
     if (s && !s.secret && s.value && s.value !== (i.placeholder || '')) i.value = s.value;
-    if (s && s.secret && s.is_set) i.placeholder = '•••••• (saved)';
+    if (s && s.secret && s.is_set) i.placeholder = tr('•••••• (saved)');
   });
   go(0);
 })();

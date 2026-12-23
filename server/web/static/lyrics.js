@@ -107,8 +107,8 @@ function _lyricsEnsureTrack(force = false) {
   _lyrWordIdx = -1;
   _lyrUserScrollUntil = 0;
   clearTimeout(_lyrPollTimer);
-  if (!id) { _lyricsRenderMessage('Nothing playing'); return; }
-  _lyricsRenderMessage('Looking for lyrics…', true);
+  if (!id) { _lyricsRenderMessage(tr('Nothing playing')); return; }
+  _lyricsRenderMessage(tr('Looking for lyrics…'), true);
   _lyrPollUntil = Date.now() + 90000;   // a Soulseek search can take a while
   _lyricsFetch(id);
 }
@@ -124,13 +124,13 @@ async function _lyricsFetch(id) {
   }
   if (_lyr?.trackId !== id) return;
   _lyrLoadingId = null;
-  if (!data) { _lyricsRenderMessage('Could not load lyrics'); return; }
+  if (!data) { _lyricsRenderMessage(tr('Could not load lyrics')); return; }
   if (data.status === 'searching' || data.refreshing) {
     if (data.status !== 'searching' && !_lyr.data) _lyricsSetData(data);
     if (Date.now() < _lyrPollUntil && _lyrOpen) {
       _lyrPollTimer = setTimeout(() => _lyricsFetch(id), 2500);
     } else if (data.status === 'searching') {
-      _lyricsRenderMessage('Still searching — check back in a minute');
+      _lyricsRenderMessage(tr('Still searching — check back in a minute'));
     }
     return;
   }
@@ -141,9 +141,9 @@ function _lyricsSetData(data) {
   _lyr.data = data;
   _lyrIdx = -2;
   _lyrWordIdx = -1;
-  if (data.status === 'instrumental') { _lyricsRenderMessage('♪ Instrumental'); return; }
+  if (data.status === 'instrumental') { _lyricsRenderMessage(tr('♪ Instrumental')); return; }
   if (!data.lines?.length) {
-    _lyricsRenderMessage('No lyrics found', false, true);
+    _lyricsRenderMessage(tr('No lyrics found'), false, true);
     return;
   }
   _lyricsRender();
@@ -154,7 +154,7 @@ function _lyricsRenderMessage(msg, spinner = false, canRetry = false) {
   if (!body) return;
   body.classList.remove('synced');
   body.innerHTML = `<div class="lyrics-msg">${spinner ? '<span class="lyrics-spinner"></span>' : ''}${escHtml(msg)}
-    ${canRetry ? '<button class="btn btn-sm btn-ghost" onclick="lyricsRefresh()">Search again</button>' : ''}</div>`;
+    ${canRetry ? '<button class="btn btn-sm btn-ghost" onclick="lyricsRefresh()">' + tr('Search again') + '</button>' : ''}</div>`;
   _lyricsRenderFoot();
 }
 
@@ -176,7 +176,7 @@ function _lyricsRender() {
   _lyricsRenderOffset();
 }
 
-const _LYR_SOURCES = {local: 'from the file', soulseek_sibling: 'Soulseek', soulseek: 'Soulseek', lrclib: 'LRCLIB'};
+const _LYR_SOURCES = {local: tr('from the file'), soulseek_sibling: 'Soulseek', soulseek: 'Soulseek', lrclib: 'LRCLIB'};
 
 function _lyricsRenderFoot() {
   const foot = document.getElementById('lyrics-foot');
@@ -188,16 +188,16 @@ function _lyricsRenderFoot() {
   const src = _LYR_SOURCES[d.source] || d.source;
   let note = '';
   if (d.synced && d.sync_status === 'approx') {
-    note = 'Timing may be a little off for this version — tap ⏱ to adjust.';
+    note = tr('Timing may be a little off for this version — tap ⏱ to adjust.');
   } else if (!d.synced && d.ref_duration && d.local_duration &&
              Math.abs(d.local_duration - d.ref_duration) > 2.5) {
     const delta = Math.round(d.local_duration - d.ref_duration);
-    note = `Not synced: the timed lyrics are for a version ${Math.abs(delta)}s ${delta > 0 ? 'shorter' : 'longer'}.`;
+    note = `${tr('Not synced: the timed lyrics are for a version {0}s {1}.', Math.abs(delta), delta > 0 ? 'shorter' : 'longer')}`;
   } else if (!d.synced) {
-    note = 'Lyrics are not time-synced.';
+    note = tr('Lyrics are not time-synced.');
   }
-  foot.innerHTML = `<span>Lyrics · ${escHtml(src)}</span>${note ? `<span class="lyrics-note">${escHtml(note)}</span>` : ''}
-    <button class="lyrics-refresh" onclick="lyricsRefresh()" title="Search again">Search again</button>`;
+  foot.innerHTML = `<span>${tr('Lyrics · {0}', escHtml(src))}</span>${note ? `<span class="lyrics-note">${escHtml(note)}</span>` : ''}
+    <button class="lyrics-refresh" onclick="lyricsRefresh()" title="${tr('Search again')}">${tr('Search again')}</button>`;
 }
 
 async function lyricsRefresh() {
@@ -205,7 +205,7 @@ async function lyricsRefresh() {
   if (!id) return;
   try { await fetch(`/api/lyrics/${id}/refresh`, {method: 'POST'}); } catch {}
   _lyrPollUntil = Date.now() + 90000;
-  _lyricsRenderMessage('Searching again…', true);
+  _lyricsRenderMessage(tr('Searching again…'), true);
   clearTimeout(_lyrPollTimer);
   _lyrPollTimer = setTimeout(() => _lyricsFetch(id), 2500);
 }
@@ -274,7 +274,7 @@ function _lyricsLineClick(i) {
     // "This is the line being sung right now" → shift everything to match.
     const off = Math.round((_lyricsPos() - l.t) * 20) * 50;   // 50 ms steps
     _lyricsSetOffset(off);
-    showToast(`Lyrics ${off >= 0 ? 'delayed' : 'advanced'} by ${(Math.abs(off) / 1000).toFixed(2)}s`, 'success');
+    showToast(`${tr('Lyrics {0} by {1}s', off >= 0 ? 'delayed' : 'advanced', (Math.abs(off) / 1000).toFixed(2))}`, 'success');
     return;
   }
   _lyrUserScrollUntil = 0;
@@ -318,7 +318,7 @@ function _lyricsRenderOffset() {
   const el = document.getElementById('lyrics-offset-label');
   if (!el) return;
   const ms = _lyr?.data?.user_offset_ms || 0;
-  el.textContent = ms === 0 ? 'In sync' : `${ms > 0 ? '+' : '−'}${(Math.abs(ms) / 1000).toFixed(2)}s`;
+  el.textContent = ms === 0 ? tr('In sync') : `${ms > 0 ? '+' : '−'}${(Math.abs(ms) / 1000).toFixed(2)}s`;
 }
 
 document.addEventListener('DOMContentLoaded', () => {

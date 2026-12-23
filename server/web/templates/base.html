@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>{% block title %}Grail{% endblock %}</title>
+  <script src="/i18n/{{ lang }}.js?v={{ i18n_v }}"></script>
+  <script src="{{ url_for('static', filename='i18n.js') }}?v={{ i18n_v }}"></script>
   <script>
     // Light, dark or as the device is set (account menu → Theme); set before
     // the page draws, so it never flashes the other one.
@@ -35,31 +37,31 @@
     <li><a href="/recommendations" class="nav-link {% if request.path == '/recommendations' %}active{% endif %}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg><span>Discover</span>
+      </svg><span>{{ _("Discover") }}</span>
     </a></li>
     <li><a href="/library" class="nav-link {% if request.path == '/library' %}active{% endif %}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M3 3h7v18H3z"/><path d="M14 3h7v18h-7z"/>
-      </svg><span>Library</span>
+      </svg><span>{{ _("Library") }}</span>
     </a></li>
     <!-- Desktop only: on a phone it is a button on the Library page. -->
     <li class="nav-addmusic-item"><a href="/inbox" class="nav-link {% if request.path == '/inbox' %}active{% endif %}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>
-      </svg><span>Add music</span>
+      </svg><span>{{ _("Add music") }}</span>
     </a></li>
     <li><a href="/peers" class="nav-link {% if request.path.startswith('/peers') %}active{% endif %}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
         <path d="M16 11a4 4 0 1 1 5.5 3.7"/>
-      </svg><span>Peers</span>
+      </svg><span>{{ _("Peers") }}</span>
     </a></li>
     <!-- Searches and downloads on one page, as in the app. -->
     <li class="nav-queue-item">
       <a href="/downloads" class="nav-link {% if request.path == '/downloads' %}active{% endif %}" id="nav-downloads-btn">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/>
-        </svg><span>Downloads</span>
+        </svg><span>{{ _("Downloads") }}</span>
         <span class="nav-badge hidden" id="nav-downloads-badge">0</span>
       </a>
     </li>
@@ -68,15 +70,15 @@
       <a href="{{ '/settings' if current_user.is_admin else '#' }}" class="nav-link {% if request.path == '/settings' %}active{% endif %}" id="nav-user-btn" title="Settings · signed in as {{ current_user.username }}"{% if not current_user.is_admin %} onclick="toggleUserMenu(event); return false"{% endif %}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
-        </svg><span>Settings</span>
+        </svg><span>{{ _("Settings") }}</span>
       </a>
     </li>
     {% endif %}
   </ul>
 
   <div class="sidebar-stats" id="sidebar-stats">
-    <div class="sidebar-stats-label">Library</div>
-    <div class="sidebar-stats-info" id="sidebar-track-count">— tracks</div>
+    <div class="sidebar-stats-label">{{ _("Library") }}</div>
+    <div class="sidebar-stats-info" id="sidebar-track-count">{{ _("— tracks") }}</div>
     <div class="sidebar-stats-bar"><div class="sidebar-stats-fill" id="sidebar-storage-fill"></div></div>
     <div class="sidebar-stats-size" id="sidebar-storage-label"></div>
   </div>
@@ -91,17 +93,18 @@
 {% if current_user %}
 <!-- Account menu -->
 <div id="user-menu" class="user-menu hidden">
-  <div class="user-menu-name">{{ current_user.username }}{% if current_user.is_admin %} <span class="chip">admin</span>{% endif %}</div>
-  {% if current_user.is_admin %}<a class="user-menu-item" href="/admin">Users &amp; speakers</a>
-  <a class="user-menu-item" href="/settings">Settings</a>{% endif %}
-  <button class="user-menu-item" id="theme-menu-item" onclick="cycleTheme()">Theme: <span id="theme-menu-value">System</span></button>
-  <button class="user-menu-item" onclick="openStorage()">Storage &amp; offline</button>
-  <button class="user-menu-item" onclick="clearDownloadedMusic()">Clear downloaded music</button>
-  <button class="user-menu-item" onclick="openPlaybackLog()">Playback log</button>
-  <button class="user-menu-item" onclick="clearCacheAndReload()">Clear cache &amp; reload</button>
-  <button class="user-menu-item" onclick="changePassword()">Change password</button>
-  <button class="user-menu-item" onclick="openAbout()">About Grail</button>
-  <button class="user-menu-item" onclick="signOut()">Sign out</button>
+  <div class="user-menu-name">{{ current_user.username }}{% if current_user.is_admin %} <span class="chip">{{ _("admin") }}</span>{% endif %}</div>
+  {% if current_user.is_admin %}<a class="user-menu-item" href="/admin">{{ _("Users & speakers") }}</a>
+  <a class="user-menu-item" href="/settings">{{ _("Settings") }}</a>{% endif %}
+  <button class="user-menu-item" id="theme-menu-item" onclick="cycleTheme()">{{ _("Theme") }}: <span id="theme-menu-value">{{ _("System") }}</span></button>
+  <button class="user-menu-item" id="lang-menu-item" onclick="cycleLang()">{{ _("Language") }}: <span id="lang-menu-value"></span></button>
+  <button class="user-menu-item" onclick="openStorage()">{{ _("Storage & offline") }}</button>
+  <button class="user-menu-item" onclick="clearDownloadedMusic()">{{ _("Clear downloaded music") }}</button>
+  <button class="user-menu-item" onclick="openPlaybackLog()">{{ _("Playback log") }}</button>
+  <button class="user-menu-item" onclick="clearCacheAndReload()">{{ _("Clear cache & reload") }}</button>
+  <button class="user-menu-item" onclick="changePassword()">{{ _("Change password") }}</button>
+  <button class="user-menu-item" onclick="openAbout()">{{ _("About Grail") }}</button>
+  <button class="user-menu-item" onclick="signOut()">{{ _("Sign out") }}</button>
 </div>
 {% endif %}
 <script>
@@ -109,7 +112,7 @@
   function _themeLabel() {
     var t = document.documentElement.dataset.theme;
     var el = document.getElementById('theme-menu-value');
-    if (el) el.textContent = t === 'light' ? 'Light' : t === 'dark' ? 'Dark' : 'System';
+    if (el) el.textContent = t === 'light' ? tr('Light') : t === 'dark' ? tr('Dark') : tr('System');
   }
   function cycleTheme() {
     var order = ['', 'light', 'dark'];
@@ -119,17 +122,34 @@
     _themeLabel();
   }
   _themeLabel();
+
+  // Language: as the browser asks, or one picked here (server/locales).
+  var GRAIL_LANGS = {{ languages|tojson }};
+  function _langChoice() {
+    var m = document.cookie.match(/(?:^|; )grail_lang=([^;]*)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function _langLabel() {
+    var c = _langChoice(), el = document.getElementById('lang-menu-value');
+    var l = GRAIL_LANGS.find(function (x) { return x.code === c; });
+    if (el) el.textContent = l ? l.name : tr('As the browser');
+  }
+  function cycleLang() {
+    var order = [''].concat(GRAIL_LANGS.map(function (x) { return x.code; }));
+    setGrailLang(order[(order.indexOf(_langChoice()) + 1) % order.length]);
+  }
+  _langLabel();
 </script>
 
 <!-- Playback log -->
 <div id="pblog-modal" class="track-info-modal hidden" onclick="if(event.target===this)closePlaybackLog()">
   <div class="track-info-box storage-box">
     <button class="btn-icon track-info-close" onclick="closePlaybackLog()">×</button>
-    <h3 class="storage-h">Playback log</h3>
-    <div class="storage-note" style="margin:0 0 8px">What the player did on this device. If playback misbehaves, press Copy and send it over.</div>
+    <h3 class="storage-h">{{ _("Playback log") }}</h3>
+    <div class="storage-note" style="margin:0 0 8px">{{ _("What the player did on this device. If playback misbehaves, press Copy and send it over.") }}</div>
     <div class="storage-actions" style="margin-top:0">
-      <button class="btn btn-ghost btn-sm" onclick="copyPlaybackLog()">Copy</button>
-      <button class="btn btn-ghost btn-sm" onclick="clearPlaybackLog()">Clear</button>
+      <button class="btn btn-ghost btn-sm" onclick="copyPlaybackLog()">{{ _("Copy") }}</button>
+      <button class="btn btn-ghost btn-sm" onclick="clearPlaybackLog()">{{ _("Clear") }}</button>
     </div>
     <pre id="pblog-text" class="pblog-text"></pre>
   </div>
@@ -141,19 +161,16 @@
     <button class="btn-icon track-info-close" onclick="closeAbout()">×</button>
     <img src="{{ url_for('static', filename='grail/icon-192.png') }}" alt="" width="64" height="64" style="border-radius:14px;display:block;margin:4px 0 10px">
     <h3 class="storage-h" style="margin-bottom:2px">Grail</h3>
-    <div class="storage-note" style="margin:0 0 12px">{% if grail_version %}Version {{ grail_version }} · {% endif %}Made by Grail Studio
-      <span class="ua-flag" role="img" aria-label="Ukraine"></span></div>
-    <h4 style="margin:12px 0 4px">Why “Grail”?</h4>
-    <p class="storage-note" style="margin:0;line-height:1.5">Record collectors call the release they hunt for longest, the rare
-      pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy
-      of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every
-      album you keep is a small grail you found.</p>
+    <div class="storage-note" style="margin:0 0 12px">{% if grail_version %}{{ _("Version {0} ·", grail_version) }} {% endif %}{{ _("Made by Grail Studio") }}
+      <span class="ua-flag" role="img" aria-label="{{ _("Ukraine") }}"></span></div>
+    <h4 style="margin:12px 0 4px">{{ _("Why “Grail”?") }}</h4>
+    <p class="storage-note" style="margin:0;line-height:1.5">{{ _("Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found.") }}</p>
     <div class="storage-actions" style="margin-top:14px;flex-wrap:wrap">
-      <a class="btn btn-ghost btn-sm" href="mailto:grailstudio.dev@gmail.com?subject=Grail">Write to us</a>
-      <a class="btn btn-ghost btn-sm" href="https://buymeacoffee.com/grailstudio" target="_blank" rel="noopener">Buy me a coffee</a>
-      <a class="btn btn-ghost btn-sm" href="https://github.com/grail-studio/grail" target="_blank" rel="noopener">Source code</a>
+      <a class="btn btn-ghost btn-sm" href="mailto:grailstudio.dev@gmail.com?subject=Grail">{{ _("Write to us") }}</a>
+      <a class="btn btn-ghost btn-sm" href="https://buymeacoffee.com/grailstudio" target="_blank" rel="noopener">{{ _("Buy me a coffee") }}</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/grail-studio/grail" target="_blank" rel="noopener">{{ _("Source code") }}</a>
     </div>
-    <div class="storage-note" style="margin-top:12px">Grail is free and open source (AGPL-3.0). Ideas, bugs and questions are welcome by email or on GitHub.</div>
+    <div class="storage-note" style="margin-top:12px">{{ _("Grail is free and open source (AGPL-3.0). Ideas, bugs and questions are welcome by email or on GitHub.") }}</div>
   </div>
 </div>
 
@@ -169,7 +186,7 @@
 <div id="devices-popover" class="devices-popover hidden">
   <div class="dp-handle" id="devices-popover-handle" onclick="closeDevicesPopover()"><div class="dp-drag"></div></div>
   <div class="dp-header">
-    <span class="dp-title">Devices</span>
+    <span class="dp-title">{{ _("Devices") }}</span>
     <button class="btn-icon" onclick="closeDevicesPopover()">×</button>
   </div>
   <div id="devices-list" class="dp-list"></div>
@@ -180,11 +197,11 @@
   <div class="qp-handle" id="queue-popover-handle" onclick="closeQueuePopover()"><div class="qp-drag"></div></div>
   <div class="qp-header">
     <div>
-      <div class="qp-title">Queue</div>
+      <div class="qp-title">{{ _("Queue") }}</div>
       <div class="qp-meta" id="qp-meta"></div>
     </div>
     <div class="qp-header-actions">
-      <button class="btn btn-ghost btn-sm" onclick="playerClearQueue();_renderQueuePopover()">Clear</button>
+      <button class="btn btn-ghost btn-sm" onclick="playerClearQueue();_renderQueuePopover()">{{ _("Clear") }}</button>
       <button class="btn-icon" onclick="closeQueuePopover()">×</button>
     </div>
   </div>
@@ -199,12 +216,12 @@
   <div class="qp-handle" id="downloads-popover-handle" onclick="closeDownloadsPopover()"><div class="qp-drag"></div></div>
   <div class="qp-header">
     <div>
-      <div class="qp-title">Downloads</div>
+      <div class="qp-title">{{ _("Downloads") }}</div>
       <div class="qp-meta" id="downloads-popover-meta"></div>
     </div>
     <div class="qp-header-actions">
-      <button class="btn btn-ghost btn-sm" id="downloads-searches-btn" onclick="closeDownloadsPopover();openDrawer()">Searches</button>
-      <button class="btn btn-ghost btn-sm" onclick="clearDoneQueue()">Clear done</button>
+      <button class="btn btn-ghost btn-sm" id="downloads-searches-btn" onclick="closeDownloadsPopover();openDrawer()">{{ _("Searches") }}</button>
+      <button class="btn btn-ghost btn-sm" onclick="clearDoneQueue()">{{ _("Clear done") }}</button>
       <button class="btn-icon" onclick="closeDownloadsPopover()">×</button>
     </div>
   </div>
@@ -224,12 +241,12 @@
 <!-- Search drawer -->
 <div id="search-drawer" class="search-drawer">
   <div class="drawer-header">
-    <span class="drawer-title">Search</span>
+    <span class="drawer-title">{{ _("Search") }}</span>
     <button class="btn-icon" onclick="closeDrawer()">×</button>
   </div>
   <div class="drawer-search-bar">
     <input id="drawer-search-input" class="drawer-search-input" type="text"
-           placeholder="Artist or Artist — Title" autocomplete="off"
+           placeholder="{{ _("Artist or Artist — Title") }}" autocomplete="off"
            oninput="_drawerSearchInput(event)"
            onkeydown="if(event.key==='Enter')_drawerSearchEnter();if(event.key==='Escape')_closeDrawerSuggest()">
     <button class="btn btn-sm btn-primary" onclick="_drawerSearchEnter()">↗</button>
@@ -241,7 +258,7 @@
 <!-- Artist overlay -->
 <div id="artist-overlay" class="artist-overlay hidden">
   <div class="artist-overlay-inner">
-    <button class="btn btn-ghost btn-sm artist-overlay-back" onclick="closeArtistOverlay()">← Back</button>
+    <button class="btn btn-ghost btn-sm artist-overlay-back" onclick="closeArtistOverlay()">{{ _("← Back") }}</button>
     <div id="artist-overlay-header" class="artist-page-hero"></div>
     <div class="artist-page-body">
       <div id="artist-overlay-tracks" class="artist-section"></div>
@@ -255,7 +272,7 @@
 <div id="album-overlay" class="artist-overlay hidden">
   <div class="artist-overlay-inner">
     <div class="album-overlay-nav">
-      <button class="btn btn-ghost btn-sm" id="album-overlay-back" onclick="closeAlbumOverlay()">← Back</button>
+      <button class="btn btn-ghost btn-sm" id="album-overlay-back" onclick="closeAlbumOverlay()">{{ _("← Back") }}</button>
     </div>
     <div id="album-overlay-header" class="album-overlay-header"></div>
     <div id="album-overlay-tracks" class="album-overlay-tracks"></div>
@@ -267,20 +284,20 @@
   <div class="player-sheet-inner" id="player-sheet-inner">
     <div class="player-sheet-handle" id="player-sheet-handle" onclick="closePlayerSheet()"><div class="player-sheet-drag"></div></div>
     <div class="player-sheet-topbar">
-      <button class="btn-icon player-sheet-topbar-btn" onclick="closePlayerSheet()" title="Minimize">
+      <button class="btn-icon player-sheet-topbar-btn" onclick="closePlayerSheet()" title="{{ _("Minimize") }}">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
       </button>
-      <span class="player-sheet-topbar-label">Playing from Queue</span>
+      <span class="player-sheet-topbar-label">{{ _("Playing from Queue") }}</span>
       <div class="player-sheet-topbar-actions">
-        <button class="btn-icon player-sheet-topbar-btn" onclick="toggleLyrics()" title="Lyrics">
+        <button class="btn-icon player-sheet-topbar-btn" onclick="toggleLyrics()" title="{{ _("Lyrics") }}">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
         </button>
-        <button class="btn-icon player-sheet-topbar-btn" onclick="toggleDevicesPopover()" title="Devices">
+        <button class="btn-icon player-sheet-topbar-btn" onclick="toggleDevicesPopover()" title="{{ _("Devices") }}">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/>
           </svg>
         </button>
-        <button class="btn-icon player-sheet-topbar-btn" onclick="toggleQueuePopover()" title="Queue">
+        <button class="btn-icon player-sheet-topbar-btn" onclick="toggleQueuePopover()" title="{{ _("Queue") }}">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/>
             <line x1="3" y1="18" x2="15" y2="18"/><circle cx="19" cy="18" r="2.5"/>
@@ -288,7 +305,7 @@
         </button>
       </div>
     </div>
-    <div class="player-sheet-art" id="sheet-art" onclick="playerTogglePlay()" title="Play / pause">
+    <div class="player-sheet-art" id="sheet-art" onclick="playerTogglePlay()" title="{{ _("Play / pause") }}">
       <!-- The cover on a cassette case; the cassette slides out of it and turns while playing (as in the app). -->
       <span class="gdeck" aria-hidden="true"><span class="gdeck-back"><i></i><i></i></span><span class="gdeck-cass"><span class="gcass" aria-hidden="true"><span class="gc-window"></span><span class="gc-tape gc-tape-l"></span><span class="gc-tape gc-tape-r"></span><img class="gc-reel gc-reel-l" src="{{ url_for('static', filename='grail/reel-left.svg') }}" alt=""><img class="gc-reel gc-reel-r" src="{{ url_for('static', filename='grail/reel-right.svg') }}" alt=""><img class="gc-shell" src="{{ url_for('static', filename='grail/cassette.webp') }}" alt=""></span></span><span class="gdeck-case"><span class="gdeck-card"><span class="gdeck-cover"></span><span class="gdeck-label"><span class="gdeck-top"><span class="gdeck-side">A</span><span class="gdeck-title">Grail</span></span><span class="gdeck-artist"></span></span></span><span class="gdeck-rim"></span><span class="gdeck-pin gdeck-pin-l"></span><span class="gdeck-pin gdeck-pin-r"></span><span class="gdeck-sheen"></span></span></span>
     </div>
@@ -298,7 +315,7 @@
           <div class="player-sheet-title" id="sheet-title">—</div>
           <div class="player-sheet-artist" id="sheet-artist"></div>
         </div>
-        <button class="player-sheet-heart" id="player-sheet-heart" title="Love" type="button" onclick="toggleLikedCurrentTrack()">
+        <button class="player-sheet-heart" id="player-sheet-heart" title="{{ _("Love") }}" type="button" onclick="toggleLikedCurrentTrack()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 1 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>
           </svg>
@@ -319,7 +336,7 @@
       <!-- Shuffle / Radio live only in the desktop player bar's .player-controls,
            which is display:none on mobile — mirrored here so both toggles stay
            reachable on a phone. -->
-      <button class="player-btn player-sheet-side-btn" title="Shuffle" id="sheet-shuffle-btn" onclick="playerToggleShuffle()">
+      <button class="player-btn player-sheet-side-btn" title="{{ _("Shuffle") }}" id="sheet-shuffle-btn" onclick="playerToggleShuffle()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
           <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>
@@ -337,7 +354,7 @@
       <button class="player-btn" onclick="playerNext()">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke-width="2.5"/></svg>
       </button>
-      <button class="player-btn player-sheet-side-btn" title="Radio — hold to choose what it plays" id="sheet-radio-btn" onclick="radioBtnClick(event)">
+      <button class="player-btn player-sheet-side-btn" title="{{ _("Radio — hold to choose what it plays") }}" id="sheet-radio-btn" onclick="radioBtnClick(event)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M4.5 9a7.5 7.5 0 0 1 15 0"/>
           <path d="M7.5 12a4.5 4.5 0 0 1 9 0"/>
@@ -367,7 +384,7 @@
       </div>
       <div class="player-sheet-cast-actions">
         <svg class="player-sheet-eq" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="4" height="16"/><rect x="10" y="4" width="4" height="16"/><rect x="16" y="4" width="4" height="16"/></svg>
-        <button class="btn btn-sm btn-primary" id="sheet-play-here-btn" onclick="transferPlayback(_getDeviceId());closePlayerSheet()">Play here</button>
+        <button class="btn btn-sm btn-primary" id="sheet-play-here-btn" onclick="transferPlayback(_getDeviceId());closePlayerSheet()">{{ _("Play here") }}</button>
       </div>
     </div>
   </div>
@@ -376,25 +393,25 @@
 <!-- Lyrics (lyrics.js) -->
 <div class="lyrics-view hidden" id="lyrics-view">
   <div class="lyrics-head">
-    <button class="btn-icon lyrics-head-btn" onclick="closeLyrics()" title="Close">
+    <button class="btn-icon lyrics-head-btn" onclick="closeLyrics()" title="{{ _("Close") }}">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
     </button>
     <div class="lyrics-head-info">
       <div class="lyrics-head-title" id="lyrics-title">—</div>
       <div class="lyrics-head-artist" id="lyrics-artist"></div>
     </div>
-    <button class="btn-icon lyrics-head-btn" id="lyrics-sync-btn" onclick="toggleLyricsSync()" title="Adjust timing" style="display:none">
+    <button class="btn-icon lyrics-head-btn" id="lyrics-sync-btn" onclick="toggleLyricsSync()" title="{{ _("Adjust timing") }}" style="display:none">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
     </button>
   </div>
   <div class="lyrics-sync-bar hidden" id="lyrics-sync-bar">
     <div class="lyrics-sync-row">
-      <button class="btn btn-sm btn-ghost" onclick="lyricsNudge(-250)" title="Show lyrics earlier">− 0.25s</button>
-      <span class="lyrics-offset" id="lyrics-offset-label">In sync</span>
-      <button class="btn btn-sm btn-ghost" onclick="lyricsNudge(250)" title="Show lyrics later">+ 0.25s</button>
-      <button class="btn btn-sm btn-ghost" onclick="_lyricsSetOffset(0)">Reset</button>
+      <button class="btn btn-sm btn-ghost" onclick="lyricsNudge(-250)" title="{{ _("Show lyrics earlier") }}">− 0.25s</button>
+      <span class="lyrics-offset" id="lyrics-offset-label">{{ _("In sync") }}</span>
+      <button class="btn btn-sm btn-ghost" onclick="lyricsNudge(250)" title="{{ _("Show lyrics later") }}">+ 0.25s</button>
+      <button class="btn btn-sm btn-ghost" onclick="_lyricsSetOffset(0)">{{ _("Reset") }}</button>
     </div>
-    <div class="lyrics-sync-hint">Or tap the line that is being sung right now</div>
+    <div class="lyrics-sync-hint">{{ _("Or tap the line that is being sung right now") }}</div>
   </div>
   <div class="lyrics-body" id="lyrics-body"></div>
   <div class="lyrics-foot" id="lyrics-foot"></div>
@@ -416,20 +433,20 @@
       <div class="player-artist" id="player-artist"></div>
     </div>
     <!-- mobile radio + pause — shown only on mobile via CSS, pinned to the right end -->
-    <button class="player-btn player-btn-mobile-radio" title="Radio — hold to choose what it plays" id="player-mobile-radio" onclick="event.stopPropagation();radioBtnClick(event)">
+    <button class="player-btn player-btn-mobile-radio" title="{{ _("Radio — hold to choose what it plays") }}" id="player-mobile-radio" onclick="event.stopPropagation();radioBtnClick(event)">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <path d="M4.5 9a7.5 7.5 0 0 1 15 0"/>
         <path d="M7.5 12a4.5 4.5 0 0 1 9 0"/>
         <circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/>
       </svg>
     </button>
-    <button class="player-btn player-btn-mobile-pause" title="Pause" id="player-mobile-pause" onclick="event.stopPropagation();playerTogglePlay()">
+    <button class="player-btn player-btn-mobile-pause" title="{{ _("Pause") }}" id="player-mobile-pause" onclick="event.stopPropagation();playerTogglePlay()">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="var(--linen)">
         <rect x="6" y="5" width="4" height="14" rx="1"/>
         <rect x="14" y="5" width="4" height="14" rx="1"/>
       </svg>
     </button>
-    <button class="player-heart" id="player-heart" title="Love" style="display:none" onclick="event.stopPropagation();toggleLikedCurrentTrack()">
+    <button class="player-heart" id="player-heart" title="{{ _("Love") }}" style="display:none" onclick="event.stopPropagation();toggleLikedCurrentTrack()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 1 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>
       </svg>
@@ -439,29 +456,29 @@
   <!-- Center: controls + scrubber -->
   <div class="player-controls">
     <div class="player-buttons">
-      <button class="player-btn" title="Shuffle" id="player-shuffle-btn" onclick="playerToggleShuffle()">
+      <button class="player-btn" title="{{ _("Shuffle") }}" id="player-shuffle-btn" onclick="playerToggleShuffle()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
           <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>
           <line x1="4" y1="4" x2="9" y2="9"/>
         </svg>
       </button>
-      <button class="player-btn" title="Previous" id="player-prev-btn" onclick="playerPrev()">
+      <button class="player-btn" title="{{ _("Previous") }}" id="player-prev-btn" onclick="playerPrev()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1">
           <polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke-width="2.5"/>
         </svg>
       </button>
-      <button class="player-btn-play" title="Play / Pause" id="player-play-btn" onclick="playerTogglePlay()">
+      <button class="player-btn-play" title="{{ _("Play / Pause") }}" id="player-play-btn" onclick="playerTogglePlay()">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="#282734" id="player-play-icon">
           <polygon points="5 3 19 12 5 21 5 3"/>
         </svg>
       </button>
-      <button class="player-btn" title="Next" id="player-next-btn" onclick="playerNext()">
+      <button class="player-btn" title="{{ _("Next") }}" id="player-next-btn" onclick="playerNext()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1">
           <polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke-width="2.5"/>
         </svg>
       </button>
-      <button class="player-btn" title="Radio — hold to choose what it plays" id="player-radio-btn" onclick="radioBtnClick(event)">
+      <button class="player-btn" title="{{ _("Radio — hold to choose what it plays") }}" id="player-radio-btn" onclick="radioBtnClick(event)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M4.5 9a7.5 7.5 0 0 1 15 0"/>
           <path d="M7.5 12a4.5 4.5 0 0 1 9 0"/>
@@ -483,16 +500,16 @@
   <div class="player-meta">
     <span class="player-format" id="player-format" style="display:none">FLAC</span>
     <span class="player-quality" id="player-quality" style="display:none"></span>
-    <button class="player-btn" title="Lyrics" id="player-lyrics-btn" onclick="toggleLyrics()">
+    <button class="player-btn" title="{{ _("Lyrics") }}" id="player-lyrics-btn" onclick="toggleLyrics()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
     </button>
-    <button class="player-btn" title="Queue" id="player-queue-btn" onclick="toggleQueuePopover()">
+    <button class="player-btn" title="{{ _("Queue") }}" id="player-queue-btn" onclick="toggleQueuePopover()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/>
         <line x1="3" y1="18" x2="15" y2="18"/><circle cx="19" cy="18" r="2.5"/>
       </svg>
     </button>
-    <button class="player-btn player-devices-btn" title="Devices" id="player-devices-btn" onclick="toggleDevicesPopover()">
+    <button class="player-btn player-devices-btn" title="{{ _("Devices") }}" id="player-devices-btn" onclick="toggleDevicesPopover()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/>
       </svg>
@@ -529,9 +546,9 @@
   </div>
   <div class="preview-strip-info">
     <div class="preview-strip-title" id="preview-strip-title"></div>
-    <div class="preview-strip-sub" id="preview-strip-sub">Preview</div>
+    <div class="preview-strip-sub" id="preview-strip-sub">{{ _("Preview") }}</div>
   </div>
-  <button class="preview-strip-stop" type="button" title="Stop preview" onclick="_stopPreview(true)">
+  <button class="preview-strip-stop" type="button" title="{{ _("Stop preview") }}" onclick="_stopPreview(true)">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
   <div class="preview-strip-bar"><div class="preview-strip-fill" id="preview-strip-fill"></div></div>

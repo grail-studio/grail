@@ -100,8 +100,8 @@ async function loadDiscoverFeed({force = false} = {}) {
     if (req !== _homeReq) return;
     if (!_homeShown) {
       const el2 = document.getElementById('discover-feed');
-      if (el2) el2.innerHTML = `<div class="disc-msg">Couldn't load recommendations.
-        <button class="btn btn-ghost btn-sm" onclick="loadDiscoverFeed()">Try again</button></div>`;
+      if (el2) el2.innerHTML = `<div class="disc-msg">${tr('Couldn\'t load recommendations.')}
+        <button class="btn btn-ghost btn-sm" onclick="loadDiscoverFeed()">${tr('Try again')}</button></div>`;
     }
   }
 }
@@ -130,17 +130,17 @@ function _renderHomeScopes(s, feed) {
     `<button class="disc-scope-chip${s.scope === scope ? ' active' : ''}" title="${escAttrR(title)}"
              onclick="discoverHomeScope(${escAttrR(JSON.stringify(scope))})">${escHtmlR(label)}</button>`;
   el.innerHTML =
-    chip('me', 'For you', 'Your likes, playlists, downloads and plays') +
-    chip('library', 'Whole library', 'Everything in the library') +
-    pls.map(p => chip('pl:' + p.id, '♫ ' + p.name, `Playlist · ${p.count} tracks`)).join('');
+    chip('me', tr('For you'), tr('Your likes, playlists, downloads and plays')) +
+    chip('library', tr('Whole library'), tr('Everything in the library')) +
+    pls.map(p => chip('pl:' + p.id, '♫ ' + p.name, `${tr('Playlist · {0} tracks', p.count)}`)).join('');
   const basis = document.getElementById('disc-home-basis');
   if (basis) {
     if (!feed) { basis.innerHTML = ''; return; }
     const src = feed.fallback
-      ? 'Nothing liked, saved or played yet — picks are based on the whole library'
-      : s.scope === 'me' ? 'Based on your likes, playlists, downloads and plays'
-      : s.scope === 'library' ? 'Based on the whole library'
-      : 'Based on this playlist';
+      ? tr('Nothing liked, saved or played yet — picks are based on the whole library')
+      : s.scope === 'me' ? tr('Based on your likes, playlists, downloads and plays')
+      : s.scope === 'library' ? tr('Based on the whole library')
+      : tr('Based on this playlist');
     const seeds = (feed.seeds || []).map(a =>
       `<button class="disc-basis-artist" onclick="discoverShowArtist(${escAttrR(JSON.stringify(a.name))})">${escHtmlR(a.name)}</button>`).join('');
     basis.innerHTML = `<span>${src}${seeds ? ':' : ''}</span>${seeds}`;
@@ -160,8 +160,8 @@ function _relDate(iso) {
   const days = Math.round((Date.now() - d) / 86400000);
   if (days < 0) return 'upcoming';
   if (days === 0) return 'today';
-  if (days < 7) return `${days}d ago`;
-  if (days < 35) return `${Math.round(days / 7)}w ago`;
+  if (days < 7) return `${tr('{0}d ago', days)}`;
+  if (days < 35) return `${tr('{0}w ago', Math.round(days / 7))}`;
   return d.toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
 }
 
@@ -171,11 +171,11 @@ function _homeTrackCard(t) {
     <div class="disc-tcard">
       <div class="disc-tcard-cover" onclick="discoverShowTrack(${escAttrR(a)},${escAttrR(ti)})">
         ${t.cover_url ? `<img src="${escHtmlR(t.cover_url)}" alt="" loading="lazy">` : '<div class="disc-ph">♪</div>'}
-        <button class="disc-tcard-play preview-btn" title="Preview"
+        <button class="disc-tcard-play preview-btn" title="${tr('Preview')}"
                 onclick="event.stopPropagation();previewTrack(${escAttrR(a)},${escAttrR(ti)},${escAttrR(al)},this)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>
         </button>
-        <button class="disc-tcard-dl" title="Download"
+        <button class="disc-tcard-dl" title="${tr('Download')}"
                 onclick="event.stopPropagation();drawerSearch(${escAttrR(JSON.stringify({artist: t.artist, title: t.title}))})">↓</button>
       </div>
       <div class="disc-card-title" title="${escAttrR(t.title)}">${escHtmlR(t.title)}</div>
@@ -198,7 +198,7 @@ function _homeSectionHtml(sec, si) {
          rowOnclick: `discoverShowTrack(${escAttrR(JSON.stringify(t.artist))},${escAttrR(JSON.stringify(t.title))})`,
          extraBtns: [{label: '↓', onclick: `drawerSearch(${escAttrR(JSON.stringify({artist: t.artist, title: t.title}))})`}]},
       )).join('')}</div>
-      ${sec.items.length > 10 ? `<button class="btn btn-ghost btn-sm disc-more-btn" onclick="this.previousElementSibling.classList.add('open');this.remove()">Show all ${sec.items.length}</button>` : ''}
+      ${sec.items.length > 10 ? `<button class="btn btn-ghost btn-sm disc-more-btn" onclick="this.previousElementSibling.classList.add('open');this.remove()">${tr('Show all {0}', sec.items.length)}</button>` : ''}
     </div>`;
   }
   if (sec.kind === 'tracks') {
@@ -209,7 +209,7 @@ function _homeSectionHtml(sec, si) {
       <div class="disc-acard" onclick="discoverShowArtist(${escAttrR(JSON.stringify(a.name))})">
         ${a.image_url ? `<img src="${escHtmlR(a.image_url)}" alt="" loading="lazy">` : '<div class="disc-ph round">♪</div>'}
         <div class="disc-card-title">${escHtmlR(a.name)}</div>
-        ${a.because?.length ? `<div class="disc-card-why">Like ${escHtmlR(a.because.slice(0, 2).join(', '))}</div>` : ''}
+        ${a.because?.length ? `<div class="disc-card-why">${tr('Like {0}', escHtmlR(a.because.slice(0, 2).join(', ')))}</div>` : ''}
       </div>`).join('')}</div></div>`;
   }
   if (sec.kind === 'albums') {
@@ -220,7 +220,7 @@ function _homeSectionHtml(sec, si) {
         <div class="disc-tcard-cover">
           ${al.image_url ? `<img src="${escHtmlR(al.image_url)}" alt="" loading="lazy">` : '<div class="disc-ph">♪</div>'}
           ${al.record_type && al.record_type !== 'album' ? `<span class="disc-type">${escHtmlR(al.record_type)}</span>` : ''}
-          <button class="disc-tcard-dl" title="Download album"
+          <button class="disc-tcard-dl" title="${tr('Download album')}"
                   onclick="event.stopPropagation();drawerAlbumSearch(${a},${n})">↓</button>
         </div>
         <div class="disc-card-title" title="${escAttrR(al.name)}">${escHtmlR(al.name)}</div>
@@ -230,7 +230,7 @@ function _homeSectionHtml(sec, si) {
     }).join('')}</div></div>`;
   }
   if (sec.kind === 'library') {
-    return `<div class="disc-home-sec">${head(`<button class="btn btn-ghost btn-sm" onclick="discoverHomePlayLibrary(${si})">▶︎ Play all</button>`)}
+    return `<div class="disc-home-sec">${head(`<button class="btn btn-ghost btn-sm" onclick="discoverHomePlayLibrary(${si})">${tr('▶︎ Play all')}</button>`)}
       <div class="info-track-list">${sec.items.map(t => trackCardHtml(
         {title: t.title, artist: t.artist, album: t.album, cover_url: `/api/cover/${t.id}`},
         {menuId: t.id, rowOnclick: `playerPlayById(${t.id})`,
@@ -248,8 +248,8 @@ function _renderHome(feed, key) {
   _homeShown = key + feed.built_at;
   if (!feed.sections?.length) {
     el.innerHTML = `<div class="disc-msg">${feed.profile?.artists
-      ? 'No recommendations found for these artists.'
-      : 'Nothing here yet — like some tracks, make a playlist or download music, and picks will show up.'}</div>`;
+      ? tr('No recommendations found for these artists.')
+      : tr('Nothing here yet — like some tracks, make a playlist or download music, and picks will show up.')}</div>`;
     return;
   }
   const parts = feed.sections.map(_homeSectionHtml);
@@ -270,14 +270,14 @@ function _renderHomeReleases(d) {
   const el = document.getElementById('home-releases');
   if (!el) return;
   if (!d) {
-    el.innerHTML = `<div class="disc-home-sec"><div class="disc-sec-head"><div><h3>New releases</h3>
-      <div class="disc-sec-sub">Checking every artist in your library…</div></div></div>
+    el.innerHTML = `<div class="disc-home-sec"><div class="disc-sec-head"><div><h3>${tr('New releases')}</h3>
+      <div class="disc-sec-sub">${tr('Checking every artist in your library…')}</div></div></div>
       <div class="disc-shelf">${Array(6).fill('<div class="disc-tcard skel"><div class="skel-box"></div><div class="skel-line"></div><div class="skel-line short"></div></div>').join('')}</div></div>`;
     return;
   }
   if (!d.items?.length) { el.innerHTML = ''; return; }
-  const sec = {kind: 'albums', title: 'New releases',
-               subtitle: 'From artists in your library · last 6 months' + (d.items.some(r => r.liked) ? ' · ♥ = artists you liked' : ''),
+  const sec = {kind: 'albums', title: tr('New releases'),
+               subtitle: tr('From artists in your library · last 6 months') + (d.items.some(r => r.liked) ? ' · ♥ = artists you liked' : ''),
                items: d.items};
   el.innerHTML = _homeSectionHtml(sec, -1);
 }
@@ -318,8 +318,8 @@ function _renderHomeMoods() {
   if (!_homeMoods?.length) { el.innerHTML = ''; return; }
   const cur = _homeMoods.find(m => m.id === _homeMood);
   el.innerHTML = `<div class="disc-home-sec">
-    <div class="disc-sec-head"><div><h3>Moods</h3>
-      <div class="disc-sec-sub">From your library, by how it sounds</div></div></div>
+    <div class="disc-sec-head"><div><h3>${tr('Moods')}</h3>
+      <div class="disc-sec-sub">${tr('From your library, by how it sounds')}</div></div></div>
     <div class="mood-cards">${_homeMoods.map(m => `
       <button class="mood-card${m.id === _homeMood ? ' active' : ''}" style="--mood:${_MOOD_COLORS[m.id] || 'var(--pink)'}"
               onclick="discoverPickMood('${m.id}')">
@@ -327,8 +327,8 @@ function _renderHomeMoods() {
         <span class="mood-card-sub">${escHtmlR(m.subtitle)} · ${m.items.length}</span>
       </button>`).join('')}</div>
     ${cur ? `<div class="mood-actions">
-        <button class="btn btn-primary btn-sm" onclick="discoverPlayMood()">▶︎ Play all</button>
-        <button class="btn btn-ghost btn-sm" onclick="discoverSaveMood(this)">Save as playlist</button></div>
+        <button class="btn btn-primary btn-sm" onclick="discoverPlayMood()">${tr('▶︎ Play all')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="discoverSaveMood(this)">${tr('Save as playlist')}</button></div>
       <div class="info-track-list">${cur.items.map(t => trackCardHtml(
         {title: t.title, artist: t.artist, album: t.album, cover_url: `/api/cover/${t.id}`},
         {menuId: t.id, rowOnclick: `playerPlayById(${t.id})`,
@@ -360,8 +360,8 @@ async function discoverSaveMood(btn) {
     if (!r.ok) throw new Error(d.error);
     await fetch(`/api/library/playlists/${d.id}/tracks`, {method: 'POST', headers: {'Content-Type': 'application/json'},
                                                          body: JSON.stringify({song_ids: m.items.map(t => t.id)})});
-    btn.textContent = 'Saved ✓';
-  } catch { btn.disabled = false; btn.textContent = 'Could not save'; }
+    btn.textContent = tr('Saved ✓');
+  } catch { btn.disabled = false; btn.textContent = tr('Could not save'); }
 }
 
 async function discoverHomePlayLibrary(si) {
@@ -442,7 +442,7 @@ async function discoverShowArtist(name) {
     entry.data = await _fetchJson(`/api/artist/${encodeURIComponent(name)}`);
     _renderInfoView(entry);
   } catch {
-    document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">Failed to load artist</div>';
+    document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">' + tr('Failed to load artist') + '</div>';
   }
 }
 
@@ -458,7 +458,7 @@ async function discoverShowAlbum(artist, album, deezerId = null) {
     entry.data = await _fetchJson(`/api/album/tracks?artist=${encodeURIComponent(artist)}&album=${encodeURIComponent(album)}${idParam}`);
     _renderInfoView(entry);
   } catch {
-    document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">Failed to load album</div>';
+    document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">' + tr('Failed to load album') + '</div>';
   }
 }
 
@@ -473,7 +473,7 @@ async function discoverShowTrack(artist, title) {
     entry.data = await fetch(`/api/track/info?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`).then(r => r.json());
     _renderInfoView(entry);
   } catch {
-    document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">Failed to load track</div>';
+    document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">' + tr('Failed to load track') + '</div>';
   }
 }
 
@@ -485,7 +485,7 @@ let _similarName = '';
 /** The library's similar tracks as a new playlist, named like the app does. */
 async function _similarSavePlaylist(btn) {
   if (!_similarMine.length) return;
-  const name = prompt('Playlist name:', _similarName);
+  const name = prompt(tr('Playlist name:'), _similarName);
   if (!name?.trim()) return;
   btn.disabled = true;
   try {
@@ -500,7 +500,7 @@ async function _similarSavePlaylist(btn) {
       body: JSON.stringify({song_ids: _similarMine.map(t => t.id)}),
     });
     if (!a.ok) throw new Error();
-    showToast(`Saved “${name.trim()}”`, 'success');
+    showToast(`${tr('Saved “{0}”', name.trim())}`, 'success');
   } catch {
     showToast('Couldn\'t save the playlist', 'error');
   } finally {
@@ -525,7 +525,7 @@ async function discoverShowSimilar(artist, title, id) {
     entry.data = {tracks, mine: Array.isArray(mine) ? mine : []};
     _renderInfoView(entry);
   } catch {
-    document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">Failed to load</div>';
+    document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">' + tr('Failed to load') + '</div>';
   }
 }
 
@@ -627,7 +627,7 @@ async function discoverToggleAlbumTracks(idx) {
       );
       entry._albumTracks[idx] = data;
     } catch {
-      panel.innerHTML = '<div class="disc-msg">Failed to load album</div>';
+      panel.innerHTML = '<div class="disc-msg">' + tr('Failed to load album') + '</div>';
       return;
     }
   }
@@ -647,14 +647,14 @@ async function discoverToggleAlbumTracks(idx) {
         <span class="disc-count">${tracks.length} tracks</span>
       </div>
       <div class="album-panel-actions">
-        <button class="btn btn-primary btn-sm" onclick="drawerAlbumSearch(${aJ},${nJ})">↓ Album</button>
-        <button class="btn btn-ghost btn-sm" onclick="discoverShowAlbum(${aJ},${nJ},${Number(album.deezer_id)||null})">Open</button>
+        <button class="btn btn-primary btn-sm" onclick="drawerAlbumSearch(${aJ},${nJ})">${tr('↓ Album')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="discoverShowAlbum(${aJ},${nJ},${Number(album.deezer_id)||null})">${tr('Open')}</button>
       </div>
     </div>
     ${tracks.length
       ? `<div class="info-track-list">${tracks.map((t, i) =>
           _catalogTrackCard(t, `exp-${idx}-${i}`, {artist, album: name, cover_url: data.image_url})).join('')}</div>`
-      : '<div class="disc-msg">No tracks listed for this album</div>'}`;
+      : '<div class="disc-msg">' + tr('No tracks listed for this album') + '</div>'}`;
   if (tracks.length) _checkTracksInLibrary(`exp-${idx}-`, artist, tracks);
 }
 
@@ -692,7 +692,7 @@ function _observeLoadMore(onMore = discoverLoadMore) {
 // are never mixed in with tracks. Each tab loads and pages on its own.
 
 const _SEARCH_KINDS = ['tracks', 'artists', 'albums'];
-const _SEARCH_LABELS = {tracks: 'Tracks', artists: 'Artists', albums: 'Albums'};
+const _SEARCH_LABELS = {tracks: tr('Tracks'), artists: tr('Artists'), albums: tr('Albums')};
 const _SEARCH_PAGE = 50;
 
 const _normQ = s => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -805,14 +805,14 @@ function _renderSearchBody(entry) {
     return;
   }
   if (st.error && !st.items.length) {
-    el.innerHTML = '<div class="disc-msg">Search failed</div>';
+    el.innerHTML = '<div class="disc-msg">' + tr('Search failed') + '</div>';
     return;
   }
   // What was searched for is from a blocked country (the server says so).
-  const notice = st.blocked ? `<div class="disc-blocked-banner"><b>Looks like what you're looking for is blocked here.</b>
-    ${document.body.dataset.admin ? '<a href="/settings#st-discover">Blocked countries are in Settings →</a>' : ''}</div>` : '';
+  const notice = st.blocked ? `<div class="disc-blocked-banner"><b>${tr('Looks like what you\'re looking for is blocked here.')}</b>
+    ${document.body.dataset.admin ? '<a href="/settings#st-discover">' + tr('Blocked countries are in Settings →') + '</a>' : ''}</div>` : '';
   if (!st.items.length) {
-    el.innerHTML = notice || `<div class="disc-msg">No ${_SEARCH_LABELS[kind].toLowerCase()} found</div>`;
+    el.innerHTML = notice || `<div class="disc-msg">${tr('No {0} found', _SEARCH_LABELS[kind].toLowerCase())}</div>`;
     return;
   }
   let list = '';
@@ -847,7 +847,7 @@ function _renderSearchBody(entry) {
   const more = st.more
     ? `<div id="disc-load-more" class="disc-load-more">
          ${st.loading ? '<div class="spinner spinner-sm"></div>'
-                      : '<button class="btn btn-ghost btn-sm" onclick="discoverSearchMore()">Load more</button>'}
+                      : '<button class="btn btn-ghost btn-sm" onclick="discoverSearchMore()">' + tr('Load more') + '</button>'}
        </div>` : '';
   el.innerHTML = notice + list + more;
   if (st.more) _observeLoadMore(discoverSearchMore);
@@ -872,13 +872,13 @@ function _bioHtml(text) {
   if (!text) return '';
   return `<div class="info-bio-wrap">
     <p class="info-bio">${escHtmlR(text)}</p>
-    <button class="info-bio-toggle" onclick="_toggleBio(this)">Read more</button>
+    <button class="info-bio-toggle" onclick="_toggleBio(this)">${tr('Read more')}</button>
   </div>`;
 }
 
 function _toggleBio(btn) {
   const open = btn.parentElement.classList.toggle('open');
-  btn.textContent = open ? 'Show less' : 'Read more';
+  btn.textContent = open ? tr('Show less') : tr('Read more');
 }
 
 // Hide the toggle when the bio fits without clamping.
@@ -899,7 +899,7 @@ function _renderInfoView(entry) {
   // ── Search results ──────────────────────────────────────────────────────────
   if (entry.type === 'search') {
     body.innerHTML = `
-      <div class="info-section-title" style="margin-top:0">Results for “${escHtmlR(entry.q)}”</div>
+      <div class="info-section-title" style="margin-top:0">${tr('Results for “{0}”', escHtmlR(entry.q))}</div>
       <div id="disc-search-tabs" class="disc-tabs" role="tablist"></div>
       <div id="disc-search-body"></div>`;
     _renderSearchTabs(entry);
@@ -926,12 +926,12 @@ function _renderInfoView(entry) {
             </div>`).join('')}</div>`;
     body.innerHTML = `
       <div class="info-section-title info-section-title-row">
-        <span>${escHtmlR(entry.artist)} — ${isTracks ? 'all tracks' : 'all albums'}</span>
+        <span>${escHtmlR(entry.artist)} — ${isTracks ? tr('all tracks') : tr('all albums')}</span>
         <span class="disc-count">${shown} / ${entry.total}</span>
       </div>
-      ${entry.items.length ? body_ : `<div class="disc-msg">${entry.error ? 'Failed to load' : 'Nothing found for this artist'}</div>`}
+      ${entry.items.length ? body_ : `<div class="disc-msg">${entry.error ? tr('Failed to load') : tr('Nothing found for this artist')}</div>`}
       ${more ? `<div id="disc-load-more" class="disc-load-more">
-                  <button class="btn btn-ghost btn-sm" onclick="discoverLoadMore()">Load more</button>
+                  <button class="btn btn-ghost btn-sm" onclick="discoverLoadMore()">${tr('Load more')}</button>
                 </div>` : ''}`;
     if (more) _observeLoadMore();
     if (isTracks) _checkTracksInLibrary('all-track-', entry.artist, entry.items);
@@ -947,7 +947,7 @@ function _renderInfoView(entry) {
       body.innerHTML = `
         <div class="disc-msg" style="text-align:center;padding:48px 16px">
           <div style="font-size:64px;line-height:1">🚫</div>
-          <h2 style="margin:16px 0 4px">${escHtmlR(d.message || 'This artist is hidden on this server')}</h2>
+          <h2 style="margin:16px 0 4px">${escHtmlR(d.message || tr('This artist is hidden on this server'))}</h2>
           <div style="opacity:.6">${escHtmlR(info.name || entry.name || '')}</div>
         </div>`;
       return;
@@ -968,16 +968,16 @@ function _renderInfoView(entry) {
       <div id="artist-lib-panel" class="artist-lib-panel hidden"></div>
       ${d.top_tracks?.length ? `
         <div class="info-section-title info-section-title-row">
-          <span>Top Tracks</span>
-          <button class="btn btn-ghost btn-sm" onclick="discoverShowAllTracks(${escAttrR(JSON.stringify(info.name||entry.name))})">Show all</button>
+          <span>${tr('Top Tracks')}</span>
+          <button class="btn btn-ghost btn-sm" onclick="discoverShowAllTracks(${escAttrR(JSON.stringify(info.name||entry.name))})">${tr('Show all')}</button>
         </div>
         <div class="info-track-list">
           ${d.top_tracks.map((t, i) => _catalogTrackCard(t, `top-track-${i}`, {artist: info.name || ''})).join('')}
         </div>` : ''}
       ${d.top_albums?.length ? `
         <div class="info-section-title info-section-title-row">
-          <span>Albums</span>
-          <button class="btn btn-ghost btn-sm" onclick="discoverShowAllAlbums(${escAttrR(JSON.stringify(info.name||entry.name))})">Show all</button>
+          <span>${tr('Albums')}</span>
+          <button class="btn btn-ghost btn-sm" onclick="discoverShowAllAlbums(${escAttrR(JSON.stringify(info.name||entry.name))})">${tr('Show all')}</button>
         </div>
         <div class="artist-albums-grid" id="artist-albums-grid">
           ${d.top_albums.map((a, i) => `
@@ -991,20 +991,20 @@ function _renderInfoView(entry) {
             </div>`).join('')}
         </div>` : ''}
       ${info.similar?.length ? `
-        <div class="info-section-title">Similar Artists</div>
+        <div class="info-section-title">${tr('Similar Artists')}</div>
         <div class="disc-shelf disc-shelf-artists">
           ${info.similar.map(s => `
             <div class="disc-acard" onclick="discoverShowArtist(${escAttrR(JSON.stringify(s.name))})">
               <div class="disc-acard-img">
                 ${s.image_url ? `<img src="${escHtmlR(s.image_url)}" alt="" loading="lazy">` : '<div class="disc-ph round">♪</div>'}
-                ${s.in_library ? '<span class="disc-acard-have" title="In your library">✓</span>' : ''}
+                ${s.in_library ? '<span class="disc-acard-have" title="' + tr('In your library') + '">✓</span>' : ''}
               </div>
               <div class="disc-card-title">${escHtmlR(s.name)}</div>
               ${s.fans ? `<div class="disc-card-why">${_fmtCount(s.fans)} fans</div>` : ''}
             </div>`).join('')}
         </div>` : ''}
       ${(!d.top_tracks?.length && !d.top_albums?.length) ? `
-        <div class="disc-msg">This artist wasn't found on Deezer.</div>` : ''}`;
+        <div class="disc-msg">${tr('This artist wasn\'t found on Deezer.')}</div>` : ''}`;
 
     _fitBios(body);
     _loadArtistLibActions(info.name || entry.name || '');
@@ -1037,15 +1037,15 @@ function _renderInfoView(entry) {
             <span>${tracks.length} tracks</span>
           </div>
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-primary btn-sm" onclick="drawerAlbumSearch(${aJ},${nJ})">↓ Album (Soulseek)</button>
-            <button class="btn btn-ghost btn-sm" onclick="drawerSearch({artist:${aJ},album:${nJ}})">Track by Track</button>
+            <button class="btn btn-primary btn-sm" onclick="drawerAlbumSearch(${aJ},${nJ})">${tr('↓ Album (Soulseek)')}</button>
+            <button class="btn btn-ghost btn-sm" onclick="drawerSearch({artist:${aJ},album:${nJ}})">${tr('Track by Track')}</button>
           </div>
         </div>
       </div>
       <div class="info-track-list">
         ${tracks.length
           ? tracks.map((t, i) => _catalogTrackCard(t, `alb-track-${i}`, {artist, album: name, cover_url: d.image_url})).join('')
-          : '<div class="disc-msg">No track listing for this album</div>'}
+          : '<div class="disc-msg">' + tr('No track listing for this album') + '</div>'}
       </div>`;
 
     // Non-blocking: mark tracks already in library + wire up play/queue
@@ -1069,7 +1069,7 @@ function _renderInfoView(entry) {
           </div>
           ${d.duration ? `<div class="info-meta-row"><span>${formatDuration(d.duration)}</span></div>` : ''}
           <div style="display:flex;gap:8px;margin-top:10px">
-            <button class="btn btn-primary btn-sm" onclick="showSourceMenu(event,{artist:${escAttrR(JSON.stringify(artist))},title:${escAttrR(JSON.stringify(title))}})">↓ Download</button>
+            <button class="btn btn-primary btn-sm" onclick="showSourceMenu(event,{artist:${escAttrR(JSON.stringify(artist))},title:${escAttrR(JSON.stringify(title))}})">${tr('↓ Download')}</button>
           </div>
         </div>
       </div>`;
@@ -1081,15 +1081,15 @@ function _renderInfoView(entry) {
     const tracks = entry.data?.tracks || [];
     const mine = entry.data?.mine || [];
     _similarMine = mine;
-    _similarName = `Like ${entry.title}`;
+    _similarName = `${tr('Like {0}', entry.title)}`;
     const mineHtml = mine.length ? `
       <div class="info-section-title" style="margin-top:0">
-        In your library · like <strong>${escHtmlR(entry.title)}</strong>
+        ${tr('In your library · like')} <strong>${escHtmlR(entry.title)}</strong>
       </div>
       <div class="sim-mine-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px">
-        <button class="btn btn-primary btn-sm" onclick="playerPlayTracks(_similarMine)">Play</button>
-        <button class="btn btn-sm" onclick="playerPlayTracks(_similarMine, true)">Shuffle</button>
-        <button class="btn btn-sm" onclick="_similarSavePlaylist(this)">Save as playlist</button>
+        <button class="btn btn-primary btn-sm" onclick="playerPlayTracks(_similarMine)">${tr('Play')}</button>
+        <button class="btn btn-sm" onclick="playerPlayTracks(_similarMine, true)">${tr('Shuffle')}</button>
+        <button class="btn btn-sm" onclick="_similarSavePlaylist(this)">${tr('Save as playlist')}</button>
       </div>
       <div class="sim-mine-list">
         ${mine.map((t, i) => `
@@ -1105,12 +1105,12 @@ function _renderInfoView(entry) {
       </div>` : '';
     body.innerHTML = `${mineHtml}
       <div class="info-section-title" style="${mine.length ? '' : 'margin-top:0'}">
-        ${mine.length ? 'Elsewhere' : `Similar to <strong>${escHtmlR(entry.title)}</strong> · ${escHtmlR(entry.artist)}`}
+        ${mine.length ? tr('Elsewhere') : `${tr('Similar to')} <strong>${escHtmlR(entry.title)}</strong> · ${escHtmlR(entry.artist)}`}
       </div>
       <div class="info-track-list">
         ${tracks.length
           ? tracks.map((t, i) => _catalogTrackCard(t, `sim-track-${i}`)).join('')
-          : '<div class="disc-msg">No recommendations found</div>'}
+          : '<div class="disc-msg">' + tr('No recommendations found') + '</div>'}
       </div>`;
     _checkTracksInLibrary('sim-track-', '', tracks);
     return;
@@ -1147,7 +1147,7 @@ function _discoverShowSuggest(data) {
   box.innerHTML = _discoverAllRowHtml(data.q);
   if (!artists.length && !tracks.length && !data.q) return;
   if (artists.length) {
-    box.innerHTML += `<div class="ds-group">Artists</div>` +
+    box.innerHTML += `<div class="ds-group">${tr('Artists')}</div>` +
       artists.slice(0, 5).map(a => `
         <div class="ds-item" onclick="_discoverPickArtist(${escAttrR(JSON.stringify(a.name))})">
           <span class="ds-icon">🎤</span>${escHtmlR(a.name)}
@@ -1155,7 +1155,7 @@ function _discoverShowSuggest(data) {
         </div>`).join('');
   }
   if (tracks.length) {
-    box.innerHTML += `<div class="ds-group">Tracks</div>` +
+    box.innerHTML += `<div class="ds-group">${tr('Tracks')}</div>` +
       tracks.slice(0, 5).map(t => `
         <div class="ds-item" onclick="_discoverPickTrack(${escAttrR(JSON.stringify({artist:t.artist,title:t.title}))})">
           <span class="ds-icon">♪</span>${escHtmlR(t.title)}
@@ -1187,7 +1187,7 @@ function _discoverPickTrack(params) {
 function _discoverAllRowHtml(q) {
   if (!q) return '';
   return `<div class="ds-item ds-all" onclick="_discoverEnter()">
-    <span class="ds-icon">⌕</span>All results for “${escHtmlR(q)}”<span class="ds-meta">Enter</span></div>`;
+    <span class="ds-icon">⌕</span>${tr('All results for “{0}”', escHtmlR(q))}<span class="ds-meta">${tr('Enter')}</span></div>`;
 }
 
 function _discoverEnter() {
@@ -1229,7 +1229,7 @@ async function _checkTracksChunk(rowIdPrefix, artist, tracks, offset) {
         if (!cover.querySelector('.lib-check-badge')) {
           const badge = document.createElement('div');
           badge.className = 'lib-check-badge';
-          badge.title = 'In library';
+          badge.title = tr('In library');
           badge.textContent = '✓';
           cover.appendChild(badge);
         }
@@ -1240,8 +1240,8 @@ async function _checkTracksChunk(rowIdPrefix, artist, tracks, offset) {
       const actions = card.querySelector('.track-card-actions');
       if (actions && !actions.querySelector('.lib-play-btn')) {
         actions.insertAdjacentHTML('afterbegin',
-          `<button class="btn btn-ghost btn-sm lib-play-btn" onclick="event.stopPropagation();playerPlayById(${song.id})" title="Play now">▶︎</button>` +
-          `<button class="btn btn-ghost btn-sm lib-queue-btn" onclick="event.stopPropagation();playerEnqueueById(${song.id})" title="Add to queue">+</button>`
+          `<button class="btn btn-ghost btn-sm lib-play-btn" onclick="event.stopPropagation();playerPlayById(${song.id})" title="${tr('Play now')}">▶︎</button>` +
+          `<button class="btn btn-ghost btn-sm lib-queue-btn" onclick="event.stopPropagation();playerEnqueueById(${song.id})" title="${tr('Add to queue')}">+</button>`
         );
       }
     });
@@ -1260,10 +1260,10 @@ async function _loadArtistLibActions(name) {
     if (!Array.isArray(tracks) || !tracks.length || !el.isConnected) return;
     _artistLibTracks = tracks;
     el.innerHTML = `
-      <button class="btn btn-ghost btn-sm" id="artist-lib-toggle" onclick="toggleArtistLibTracks()">${tracks.length} in library ▾</button>
-      <button class="btn btn-primary btn-sm" onclick="playerPlayTracks(_artistLibTracks)">▶︎ Play</button>
-      <button class="btn btn-ghost btn-sm" onclick="playerPlayTracks(_artistLibTracks, true)">⇄ Shuffle</button>
-      <button class="btn btn-ghost btn-sm" onclick="saveTracksOffline(_artistLibTracks.map(t => t.id), this)">⤓ Save offline</button>`;
+      <button class="btn btn-ghost btn-sm" id="artist-lib-toggle" onclick="toggleArtistLibTracks()">${tr('{0} in library ▾', tracks.length)}</button>
+      <button class="btn btn-primary btn-sm" onclick="playerPlayTracks(_artistLibTracks)">${tr('▶︎ Play')}</button>
+      <button class="btn btn-ghost btn-sm" onclick="playerPlayTracks(_artistLibTracks, true)">${tr('⇄ Shuffle')}</button>
+      <button class="btn btn-ghost btn-sm" onclick="saveTracksOffline(_artistLibTracks.map(t => t.id), this)">${tr('⤓ Save offline')}</button>`;
   } catch {}
 }
 
@@ -1275,9 +1275,9 @@ function toggleArtistLibTracks() {
   const toggle = document.getElementById('artist-lib-toggle');
   if (!panel || !_artistLibTracks.length) return;
   const open = panel.classList.toggle('hidden') === false;
-  if (toggle) toggle.textContent = `${_artistLibTracks.length} in library ${open ? '▴' : '▾'}`;
+  if (toggle) toggle.textContent = `${tr('{0} in library {1}', _artistLibTracks.length, open ? '▴' : '▾')}`;
   if (!open) return;
-  panel.innerHTML = `<div class="info-section-title">In your library</div>
+  panel.innerHTML = `<div class="info-section-title">${tr('In your library')}</div>
     <div class="lib-track-list artist-lib-list">${_artistLibTracks.map(t => trackRowHtml(t)).join('')}</div>`;
   syncLikedHearts(panel);
 }
@@ -1299,7 +1299,7 @@ async function _checkAlbumCoversInLibrary(artistName, albums) {
       if (!wrap.querySelector('.lib-check-badge')) {
         const badge = document.createElement('div');
         badge.className = 'lib-check-badge';
-        badge.title = 'In library';
+        badge.title = tr('In library');
         badge.textContent = '✓';
         wrap.appendChild(badge);
       }

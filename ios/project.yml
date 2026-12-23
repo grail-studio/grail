@@ -22,6 +22,11 @@ targets:
     sources:
       - Grail
       - Shared
+      # Grail's words in other languages, shared with the server and Android
+      # (see server/i18n.py); copied into the app as the folder "locales".
+      - path: ../server/locales
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: GrailCard
     info:
@@ -45,6 +50,9 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true
+        # The languages Grail speaks (server/locales): iOS shows them under
+        # Settings → Grail → Language too.
+        CFBundleLocalizations: [en, uk]
         NSLocalNetworkUsageDescription: Grail connects to your music server on your home network.
         # Neat handwriting for labels and lists (Pangolin, Latin + Cyrillic). SIL OFL, see Grail/Fonts.
         UIAppFonts:

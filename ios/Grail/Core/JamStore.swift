@@ -143,8 +143,8 @@ final class JamStore: ObservableObject {
         if let next = fresh.joined {
             await player.joinJam(hostID: next.hostID, hostName: next.hostName)
         } else {
-            player.leaveJam(reason: "The jam ended")
-            if await player.reattachToPlayingSpeaker() { player.message = "The jam is yours now" }
+            player.leaveJam(reason: L("The jam ended"))
+            if await player.reattachToPlayingSpeaker() { player.message = L("The jam is yours now") }
         }
     }
 
@@ -154,7 +154,7 @@ final class JamStore: ObservableObject {
         await run { try await APIClient.shared.jamHandOver(userID: guest.id) }
         guard error == nil else { return }
         player.endRemote(reason: nil)
-        player.message = "\(guest.username) has the jam now"
+        player.message = L("{0} has the jam now", guest.username)
     }
 
     func end() async {
@@ -192,7 +192,7 @@ final class JamStore: ObservableObject {
             return
         }
         await run { try await APIClient.shared.jamLeave(hostID: joined.hostID) }
-        player.leaveJam(reason: "You left \(joined.hostName)'s jam")
+        player.leaveJam(reason: L("You left {0}'s jam", joined.hostName))
     }
 
     private func run(_ call: () async throws -> JamState) async {
@@ -215,7 +215,7 @@ final class JamStore: ObservableObject {
         if loaded {
             let before = Set(joinedGuests.map(\.id))
             let new = fresh.guests.filter { $0.joined && !before.contains($0.id) }.map(\.username)
-            if !new.isEmpty { player.message = "\(new.joined(separator: ", ")) joined your jam" }
+            if !new.isEmpty { player.message = L("{0} joined your jam", new.joined(separator: ", ")) }
         }
         loaded = true
         state = fresh
@@ -226,7 +226,7 @@ final class JamStore: ObservableObject {
         seenInvites = Set(fresh.invites.map(\.hostID))
         // Guest of a jam that's gone (the host ended it or took us out).
         if !following, let host = player.jamHostID, fresh.joined?.hostID != host {
-            player.leaveJam(reason: "The jam ended")
+            player.leaveJam(reason: L("The jam ended"))
         }
     }
 }

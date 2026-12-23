@@ -43,7 +43,7 @@ struct InLibraryMark: View {
         Image(systemName: "checkmark.circle.fill")
             .symbolRenderingMode(.palette)
             .foregroundStyle(.white, .green)
-            .accessibilityLabel("In your library")
+            .accessibilityLabel(L("In your library"))
     }
 }
 
@@ -122,7 +122,7 @@ struct DiscoverView: View {
             // Pull to refresh only on the front page: in search the results
             // follow the typing, and the system's spinner stayed stuck there.
             .modifier(RefreshUnless(off: isSearching) { await store.load(refresh: true) })
-            .grailTabHeader("Discover", search: $query, prompt: "Artists, albums, songs") { EmptyView() }
+            .grailTabHeader(L("Discover"), search: $query, prompt: L("Artists, albums, songs")) { EmptyView() }
             .withMiniPlayer()
         }
     }
@@ -132,17 +132,17 @@ struct DiscoverView: View {
         .listRowSeparator(.hidden)
 
         if !connectivity.isOnline {
-            Note(title: "Search needs the server", text: "Connect to the server to search the catalog.")
+            Note(title: L("Search needs the server"), text: L("Connect to the server to search the catalog."))
         } else if let failed, answered == request {
-            Note(title: "Search is unavailable", text: failed)
-            Button("Try again") { Task { await search() } }
+            Note(title: L("Search is unavailable"), text: failed)
+            Button(L("Try again")) { Task { await search() } }
                 .frame(maxWidth: .infinity).listRowSeparator(.hidden)
         } else if answered != request && currentIsEmpty {
             HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
         } else if blocked, answered == request {
             BlockedBanner(isAdmin: connectivity.user?.isAdmin == true)
         } else if currentIsEmpty {
-            Note(title: "Nothing found", text: nil)
+            Note(title: L("Nothing found"), text: nil)
         }
 
         switch kind {
@@ -242,11 +242,11 @@ private struct RecentSearchesRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                SectionHeader(title: "Recent searches", subtitle: nil)
-                Button("Clear") { recent.clear() }
+                SectionHeader(title: L("Recent searches"), subtitle: nil)
+                Button(L("Clear")) { recent.clear() }
                     .font(.grailHand(16))
                     .foregroundStyle(Color.grailText)
-                    .accessibilityLabel("Clear recent searches")
+                    .accessibilityLabel(L("Clear recent searches"))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -265,7 +265,7 @@ private struct RecentSearchesRow: View {
                         }
                         .contextMenu {
                             Button(role: .destructive) { recent.remove(text) } label: {
-                                Label("Remove", systemImage: "trash")
+                                Label(L("Remove"), systemImage: "trash")
                             }
                         }
                     }
@@ -294,12 +294,12 @@ private struct DiscoverHome: View {
         Group {
             if let feed = store.feed {
                 if !store.releases.isEmpty {
-                    PageSection(title: "New releases", subtitle: "From artists in your library") {
+                    PageSection(title: L("New releases"), subtitle: L("From artists in your library")) {
                         AlbumShelf(albums: Array(store.releases.prefix(30)))
                     }
                 }
                 if !moods.isEmpty {
-                    PageSection(title: "Moods", subtitle: "From your library, by how it sounds") {
+                    PageSection(title: L("Moods"), subtitle: L("From your library, by how it sounds")) {
                         MoodShelf(moods: moods)
                     }
                 }
@@ -309,13 +309,13 @@ private struct DiscoverHome: View {
                     }
                 }
             } else if store.loading {
-                HStack { Spacer(); ProgressView("Building your feed…"); Spacer() }
+                HStack { Spacer(); ProgressView(L("Building your feed…")); Spacer() }
                     .padding(.vertical, 40).listRowSeparator(.hidden)
             } else if !connectivity.isOnline {
-                Note(title: "Discover needs the server once",
-                     text: "Connect to the server: your feed is fetched and kept on the phone.")
+                Note(title: L("Discover needs the server once"),
+                     text: L("Connect to the server: your feed is fetched and kept on the phone."))
             } else if let error = store.error {
-                Note(title: "Recommendations are unavailable", text: error)
+                Note(title: L("Recommendations are unavailable"), text: error)
             } else {
                 Color.clear.frame(height: 1).listRowSeparator(.hidden)
             }
@@ -344,7 +344,7 @@ private struct DiscoverHome: View {
             ForEach(section.tracks.prefix(Self.preview)) { CatalogTrackRow(track: $0) }
             if section.tracks.count > Self.preview {
                 NavigationLink(value: Route.discoverSection(section.id)) {
-                    Text("See all \(section.tracks.count)").foregroundStyle(.tint)
+                    Text(L("See all {0}", section.tracks.count)).foregroundStyle(.tint)
                 }
             }
         }
@@ -432,11 +432,11 @@ struct MoodView: View {
                     Text(mood.subtitle).font(.callout).foregroundStyle(.secondary)
                     HStack(spacing: 12) {
                         Button { player.play(playable, startAt: 0, whole: true) } label: {
-                            Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                            Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(GrailButtonStyle(prominent: true))
                         Button { player.playShuffled(tracks) } label: {
-                            Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                            Label(L("Shuffle"), systemImage: "shuffle").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(GrailButtonStyle(prominent: false))
                     }
@@ -453,8 +453,8 @@ struct MoodView: View {
                                 player.play(playable, startAt: i, whole: true)
                             } else {
                                 player.message = track.isPlayableOnDevice
-                                    ? "Not saved on this phone — connect to the server to stream it"
-                                    : "\(track.format) can't play on iPhone yet"
+                                    ? L("Not saved on this phone — connect to the server to stream it")
+                                    : L("{0} can't play on iPhone yet", track.format)
                             }
                         }
                 }
@@ -466,7 +466,7 @@ struct MoodView: View {
         .grailHeader(mood.title, leading: {
             Button { dismiss() } label: { Image(systemName: "chevron.left").grailChip() }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Back")
+                .accessibilityLabel(L("Back"))
         }, trailing: {
             Menu {
                 if connectivity.isOnline {
@@ -477,16 +477,16 @@ struct MoodView: View {
                             }
                         }
                     } label: {
-                        Label("Save as playlist", systemImage: "music.note.list")
+                        Label(L("Save as playlist"), systemImage: "music.note.list")
                     }
                 }
                 Button { player.enqueue(playable) } label: {
-                    Label("Add to queue", systemImage: "text.append")
+                    Label(L("Add to queue"), systemImage: "text.append")
                 }
             } label: {
                 Image(systemName: "ellipsis").grailChip()
             }
-            .accessibilityLabel("More")
+            .accessibilityLabel(L("More"))
         })
         .withMiniPlayer()
     }
@@ -529,7 +529,7 @@ struct BlockedView: View {
             Image(systemName: "nosign")
                 .font(.system(size: 90, weight: .bold))
                 .foregroundStyle(.red)
-            Text(message ?? "This artist is hidden on this server")
+            Text(message ?? L("This artist is hidden on this server"))
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
             Text(name).font(.subheadline).foregroundStyle(.secondary)
@@ -549,10 +549,10 @@ struct BlockedBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Looks like what you're looking for is blocked here.").font(.subheadline.weight(.semibold))
+            Text(L("Looks like what you're looking for is blocked here.")).font(.subheadline.weight(.semibold))
             if isAdmin {
                 NavigationLink { AdminView() } label: {
-                    Text("Blocked countries are in Server admin → Sources and keys").font(.footnote).underline()
+                    Text(L("Blocked countries are in Server admin → Sources and keys")).font(.footnote).underline()
                 }
                 .buttonStyle(.plain)
             }
@@ -613,12 +613,12 @@ struct SimilarArtistsSection: View {
     var body: some View {
         Group {
             if !similar.isEmpty {
-                PageSection(title: "Similar artists", subtitle: nil) { ArtistShelf(artists: similar) }
+                PageSection(title: L("Similar artists"), subtitle: nil) { ArtistShelf(artists: similar) }
             }
         }
         .task(id: connectivity.isOnline) {
             let name = artist.trimmingCharacters(in: .whitespaces)
-            guard !name.isEmpty, name.caseInsensitiveCompare("Various Artists") != .orderedSame else { return }
+            guard !name.isEmpty, name.caseInsensitiveCompare(L("Various Artists")) != .orderedSame else { return }
             if similar.isEmpty { similar = APIClient.shared.keptArtistPage(name)?.info.similar ?? [] }
             if connectivity.isOnline, let page = try? await APIClient.shared.artistPage(name) {
                 similar = page.info.similar ?? []
@@ -689,10 +689,10 @@ struct ArtistShelf: View {
                             RemoteCover(url: a.imageURL, size: 92, circle: true)
                             Text(a.name).font(.caption.weight(.medium)).lineLimit(1)
                             if let b = a.because, !b.isEmpty {
-                                Text("Like \(b.prefix(2).joined(separator: ", "))")
+                                Text(L("Like {0}", b.prefix(2).joined(separator: ", ")))
                                     .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                             } else if a.inLibrary == true {
-                                Text("In library").font(.caption2).foregroundStyle(.tint)
+                                Text(L("In library")).font(.caption2).foregroundStyle(.tint)
                             }
                         }
                         .frame(width: 100)
@@ -763,7 +763,7 @@ private struct FoundButton: View {
             .background(Capsule().fill(Color.grailInk).offset(x: 2, y: 2))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(search.running ? "Searching for copies" : "\(search.found) copies found, choose one")
+        .accessibilityLabel(search.running ? L("Searching for copies") : L("{0} copies found, choose one", search.found))
     }
 }
 
@@ -788,17 +788,17 @@ private struct GetButton: View {
         case "not_found", "failed":
             Menu {
                 if let m = job?.message { Text(m) }
-                Button("Try Soulseek again", systemImage: "arrow.clockwise", action: action)
-                if let choose { Button("Choose a copy…", systemImage: "list.bullet", action: choose) }
+                Button(L("Try Soulseek again"), systemImage: "arrow.clockwise", action: action)
+                if let choose { Button(L("Choose a copy…"), systemImage: "list.bullet", action: choose) }
                 if let youtube {
-                    Button("Get from YouTube (lower quality)", systemImage: "play.rectangle", action: youtube)
+                    Button(L("Get from YouTube (lower quality)"), systemImage: "play.rectangle", action: youtube)
                 }
             } label: {
                 Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
             }
         default:
             Button(action: action) {
-                Text("Get")
+                Text(L("Get"))
                     .font(.grailHand(16))
                     .foregroundStyle(Color.grailInk)
                     .padding(.horizontal, 14)
@@ -871,27 +871,27 @@ struct CatalogTrackRow: View {
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if local == nil && connectivity.isOnline {
-                Button { choosing = true } label: { Label("Choose copy", systemImage: "arrow.down.to.line") }
+                Button { choosing = true } label: { Label(L("Choose copy"), systemImage: "arrow.down.to.line") }
                     .tint(.accentColor)
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if local == nil && connectivity.isOnline {
                 Button { preview.toggle(track) } label: {
-                    Label(previewing ? "Stop" : "Preview", systemImage: previewing ? "stop.fill" : "play.fill")
+                    Label(previewing ? L("Stop") : L("Preview"), systemImage: previewing ? "stop.fill" : "play.fill")
                 }
                 .tint(.purple)
             }
         }
         .contextMenu {
             if local == nil && connectivity.isOnline {
-                Button { getter.get(track) } label: { Label("Get best copy", systemImage: "arrow.down.circle") }
-                Button { choosing = true } label: { Label("Choose a copy…", systemImage: "list.bullet") }
-                Button { preview.toggle(track) } label: { Label("Preview", systemImage: "play") }
+                Button { getter.get(track) } label: { Label(L("Get best copy"), systemImage: "arrow.down.circle") }
+                Button { choosing = true } label: { Label(L("Choose a copy…"), systemImage: "list.bullet") }
+                Button { preview.toggle(track) } label: { Label(L("Preview"), systemImage: "play") }
             }
             GoToArtists(credit: track.artist, title: track.title)
             if let album = track.catalogAlbum {
-                Button { router.go(.catalogAlbum(album)) } label: { Label("Go to album", systemImage: "square.stack") }
+                Button { router.go(.catalogAlbum(album)) } label: { Label(L("Go to album"), systemImage: "square.stack") }
             }
         }
         .sheet(isPresented: $choosing) { SourcePickerView(track: track).grailSheet() }
@@ -900,7 +900,7 @@ struct CatalogTrackRow: View {
     private func play(_ t: Track) {
         preview.stop(resume: false)
         if player.canPlay(t) { player.play([t], startAt: 0) }
-        else { player.message = "\(t.format) can't play on iPhone yet" }
+        else { player.message = L("{0} can't play on iPhone yet", t.format) }
     }
 }
 
@@ -940,7 +940,7 @@ struct CatalogArtistRow: View {
                 Text(artist.name).lineLimit(1)
                 Text([artist.fans.map { "\(formatCount($0)) fans" },
                       artist.albums.map { "\($0) albums" },
-                      have > 0 ? "\(have) in library" : nil]
+                      have > 0 ? L("{0} in library", have) : nil]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -995,17 +995,17 @@ struct ArtistPageView: View {
                             Button {
                                 let p = mine.filter { player.canPlay($0) }
                                 if !p.isEmpty { player.play(p, startAt: 0, whole: true) }
-                            } label: { Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity) }
+                            } label: { Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity) }
                             .buttonStyle(GrailButtonStyle(prominent: true))
                             Button { player.playShuffled(mine) } label: {
-                                Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                                Label(L("Shuffle"), systemImage: "shuffle").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(GrailButtonStyle(prominent: false))
                         }
                         .padding(.top, 4)
                         Button { router.go(.libraryArtist(name)) } label: {
                             HStack(spacing: 6) {
-                                Text("\(mine.count) track\(mine.count == 1 ? "" : "s") in your library")
+                                Text(L("{0} tracks in your library", mine.count))
                                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
                             }
                             .font(.grailHand(16))
@@ -1028,32 +1028,32 @@ struct ArtistPageView: View {
                 if page == nil && failed == nil && connectivity.isOnline {
                     HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
                 } else if let failed {
-                    Note(title: "Artist page is unavailable", text: failed)
-                    Button("Try again") { Task { await load() } }
+                    Note(title: L("Artist page is unavailable"), text: failed)
+                    Button(L("Try again")) { Task { await load() } }
                         .frame(maxWidth: .infinity).listRowSeparator(.hidden)
                 } else if !connectivity.isOnline && page == nil {
-                    Note(title: "Offline", text: "The artist page comes from the server. Your tracks are above.")
+                    Note(title: L("Offline"), text: L("The artist page comes from the server. Your tracks are above."))
                 }
     
                 if let page {
                     if !page.topTracks.isEmpty {
-                        PageSection(title: "Popular", subtitle: nil) {
+                        PageSection(title: L("Popular"), subtitle: nil) {
                             ForEach(page.topTracks) { CatalogTrackRow(track: $0) }
                             NavigationLink(value: Route.artistTracks(page.info.name)) {
-                                Text("All tracks").foregroundStyle(.tint)
+                                Text(L("All tracks")).foregroundStyle(.tint)
                             }
                         }
                     }
                     if !page.topAlbums.isEmpty {
-                        PageSection(title: "Albums", subtitle: nil) {
+                        PageSection(title: L("Albums"), subtitle: nil) {
                             AlbumShelf(albums: page.topAlbums)
                             NavigationLink(value: Route.artistAlbums(page.info.name)) {
-                                Text("All albums and singles").foregroundStyle(.tint)
+                                Text(L("All albums and singles")).foregroundStyle(.tint)
                             }
                         }
                     }
                     if let similar = page.info.similar, !similar.isEmpty {
-                        PageSection(title: "Similar artists", subtitle: nil) { ArtistShelf(artists: similar) }
+                        PageSection(title: L("Similar artists"), subtitle: nil) { ArtistShelf(artists: similar) }
                     }
                 }
             }
@@ -1093,17 +1093,17 @@ struct ArtistAlbumsView: View {
     var body: some View {
         let all = albums ?? []
         let groups: [(String, [CatalogAlbum])] = [
-            ("Albums", all.filter { ($0.recordType ?? "album") == "album" }),
-            ("EPs", all.filter { $0.recordType == "ep" }),
-            ("Singles", all.filter { $0.recordType == "single" }),
-            ("Other", all.filter { !["album", "ep", "single"].contains($0.recordType ?? "album") }),
+            (L("Albums"), all.filter { ($0.recordType ?? "album") == "album" }),
+            (L("EPs"), all.filter { $0.recordType == "ep" }),
+            (L("Singles"), all.filter { $0.recordType == "single" }),
+            (L("Other"), all.filter { !["album", "ep", "single"].contains($0.recordType ?? "album") }),
         ].filter { !$0.1.isEmpty }
         List {
             Group {
                 if albums == nil && failed == nil {
                     HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
                 } else if let failed, albums == nil {
-                    Note(title: "Unavailable right now", text: failed)
+                    Note(title: L("Unavailable right now"), text: failed)
                 }
                 ForEach(groups, id: \.0) { title, list in
                     PageSection(title: title, subtitle: nil) {
@@ -1152,7 +1152,7 @@ struct ArtistTracksView: View {
                 if tracks == nil && failed == nil {
                     HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
                 } else if let failed, tracks == nil {
-                    Note(title: "Unavailable right now", text: failed)
+                    Note(title: L("Unavailable right now"), text: failed)
                 }
                 ForEach(tracks ?? []) { CatalogTrackRow(track: $0) }
             }
@@ -1214,7 +1214,7 @@ struct CatalogAlbumView: View {
                     AlbumHero(title: album.name, artist: album.artist,
                               line: [album.year ?? album.releaseDate.map { String($0.prefix(4)) },
                                      album.recordType?.capitalized,
-                                     entries.isEmpty ? nil : "\(have.count) of \(entries.count) in the library"]
+                                     entries.isEmpty ? nil : L("{0} of {1} in the library", have.count, entries.count)]
                                 .compactMap { $0 }.joined(separator: " · "),
                               tracks: have,
                               openArtist: { router.go(.artist(album.artist)) }) { side in
@@ -1225,7 +1225,7 @@ struct CatalogAlbumView: View {
                             Button {
                                 let playable = have.filter { player.canPlay($0) }
                                 if !playable.isEmpty { player.play(playable, startAt: 0, whole: true) }
-                            } label: { Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity) }
+                            } label: { Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity) }
                             .buttonStyle(GrailButtonStyle(prominent: false))
                         }
                         if have.count < max(entries.count, 1) && connectivity.isOnline {
@@ -1240,7 +1240,7 @@ struct CatalogAlbumView: View {
                 if detail == nil && !failed {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if failed {
-                    Text("The tracklist is unavailable right now").foregroundStyle(.secondary)
+                    Text(L("The tracklist is unavailable right now")).foregroundStyle(.secondary)
                 }
                 ForEach(Array(entries.enumerated()), id: \.offset) { i, e in
                     AlbumEntryRow(entry: e, index: i, album: album, cover: detail?.imageURL ?? album.imageURL,
@@ -1276,17 +1276,17 @@ struct CatalogAlbumView: View {
         let job = getter.job(for: GetStore.key(album: album))
         let busy = job.map { $0.status == "searching" || $0.status == "queued" || $0.status == "already" } ?? false
         Menu {
-            Button { getter.get(album) } label: { Label("Best copy", systemImage: "sparkles") }
-            Button { choosing = true } label: { Label("Choose a copy…", systemImage: "list.bullet") }
+            Button { getter.get(album) } label: { Label(L("Best copy"), systemImage: "sparkles") }
+            Button { choosing = true } label: { Label(L("Choose a copy…"), systemImage: "list.bullet") }
         } label: {
             Group {
                 switch job?.status ?? "" {
-                case "searching": Label("Looking…", systemImage: "magnifyingglass")
-                case "queued": Label("Downloading", systemImage: "arrow.down.circle.dotted")
-                case "already": Label("In library", systemImage: "checkmark")
-                case "blocked": Label("Blocked", systemImage: "nosign")
-                case "not_found", "failed": Label("Try again", systemImage: "arrow.clockwise")
-                default: Label("Get album", systemImage: "arrow.down.circle")
+                case "searching": Label(L("Looking…"), systemImage: "magnifyingglass")
+                case "queued": Label(L("Downloading"), systemImage: "arrow.down.circle.dotted")
+                case "already": Label(L("In library"), systemImage: "checkmark")
+                case "blocked": Label(L("Blocked"), systemImage: "nosign")
+                case "not_found", "failed": Label(L("Try again"), systemImage: "arrow.clockwise")
+                default: Label(L("Get album"), systemImage: "arrow.down.circle")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -1344,22 +1344,22 @@ private struct AlbumEntryRow: View {
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if local == nil && connectivity.isOnline {
-                Button { choosing = true } label: { Label("Choose copy", systemImage: "arrow.down.to.line") }
+                Button { choosing = true } label: { Label(L("Choose copy"), systemImage: "arrow.down.to.line") }
                     .tint(.accentColor)
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if local == nil && connectivity.isOnline {
                 Button { preview.toggle(asTrack) } label: {
-                    Label(previewing ? "Stop" : "Preview", systemImage: previewing ? "stop.fill" : "play.fill")
+                    Label(previewing ? L("Stop") : L("Preview"), systemImage: previewing ? "stop.fill" : "play.fill")
                 }
                 .tint(.purple)
             }
         }
         .contextMenu {
             if local == nil && connectivity.isOnline {
-                Button { getter.get(asTrack) } label: { Label("Get best copy", systemImage: "arrow.down.circle") }
-                Button { choosing = true } label: { Label("Choose a copy…", systemImage: "list.bullet") }
+                Button { getter.get(asTrack) } label: { Label(L("Get best copy"), systemImage: "arrow.down.circle") }
+                Button { choosing = true } label: { Label(L("Choose a copy…"), systemImage: "list.bullet") }
             }
         }
         .sheet(isPresented: $choosing) { SourcePickerView(track: asTrack).grailSheet() }
@@ -1388,17 +1388,17 @@ struct SourcePickerView: View {
                 if results == nil && failed == nil {
                     VStack(spacing: 10) {
                         ProgressView()
-                        Text("Searching Soulseek and YouTube… up to a minute")
+                        Text(L("Searching Soulseek and YouTube… up to a minute"))
                             .font(.footnote).foregroundStyle(.secondary)
                         Text("You can close this: the search keeps going, and its results wait under Downloads (\u{2193} at the top).")
                             .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 40).listRowSeparator(.hidden)
                 } else if let failed {
-                    Note(title: "Search failed", text: failed)
-                    Button("Try again") { getter.searchCopies(track) }.frame(maxWidth: .infinity)
+                    Note(title: L("Search failed"), text: failed)
+                    Button(L("Try again")) { getter.searchCopies(track) }.frame(maxWidth: .infinity)
                 } else if results?.isEmpty == true {
-                    Note(title: "Nothing found", text: "Neither Soulseek nor YouTube has it right now.")
+                    Note(title: L("Nothing found"), text: L("Neither Soulseek nor YouTube has it right now."))
                 }
                 let all = results ?? []
                 let soulseek = all.filter { $0.source != "youtube" }
@@ -1412,13 +1412,13 @@ struct SourcePickerView: View {
                     } header: {
                         Text("YouTube")
                     } footer: {
-                        Text("Sound from a video, re-encoded: lower quality than a real copy.")
+                        Text(L("Sound from a video, re-encoded: lower quality than a real copy."))
                     }
                 }
             }
             .navigationTitle(track.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Close")) { dismiss() } } }
             .task { getter.searchCopies(track) }
             .onAppear { getter.watching = GetStore.key(track: track) }
             .onDisappear { getter.watching = nil }
@@ -1513,16 +1513,16 @@ struct AlbumCopyPicker: View {
                 if copies == nil && failed == nil {
                     VStack(spacing: 10) {
                         ProgressView()
-                        Text("Searching Soulseek… up to a minute").font(.footnote).foregroundStyle(.secondary)
+                        Text(L("Searching Soulseek… up to a minute")).font(.footnote).foregroundStyle(.secondary)
                         Text("You can close this: the search keeps going, and its results wait under Downloads (\u{2193} at the top).")
                             .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 40).listRowSeparator(.hidden)
                 } else if let failed {
-                    Note(title: "Search failed", text: failed)
-                    Button("Try again") { getter.searchCopies(album) }.frame(maxWidth: .infinity)
+                    Note(title: L("Search failed"), text: failed)
+                    Button(L("Try again")) { getter.searchCopies(album) }.frame(maxWidth: .infinity)
                 } else if copies?.isEmpty == true {
-                    Note(title: "No copies right now", text: "Nobody on Soulseek shares this album at the moment.")
+                    Note(title: L("No copies right now"), text: L("Nobody on Soulseek shares this album at the moment."))
                 }
                 ForEach(copies ?? []) { c in
                     Button { take(c) } label: { copyRow(c) }
@@ -1531,7 +1531,7 @@ struct AlbumCopyPicker: View {
             }
             .navigationTitle(album.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Close")) { dismiss() } } }
             .task {
                 getter.searchCopies(album)
             }
@@ -1546,7 +1546,7 @@ struct AlbumCopyPicker: View {
                 HStack(spacing: 6) {
                     FormatBadge(format: c.format)
                     if let m = c.matched, let e = c.expected {
-                        Text(c.exact ? "Exact tracklist" : "\(m) of \(e) tracks")
+                        Text(c.exact ? L("Exact tracklist") : L("{0} of {1} tracks", m, e))
                             .font(.caption).foregroundStyle(c.exact || m == e ? Color.green : Color.orange)
                     } else {
                         Text("\(c.trackCount) files").font(.caption).foregroundStyle(.secondary)
@@ -1611,7 +1611,7 @@ struct DownloadsView: View {
         List {
             Group {
                 if !getter.searches.isEmpty {
-                    PageSection(title: "Searches", subtitle: "Tap one to pick a copy") {
+                    PageSection(title: L("Searches"), subtitle: L("Tap one to pick a copy")) {
                         ForEach(getter.searches) { s in
                             Button {
                                 if let t = s.track { openTrack = t } else if let a = s.album { openAlbum = a }
@@ -1627,9 +1627,9 @@ struct DownloadsView: View {
                                     if s.running {
                                         ProgressView()
                                     } else if s.failed != nil {
-                                        Text("Failed").font(.caption).foregroundStyle(.red)
+                                        Text(L("Failed")).font(.caption).foregroundStyle(.red)
                                     } else if s.found == 0 {
-                                        Text("Nothing found").font(.caption).foregroundStyle(.secondary)
+                                        Text(L("Nothing found")).font(.caption).foregroundStyle(.secondary)
                                     } else {
                                         Text("\(s.found) found").font(.caption.weight(.semibold)).foregroundStyle(.tint)
                                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
@@ -1637,19 +1637,19 @@ struct DownloadsView: View {
                                 }
                             }
                             .swipeActions {
-                                Button(role: .destructive) { getter.forget(s) } label: { Label("Remove", systemImage: "xmark") }
+                                Button(role: .destructive) { getter.forget(s) } label: { Label(L("Remove"), systemImage: "xmark") }
                             }
                         }
                     }
                 }
     
                 if !gets.isEmpty {
-                    PageSection(title: "Looking for the best copy") {
+                    PageSection(title: L("Looking for the best copy")) {
                         ForEach(gets, id: \.key) { g in
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(getter.labels[g.key] ?? "—").lineLimit(1)
-                                    Text(g.job.message ?? "Searching…").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(g.job.message ?? L("Searching…")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer()
                                 ProgressView()
@@ -1659,13 +1659,13 @@ struct DownloadsView: View {
                 }
     
                 if !active.isEmpty {
-                    PageSection(title: "Downloading") {
+                    PageSection(title: L("Downloading")) {
                         ForEach(active) { DownloadRow(item: $0) }
                     }
                 }
 
                 if !failed.isEmpty {
-                    PageSection(title: "Failed", subtitle: "Tap one to try again or find it at someone else") {
+                    PageSection(title: L("Failed"), subtitle: L("Tap one to try again or find it at someone else")) {
                         ForEach(failed) { item in
                             Button { acting = item } label: {
                                 DownloadRow(item: item, looking: getter.isLookingElsewhere(item))
@@ -1675,22 +1675,22 @@ struct DownloadsView: View {
                                 .disabled(getter.isLookingElsewhere(item))
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) { Task { await getter.remove(item) } } label: {
-                                        Label("Remove", systemImage: "xmark")
+                                        Label(L("Remove"), systemImage: "xmark")
                                     }
                                 }
                                 .swipeActions(edge: .leading) {
                                     Button { Task { await getter.retry(item) } } label: {
-                                        Label("Retry", systemImage: "arrow.clockwise")
+                                        Label(L("Retry"), systemImage: "arrow.clockwise")
                                     }
                                     .tint(Color.grailShell)
                                     Button { getter.elsewhere(item) } label: {
-                                        Label("Someone else", systemImage: "person.2")
+                                        Label(L("Someone else"), systemImage: "person.2")
                                     }
                                     .tint(Color.grailPink)
                                 }
                         }
                         if failed.count > 1 {
-                            Button("Find all \(failed.count) at someone else") {
+                            Button(L("Find all {0} at someone else", failed.count)) {
                                 for item in failed where item.isSoulseek { getter.elsewhere(item) }
                             }
                             .font(.subheadline.weight(.semibold))
@@ -1700,28 +1700,28 @@ struct DownloadsView: View {
                 }
 
                 if !done.isEmpty {
-                    PageSection(title: "Done") {
+                    PageSection(title: L("Done")) {
                         ForEach(showAllDone ? done : Array(done.prefix(5))) { item in
                             DownloadRow(item: item)
                                 .swipeActions {
                                     Button(role: .destructive) { Task { await getter.remove(item) } } label: {
-                                        Label("Remove", systemImage: "xmark")
+                                        Label(L("Remove"), systemImage: "xmark")
                                     }
                                 }
                         }
                         if done.count > 5 {
-                            Button(showAllDone ? "Show fewer" : "Show all \(done.count)") {
+                            Button(showAllDone ? L("Show fewer") : L("Show all {0}", done.count)) {
                                 withAnimation { showAllDone.toggle() }
                             }
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.grailText)
                         }
-                        PageFooter("Done downloads leave this list after 2 days, failed ones after a week. The music stays in your library.")
+                        PageFooter(L("Done downloads leave this list after 2 days, failed ones after a week. The music stays in your library."))
                     }
                 }
 
                 if getter.queue.isEmpty && getter.searches.isEmpty && gets.isEmpty {
-                    Text("Nothing downloading").foregroundStyle(.secondary)
+                    Text(L("Nothing downloading")).foregroundStyle(.secondary)
                 }
             }
             // Rows sit on the cream page, not on white.
@@ -1731,33 +1731,33 @@ struct DownloadsView: View {
         .grailPaper()
         .sheet(item: $openTrack) { SourcePickerView(track: $0).grailSheet() }
         .sheet(item: $openAlbum) { AlbumCopyPicker(album: $0).grailSheet() }
-        .grailHeader("Downloads", leading: {
+        .grailHeader(L("Downloads"), leading: {
             Button { dismiss() } label: { Image(systemName: "chevron.left").grailChip() }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Back")
+                .accessibilityLabel(L("Back"))
         }, trailing: {
             if canClear {
-                Button { confirmClear = true } label: { Text("Clear").grailChip() }
+                Button { confirmClear = true } label: { Text(L("Clear")).grailChip() }
                     .buttonStyle(.plain)
             }
         })
         .confirmationDialog(acting?.title ?? "", isPresented: Binding(get: { acting != nil },
                                                                        set: { if !$0 { acting = nil } }),
                             titleVisibility: .visible, presenting: acting) { item in
-            Button(item.person.map { "Try \($0) again" } ?? "Try again") { Task { await getter.retry(item) } }
+            Button(item.person.map { L("Try {0} again", $0) } ?? L("Try again")) { Task { await getter.retry(item) } }
             if item.isSoulseek {
-                Button("Find it at someone else") { getter.elsewhere(item) }
+                Button(L("Find it at someone else")) { getter.elsewhere(item) }
             }
-            Button("Choose a copy…") { openTrack = item.asTrack }
-            Button("Remove from the list", role: .destructive) { Task { await getter.remove(item) } }
+            Button(L("Choose a copy…")) { openTrack = item.asTrack }
+            Button(L("Remove from the list"), role: .destructive) { Task { await getter.remove(item) } }
         } message: { item in
-            Text(item.error ?? "The download failed.")
+            Text(item.error ?? L("The download failed."))
         }
-        .confirmationDialog("Clear the finished and failed downloads from this list?", isPresented: $confirmClear,
+        .confirmationDialog(L("Clear the finished and failed downloads from this list?"), isPresented: $confirmClear,
                             titleVisibility: .visible) {
-            Button("Clear list", role: .destructive) { Task { await getter.clearFinished() } }
+            Button(L("Clear list"), role: .destructive) { Task { await getter.clearFinished() } }
         } message: {
-            Text("The music stays in your library.")
+            Text(L("The music stays in your library."))
         }
         .task { await getter.refresh() }
         .refreshable { await getter.refresh() }
@@ -1787,7 +1787,7 @@ private struct DownloadRow: View {
             } else if item.isActive, let p = item.progress, p > 0 {
                 ProgressView(value: min(p, 100), total: 100).frame(width: 60).tint(Color.grailPink)
             } else if item.isActive {
-                Text("Waiting").font(.caption).foregroundStyle(.secondary)
+                Text(L("Waiting")).font(.caption).foregroundStyle(.secondary)
             } else if item.status == "failed" {
                 Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .semibold)).grailChip()
             } else if item.status == "completed" {

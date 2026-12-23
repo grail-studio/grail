@@ -25,30 +25,30 @@ struct LyricsPanel: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 12)
                     }
-                    Text("Not synced to the music")
+                    Text(L("Not synced to the music"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } else if lyrics.isLoading(track.id) || entry?.status == "searching" {
                 note {
                     ProgressView()
-                    Text("Looking for lyrics…").foregroundStyle(.secondary)
+                    Text(L("Looking for lyrics…")).foregroundStyle(.secondary)
                 }
             } else if entry?.status == "instrumental" {
                 note {
                     Image(systemName: "music.note").font(.largeTitle).foregroundStyle(.secondary)
-                    Text("Instrumental").foregroundStyle(.secondary)
+                    Text(L("Instrumental")).foregroundStyle(.secondary)
                 }
             } else if entry == nil && !connectivity.isOnline {
                 note {
-                    Text("Lyrics aren't saved for this track").foregroundStyle(.secondary)
-                    Text("They're kept for tracks saved on the phone.")
+                    Text(L("Lyrics aren't saved for this track")).foregroundStyle(.secondary)
+                    Text(L("They're kept for tracks saved on the phone."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             } else {
                 note {
-                    Text("No lyrics found").foregroundStyle(.secondary)
+                    Text(L("No lyrics found")).foregroundStyle(.secondary)
                     if connectivity.isOnline {
-                        Button("Search again") { Task { await lyrics.refresh(track.id) } }
+                        Button(L("Search again")) { Task { await lyrics.refresh(track.id) } }
                             .buttonStyle(.bordered)
                     }
                 }
@@ -138,7 +138,7 @@ private struct OffsetBar: View {
             Button { store.setOffset(track.id, ms: lyrics.userOffsetMs - 250) } label: {
                 Image(systemName: "gobackward")
             }
-            .accessibilityLabel("Lyrics earlier")
+            .accessibilityLabel(L("Lyrics earlier"))
             Text(label)
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -146,9 +146,9 @@ private struct OffsetBar: View {
             Button { store.setOffset(track.id, ms: lyrics.userOffsetMs + 250) } label: {
                 Image(systemName: "goforward")
             }
-            .accessibilityLabel("Lyrics later")
+            .accessibilityLabel(L("Lyrics later"))
             Spacer()
-            Button(syncMode ? "Tap the line being sung" : "Tap to sync") { syncMode.toggle() }
+            Button(syncMode ? L("Tap the line being sung") : L("Tap to sync")) { syncMode.toggle() }
                 .font(.caption.weight(.medium))
                 .foregroundStyle(syncMode ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         }
@@ -158,7 +158,7 @@ private struct OffsetBar: View {
 
     private var label: String {
         let ms = lyrics.userOffsetMs
-        if ms == 0 { return "In sync" }
+        if ms == 0 { return L("In sync") }
         return (ms > 0 ? "+" : "−") + String(format: "%.2fs", Double(abs(ms)) / 1000)
     }
 }

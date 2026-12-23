@@ -22,10 +22,10 @@ struct PlaylistsView: View {
                 Group {
                     if playlists.playlists.isEmpty {
                         VStack(spacing: 8) {
-                            Text(playlists.syncing ? "Loading playlists…" : "No playlists yet").font(.headline)
+                            Text(playlists.syncing ? L("Loading playlists…") : L("No playlists yet")).font(.headline)
                             Text(connectivity.isOnline
-                                 ? "Tap + to make one, then add tracks from a track's menu (long press)."
-                                 : "Connect to the server once: playlists are copied to the phone.")
+                                 ? L("Tap + to make one, then add tracks from a track's menu (long press).")
+                                 : L("Connect to the server once: playlists are copied to the phone."))
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         .multilineTextAlignment(.center)
@@ -33,7 +33,7 @@ struct PlaylistsView: View {
                         .padding(.vertical, 40)
                     }
                     if shown.isEmpty && !playlists.playlists.isEmpty {
-                        Note(title: "Nothing found", text: nil)
+                        Note(title: L("Nothing found"), text: nil)
                     }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)],
                               spacing: 14) {
@@ -42,7 +42,7 @@ struct PlaylistsView: View {
                                 .buttonStyle(.plain)
                                 .contextMenu {
                                     if connectivity.isOnline {
-                                        Button("Delete playlist", systemImage: "trash", role: .destructive) {
+                                        Button(L("Delete playlist"), systemImage: "trash", role: .destructive) {
                                             pendingDelete = p
                                         }
                                     }
@@ -55,30 +55,30 @@ struct PlaylistsView: View {
                 }
             }
             .navigationDestination(for: Int.self) { PlaylistDetailView(playlistID: $0).grailScreen(deckHeight: deckHeight) }
-            .grailTabHeader("Playlists", search: $query, prompt: "Playlist") {
+            .grailTabHeader(L("Playlists"), search: $query, prompt: L("Playlist")) {
                 if connectivity.isOnline {
                     Button { newName = ""; creating = true } label: { Image(systemName: "plus").grailChip() }
-                        .accessibilityLabel("New playlist")
+                        .accessibilityLabel(L("New playlist"))
                 }
             }
-            .alert("New playlist", isPresented: $creating) {
-                TextField("Name", text: $newName)
-                Button("Create") {
+            .alert(L("New playlist"), isPresented: $creating) {
+                TextField(L("Name"), text: $newName)
+                Button(L("Create")) {
                     let name = newName
                     Task { await playlists.create(name) }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(L("Cancel"), role: .cancel) {}
             }
             .confirmationDialog("Delete \u{201C}\(pendingDelete?.name ?? "")\u{201D}?",
                                 isPresented: Binding(get: { pendingDelete != nil },
                                                      set: { if !$0 { pendingDelete = nil } }),
                                 titleVisibility: .visible) {
-                Button("Delete playlist", role: .destructive) {
+                Button(L("Delete playlist"), role: .destructive) {
                     if let p = pendingDelete { Task { await playlists.delete(p.id) } }
                     pendingDelete = nil
                 }
             } message: {
-                Text("The tracks stay in the library.")
+                Text(L("The tracks stay in the library."))
             }
             .refreshable { await playlists.sync() }
             .withMiniPlayer()
@@ -119,11 +119,11 @@ private struct Mixtape: View {
                     if saved {
                         Image(systemName: "arrow.down.circle.fill")
                             .font(.system(size: strip * 0.38))
-                            .accessibilityLabel("On phone")
+                            .accessibilityLabel(L("On phone"))
                     }
                     Text("\(tracks.count)")
                         .font(.grailHand(strip * 0.45))
-                        .accessibilityLabel(tracks.count == 1 ? "1 track" : "\(tracks.count) tracks")
+                        .accessibilityLabel(tracks.count == 1 ? L("1 track") : "\(tracks.count) tracks")
                 }
                 .foregroundStyle(Color.grailInk)
                 .padding(.horizontal, strip * 0.35)
@@ -274,7 +274,7 @@ struct TrackListCard: View {
         return cut.isEmpty ? text : cut
     }
 
-    private var countText: String { tracks.count == 1 ? "1 track" : "\(tracks.count) tracks" }
+    private var countText: String { tracks.count == 1 ? L("1 track") : "\(tracks.count) tracks" }
 }
 
 struct PlaylistDetailView: View {
@@ -305,13 +305,13 @@ struct PlaylistDetailView: View {
                             Button {
                                 if !playable.isEmpty { player.play(playable, startAt: 0, whole: true) }
                             } label: {
-                                Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                                Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(GrailButtonStyle(prominent: true))
                             Button {
                                 player.playShuffled(tracks)
                             } label: {
-                                Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                                Label(L("Shuffle"), systemImage: "shuffle").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(GrailButtonStyle(prominent: false))
                         }
@@ -331,8 +331,8 @@ struct PlaylistDetailView: View {
                                     player.play(playable, startAt: i)
                                 } else {
                                     player.message = track.isPlayableOnDevice
-                                        ? "Not saved on this phone — connect to the server to stream it"
-                                        : "\(track.format) can't play on iPhone yet"
+                                        ? L("Not saved on this phone — connect to the server to stream it")
+                                        : L("{0} can't play on iPhone yet", track.format)
                                 }
                             }
                     }
@@ -362,24 +362,24 @@ struct PlaylistDetailView: View {
                     Menu {
                         if connectivity.isOnline && savedCount < tracks.count {
                             Button { downloads.save(tracks) } label: {
-                                Label("Save playlist to phone", systemImage: "arrow.down.circle")
+                                Label(L("Save playlist to phone"), systemImage: "arrow.down.circle")
                             }
                         }
                         if savedCount > 0 {
                             Button(role: .destructive) { downloads.remove(tracks.map(\.id)) } label: {
-                                Label("Remove from phone", systemImage: "trash")
+                                Label(L("Remove from phone"), systemImage: "trash")
                             }
                         }
                         Button { player.enqueue(playable) } label: {
-                            Label("Add to queue", systemImage: "text.append")
+                            Label(L("Add to queue"), systemImage: "text.append")
                         }
                         if connectivity.isOnline {
                             Divider()
                             Button { newName = playlist.name; renaming = true } label: {
-                                Label("Rename", systemImage: "pencil")
+                                Label(L("Rename"), systemImage: "pencil")
                             }
                             Button(role: .destructive) { confirmDelete = true } label: {
-                                Label("Delete playlist", systemImage: "trash")
+                                Label(L("Delete playlist"), systemImage: "trash")
                             }
                         }
                     } label: {
@@ -387,28 +387,28 @@ struct PlaylistDetailView: View {
                     }
                 }
             }
-            .alert("Rename playlist", isPresented: $renaming) {
-                TextField("Name", text: $newName)
-                Button("Save") {
+            .alert(L("Rename playlist"), isPresented: $renaming) {
+                TextField(L("Name"), text: $newName)
+                Button(L("Save")) {
                     let name = newName
                     Task { await playlists.rename(playlist.id, to: name) }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(L("Cancel"), role: .cancel) {}
             }
             .confirmationDialog("Delete \u{201C}\(playlist.name)\u{201D}?", isPresented: $confirmDelete,
                                 titleVisibility: .visible) {
-                Button("Delete playlist", role: .destructive) {
+                Button(L("Delete playlist"), role: .destructive) {
                     Task {
                         await playlists.delete(playlist.id)
                         dismiss()
                     }
                 }
             } message: {
-                Text("The tracks stay in the library.")
+                Text(L("The tracks stay in the library."))
             }
             .withMiniPlayer()
         } else {
-            ContentUnavailableView("Playlist not found", systemImage: "music.note.list")
+            ContentUnavailableView(L("Playlist not found"), systemImage: "music.note.list")
         }
     }
 }
@@ -426,7 +426,7 @@ struct AddToPlaylistMenu: View {
                     Button(p.name) { Task { await playlists.add(tracks, to: p.id) } }
                 }
             } label: {
-                Label("Add to playlist", systemImage: "text.badge.plus")
+                Label(L("Add to playlist"), systemImage: "text.badge.plus")
             }
         }
     }
@@ -453,14 +453,14 @@ struct SimilarView: View {
                 list(seed, found)
             } else if failed || library.track(trackID) == nil {
                 ContentUnavailableView {
-                    Label("Couldn't look for similar tracks", systemImage: "sparkles")
+                    Label(L("Couldn't look for similar tracks"), systemImage: "sparkles")
                 } actions: {
                     if library.track(trackID) != nil {
-                        Button("Try again") { Task { await load() } }
+                        Button(L("Try again")) { Task { await load() } }
                     }
                 }
             } else {
-                ProgressView("Looking through the library…")
+                ProgressView(L("Looking through the library…"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -472,7 +472,7 @@ struct SimilarView: View {
     private func load() async {
         failed = false
         if elsewhere.isEmpty, let seed = library.track(trackID) {
-            let artist = seed.displayAlbumArtist.caseInsensitiveCompare("Various Artists") == .orderedSame
+            let artist = seed.displayAlbumArtist.caseInsensitiveCompare(L("Various Artists")) == .orderedSame
                 ? seed.artist : seed.displayAlbumArtist
             Task { elsewhere = (try? await APIClient.shared.similarElsewhere(artist: artist)) ?? [] }
         }
@@ -488,7 +488,7 @@ struct SimilarView: View {
     private func list(_ seed: Track, _ found: [Track]) -> some View {
         let tracks = [seed] + found
         let playable = tracks.filter { player.canPlay($0) }
-        let name = "Like \(seed.displayTitle)"
+        let name = L("Like {0}", seed.displayTitle)
         List {
             Group {
                 VStack(spacing: 10) {
@@ -498,20 +498,20 @@ struct SimilarView: View {
                         Button {
                             player.playSimilar(to: seed, found)
                         } label: {
-                            Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                            Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(GrailButtonStyle(prominent: true))
                         Button {
                             player.playShuffled(tracks)
                         } label: {
-                            Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                            Label(L("Shuffle"), systemImage: "shuffle").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(GrailButtonStyle(prominent: false))
                     }
                     .disabled(playable.isEmpty)
                     .padding(.top, 4)
                     if found.isEmpty {
-                        Text("Nothing like it in the library yet")
+                        Text(L("Nothing like it in the library yet"))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                 }
@@ -525,15 +525,15 @@ struct SimilarView: View {
                                 player.play(playable, startAt: i, whole: true)
                             } else {
                                 player.message = track.isPlayableOnDevice
-                                    ? "Not saved on this phone — connect to the server to stream it"
-                                    : "\(track.format) can't play on iPhone yet"
+                                    ? L("Not saved on this phone — connect to the server to stream it")
+                                    : L("{0} can't play on iPhone yet", track.format)
                             }
                         }
                 }
 
                 let outside = elsewhere.filter { libraryMatch(library, title: $0.title, artist: $0.artist) == nil }
                 if !outside.isEmpty {
-                    Text("Not in your library").font(.headline)
+                    Text(L("Not in your library")).font(.headline)
                         .padding(.top, 12)
                         .listRowSeparator(.hidden)
                     ForEach(outside) { CatalogTrackRow(track: $0) }
@@ -553,11 +553,11 @@ struct SimilarView: View {
                                 }
                             }
                         } label: {
-                            Label("Save as playlist", systemImage: "music.note.list")
+                            Label(L("Save as playlist"), systemImage: "music.note.list")
                         }
                     }
                     Button { player.enqueue(playable) } label: {
-                        Label("Add to queue", systemImage: "text.append")
+                        Label(L("Add to queue"), systemImage: "text.append")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")

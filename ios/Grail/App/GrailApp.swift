@@ -6,10 +6,14 @@ import UIKit
 struct GrailApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
+    @ObservedObject private var i18n = I18n.shared
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                // A new language (Settings) draws every screen again in it.
+                .id(i18n.lang)
+                .environment(\.locale, Locale(identifier: i18n.lang))
                 .environmentObject(model.connectivity)
                 .environmentObject(model.library)
                 .environmentObject(model.downloads)
@@ -129,7 +133,7 @@ final class AppModel: ObservableObject {
                         try? await Task.sleep(nanoseconds: 45_000_000_000)
                         if connectivity?.isOnline == true { return }
                     }
-                    player?.endRemote(reason: "Lost the server — the speaker keeps playing")
+                    player?.endRemote(reason: L("Lost the server — the speaker keeps playing"))
                 }
             }
             .store(in: &subscriptions)

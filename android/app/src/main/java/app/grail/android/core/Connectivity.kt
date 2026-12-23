@@ -108,12 +108,12 @@ class Connectivity(context: Context, private val api: Api, private val settings:
      */
     private suspend fun checkServer() {
         _serverNote.value = if (!api.health()) {
-            "Your server is older than this app: some things won't work. Update your server."
+            tr("Your server is older than this app: some things won't work. Update your server.")
         } else {
             val info = runCatching { api.serverInfo() }.getOrNull()
             val missing = REQUIRED_FEATURES - (info?.features ?: REQUIRED_FEATURES)
             if (info != null && info.features.isNotEmpty() && missing.isNotEmpty())
-                "Your server doesn't support ${missing.joinToString()} yet. Update your server."
+                tr("Your server doesn't support {0} yet. Update your server.", missing.joinToString())
             else null
         }
     }

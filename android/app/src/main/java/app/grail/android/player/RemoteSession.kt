@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import okhttp3.Request
+import app.grail.android.core.tr
 
 /**
  * The phone as a remote for a speaker that plays this person's player
@@ -82,7 +83,7 @@ class RemoteSession(
         lastRev = snap.rev
         if (speakerDeviceId != null && snap.activeDeviceId != speakerDeviceId) {
             stop()
-            onEnded("${speaker.name} stopped playing for you")
+            onEnded(tr("{0} stopped playing for you", speaker.name))
             return
         }
         snapshotAt = System.currentTimeMillis()

@@ -1,0 +1,150 @@
+{
+ "Added {0} tracks": {
+  "one": "Added {0} track",
+  "other": "Added {0} tracks"
+ },
+ "Added {0} tracks to queue": {
+  "one": "Added {0} track to queue",
+  "other": "Added {0} tracks to queue"
+ },
+ "Added {0} tracks to the queue": {
+  "one": "Added {0} track to the queue",
+  "other": "Added {0} tracks to the queue"
+ },
+ "Added {0} tracks to {1}": {
+  "one": "Added {0} track to {1}",
+  "other": "Added {0} tracks to {1}"
+ },
+ "Album has {0} tracks ({1}) — closest copies first": {
+  "one": "Album has {0} track ({1}) — closest copies first",
+  "other": "Album has {0} tracks ({1}) — closest copies first"
+ },
+ "Delete {0} tracks": {
+  "one": "Delete {0} track",
+  "other": "Delete {0} tracks"
+ },
+ "Delete {0} tracks for good": {
+  "one": "Delete {0} track for good",
+  "other": "Delete {0} tracks for good"
+ },
+ "Delete {0} tracks for good?": {
+  "one": "Delete {0} track for good?",
+  "other": "Delete {0} tracks for good?"
+ },
+ "Delete {0} tracks from the server for good? Files are removed from disk.": {
+  "one": "Delete {0} track from the server for good? Files are removed from disk.",
+  "other": "Delete {0} tracks from the server for good? Files are removed from disk."
+ },
+ "Delete {0} tracks from the server?": {
+  "one": "Delete {0} track from the server?",
+  "other": "Delete {0} tracks from the server?"
+ },
+ "Delete {0} tracks from the server…": {
+  "one": "Delete {0} track from the server…",
+  "other": "Delete {0} tracks from the server…"
+ },
+ "Deleted {0} tracks": {
+  "one": "Deleted {0} track",
+  "other": "Deleted {0} tracks"
+ },
+ "Downloading {0} tracks from {1}": {
+  "one": "Downloading {0} track from {1}",
+  "other": "Downloading {0} tracks from {1}"
+ },
+ "Playlist · {0} tracks": {
+  "one": "Playlist · {0} track",
+  "other": "Playlist · {0} tracks"
+ },
+ "Remove all {0} saved tracks from this phone?": {
+  "one": "Remove the {0} saved track from this phone?",
+  "other": "Remove all {0} saved tracks from this phone?"
+ },
+ "Removed {0} tracks, freed {1}": {
+  "one": "Removed {0} track, freed {1}",
+  "other": "Removed {0} tracks, freed {1}"
+ },
+ "Saved {0} tracks offline ({1} MB)": {
+  "one": "Saved {0} track offline ({1} MB)",
+  "other": "Saved {0} tracks offline ({1} MB)"
+ },
+ "Saving {0} tracks on this phone": {
+  "one": "Saving {0} track on this phone",
+  "other": "Saving {0} tracks on this phone"
+ },
+ "Search {0} albums": {
+  "one": "Search {0} album",
+  "other": "Search {0} albums"
+ },
+ "Search {0} tracks": {
+  "one": "Search {0} track",
+  "other": "Search {0} tracks"
+ },
+ "Sent {0} files": {
+  "one": "Sent {0} file",
+  "other": "Sent {0} files"
+ },
+ "{0} TRACKS · {1} MIN": {
+  "one": "{0} TRACK · {1} MIN",
+  "other": "{0} TRACKS · {1} MIN"
+ },
+ "{0} albums": {
+  "one": "{0} album",
+  "other": "{0} albums"
+ },
+ "{0} copies found, choose one": {
+  "one": "{0} copy found, choose one",
+  "other": "{0} copies found, choose one"
+ },
+ "{0} files arriving…": {
+  "one": "{0} file arriving…",
+  "other": "{0} files arriving…"
+ },
+ "{0} files queued": {
+  "one": "{0} file queued",
+  "other": "{0} files queued"
+ },
+ "{0} files shared": {
+  "one": "{0} file shared",
+  "other": "{0} files shared"
+ },
+ "{0} similar tracks next": {
+  "one": "{0} similar track next",
+  "other": "{0} similar tracks next"
+ },
+ "{0} tracks": {
+  "one": "{0} track",
+  "other": "{0} tracks"
+ },
+ "{0} tracks added to queue": {
+  "one": "{0} track added to queue",
+  "other": "{0} tracks added to queue"
+ },
+ "{0} tracks in your library": {
+  "one": "{0} track in your library",
+  "other": "{0} tracks in your library"
+ },
+ "{0} tracks play next in the jam": {
+  "one": "{0} track plays next in the jam",
+  "other": "{0} tracks play next in the jam"
+ },
+ "{0} tracks saved": {
+  "one": "{0} track saved",
+  "other": "{0} tracks saved"
+ },
+ "{0} tracks · {1}": {
+  "one": "{0} track · {1}",
+  "other": "{0} tracks · {1}"
+ },
+ "{0} tracks · {1} albums": {
+  "one": "{0} track · {1} albums",
+  "other": "{0} tracks · {1} albums"
+ },
+ "{0} tracks · {1}★": {
+  "one": "{0} track · {1}★",
+  "other": "{0} tracks · {1}★"
+ },
+ "— {0} tracks": {
+  "one": "— {0} track",
+  "other": "— {0} tracks"
+ }
+}

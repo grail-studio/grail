@@ -46,10 +46,10 @@ class Uploads(private val context: Context, private val api: Api, private val sc
     ) {
         val label: String
             get() = when (status) {
-                "added" -> "Added"
-                "duplicate" -> "Already had"
-                "blocked" -> "Not added"
-                else -> "Failed"
+                "added" -> tr("Added")
+                "duplicate" -> tr("Already had")
+                "blocked" -> tr("Not added")
+                else -> tr("Failed")
             }
         val name: String
             get() = if (!title.isNullOrEmpty()) listOfNotNull(artist?.takeIf { it.isNotEmpty() }, title).joinToString(" — ")
@@ -92,7 +92,7 @@ class Uploads(private val context: Context, private val api: Api, private val sc
 
     private fun send(collect: () -> List<Item>) {
         if (_progress.value.sending) {
-            _progress.value = _progress.value.copy(message = "Still sending the last batch.")
+            _progress.value = _progress.value.copy(message = tr("Still sending the last batch."))
             return
         }
         _progress.value = Progress(sending = true)
@@ -101,7 +101,7 @@ class Uploads(private val context: Context, private val api: Api, private val sc
                 .filter { it.path.substringAfterLast('.').lowercase(Locale.ROOT) in AUDIO }
                 .sortedBy { it.path.lowercase(Locale.ROOT) }
             if (items.isEmpty()) {
-                _progress.value = Progress(message = "No music files there.")
+                _progress.value = Progress(message = tr("No music files there."))
                 return@launch
             }
             var p = Progress(sending = true, total = items.size, bytesTotal = items.sumOf { it.size })
@@ -113,7 +113,7 @@ class Uploads(private val context: Context, private val api: Api, private val sc
                     upload(item, batch) { sent -> _progress.value = p.copy(bytesSent = before + sent) }
                     p = p.copy(done = p.done + 1)
                 } catch (e: ApiException.MissingEndpoint) {
-                    _progress.value = Progress(message = "This server can't take music yet: it needs updating.")
+                    _progress.value = Progress(message = tr("This server can't take music yet: it needs updating."))
                     return@launch
                 } catch (e: Exception) {
                     p = p.copy(failed = p.failed + 1, message = e.message)
@@ -124,8 +124,8 @@ class Uploads(private val context: Context, private val api: Api, private val sc
             }
             _progress.value = p.copy(
                 sending = false,
-                message = "Sent ${p.done} file${if (p.done == 1) "" else "s"}" +
-                    (if (p.failed > 0) ", ${p.failed} failed" else "") + ". Grail is filing them now.",
+                message = tr("Sent {0} files", p.done) +
+                    (if (p.failed > 0) tr(", {0} failed", p.failed) else "") + ". Grail is filing them now.",
             )
             runCatching { api.raw("/api/inbox/scan", "POST") }
             follow()
@@ -161,7 +161,7 @@ class Uploads(private val context: Context, private val api: Api, private val sc
             when {
                 resp.code == 401 -> throw ApiException.NotSignedIn
                 resp.code == 404 && !text.trimStart().startsWith("{") -> throw ApiException.MissingEndpoint("/api/inbox/upload")
-                !resp.isSuccessful -> throw ApiException.Http(resp.code, errorOf(text) ?: "Server error ${resp.code}")
+                !resp.isSuccessful -> throw ApiException.Http(resp.code, errorOf(text) ?: tr("Server error {0}", resp.code))
             }
         }
     }
@@ -189,7 +189,7 @@ class Uploads(private val context: Context, private val api: Api, private val sc
     private fun folderItems(tree: Uri): List<Item> {
         val out = mutableListOf<Item>()
         val rootId = DocumentsContract.getTreeDocumentId(tree)
-        val top = displayName(tree, rootId) ?: "Music"
+        val top = displayName(tree, rootId) ?: tr("Music")
         fun walk(docId: String, prefix: String, depth: Int) {
             if (depth > 6) return
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)

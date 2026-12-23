@@ -156,7 +156,7 @@ struct SettingsButton: View {
     var body: some View {
         Button { router.showSettings = true } label: { Image(systemName: "gearshape").grailChip() }
             .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
+            .accessibilityLabel(L("Settings"))
     }
 }
 
@@ -184,7 +184,7 @@ struct DownloadsButton: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(getter.waiting > 0 ? "Downloads, \(getter.waiting) searches ready" : "Downloads")
+        .accessibilityLabel(getter.waiting > 0 ? L("Downloads, {0} searches ready", getter.waiting) : L("Downloads"))
     }
 }
 
@@ -276,7 +276,7 @@ struct GoToArtists: View {
     let credit: String
     var title: String = ""
     var albumArtist: String = ""
-    var label = "Go to artist"
+    var label = L("Go to artist")
     @EnvironmentObject private var router: Router
     @EnvironmentObject private var library: LibraryStore
 
@@ -289,7 +289,7 @@ struct GoToArtists: View {
             Menu {
                 ForEach(names, id: \.self) { n in Button(n) { open(n) } }
             } label: {
-                Label("Go to artists", systemImage: "music.mic")
+                Label(L("Go to artists"), systemImage: "music.mic")
             }
         }
     }

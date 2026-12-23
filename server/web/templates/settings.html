@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Settings — Grail{% endblock %}
+{% block title %}{{ _("Settings — Grail") }}{% endblock %}
 
 {% block content %}
 <style>
@@ -22,62 +22,61 @@
 </style>
 
 <div class="admin-page">
-  <h1>Settings</h1>
+  <h1>{{ _("Settings") }}</h1>
 
   <div class="admin-section" id="up-section">
-    <h2>Updates</h2>
-    <div class="st-status" id="up-status">Checking…</div>
+    <h2>{{ _("Updates") }}</h2>
+    <div class="st-status" id="up-status">{{ _("Checking…") }}</div>
     <div class="st-help" id="up-manual" style="display:none"></div>
     <label class="st-env" id="up-auto-row" style="display:none;gap:8px;align-items:center;margin-top:6px">
-      <input type="checkbox" id="up-auto" onchange="upAuto(this)"> Update by itself, at night (between 4 and 5)</label>
+      <input type="checkbox" id="up-auto" onchange="upAuto(this)"> {{ _("Update by itself, at night (between 4 and 5)") }}</label>
     <div class="st-actions"><span class="st-msg" id="up-msg"></span>
-      <a class="btn btn-ghost btn-sm" id="up-notes" target="_blank" rel="noopener" style="display:none">What's new</a>
-      <button class="btn btn-ghost btn-sm" type="button" onclick="upLoad(true)">Check now</button>
-      <button class="btn btn-primary btn-sm" type="button" id="up-btn" onclick="upNow()" style="display:none">Update now</button></div>
+      <a class="btn btn-ghost btn-sm" id="up-notes" target="_blank" rel="noopener" style="display:none">{{ _("What's new") }}</a>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="upLoad(true)">{{ _("Check now") }}</button>
+      <button class="btn btn-primary btn-sm" type="button" id="up-btn" onclick="upNow()" style="display:none">{{ _("Update now") }}</button></div>
   </div>
 
   <div class="admin-section">
     <h2>Soulseek</h2>
     <div class="st-status" id="sl-status">…</div>
     <form onsubmit="return slSave(event)">
-      <div class="st-row"><label for="sl-user">Username</label>
+      <div class="st-row"><label for="sl-user">{{ _("Username") }}</label>
         <input type="text" id="sl-user" autocomplete="off" autocapitalize="none">
-        <div class="st-help">Your Soulseek account. A name nobody has yet creates a new account on first login.</div></div>
-      <div class="st-row"><label for="sl-pass">Password</label>
+        <div class="st-help">{{ _("Your Soulseek account. A name nobody has yet creates a new account on first login.") }}</div></div>
+      <div class="st-row"><label for="sl-pass">{{ _("Password") }}</label>
         <input type="password" id="sl-pass" autocomplete="new-password" placeholder="">
       </div>
       <div class="st-actions"><span class="st-msg" id="sl-msg"></span>
-        <button class="btn btn-ghost btn-sm" type="button" id="sl-new" onclick="slNew()">Create a new account</button>
-        <button class="btn btn-primary btn-sm" type="submit" id="sl-btn">Save and connect</button></div>
+        <button class="btn btn-ghost btn-sm" type="button" id="sl-new" onclick="slNew()">{{ _("Create a new account") }}</button>
+        <button class="btn btn-primary btn-sm" type="submit" id="sl-btn">{{ _("Save and connect") }}</button></div>
     </form>
   </div>
 
   <form id="st-form" onsubmit="return stSave(event)"></form>
 
   <div class="admin-section">
-    <h2>Library</h2>
-    <p style="color:var(--text-muted);font-size:13px">Music copied into the library folder by hand is added on a scan.
-      Files already in the library are left alone; nothing is moved or renamed.</p>
+    <h2>{{ _("Library") }}</h2>
+    <p style="color:var(--text-muted);font-size:13px">{{ _("Music copied into the library folder by hand is added on a scan. Files already in the library are left alone; nothing is moved or renamed.") }}</p>
     <div class="st-actions"><span class="st-msg" id="scan-msg"></span>
-      <a class="btn btn-sm" href="/inbox">Add music…</a>
-      <button class="btn btn-sm" type="button" onclick="scanLibrary()">Scan music folder</button></div>
+      <a class="btn btn-sm" href="/inbox">{{ _("Add music…") }}</a>
+      <button class="btn btn-sm" type="button" onclick="scanLibrary()">{{ _("Scan music folder") }}</button></div>
   </div>
 
   <div class="admin-section">
-    <h2>Settings file</h2>
-    <p style="color:var(--text-muted);font-size:13px">Everything above is kept in <code id="st-file"></code>.
+    <h2>{{ _("Settings file") }}</h2>
+    <p style="color:var(--text-muted);font-size:13px">{{ _("Everything above is kept in") }} <code id="st-file"></code>.
       It can be edited here or by hand on the server; an environment variable of the same setting wins over the file.</p>
     <textarea class="st-raw" id="st-raw" spellcheck="false"></textarea>
     <div class="st-actions"><span class="st-msg" id="raw-msg"></span>
-      <button class="btn btn-sm" type="button" onclick="rawSave()">Save file</button></div>
+      <button class="btn btn-sm" type="button" onclick="rawSave()">{{ _("Save file") }}</button></div>
   </div>
 
   <div class="admin-section">
-    <h2>About</h2>
+    <h2>{{ _("About") }}</h2>
     <div class="st-actions" style="justify-content:flex-start;margin-top:4px">
-      <button class="btn btn-ghost btn-sm" type="button" onclick="openAbout()">About Grail</button>
-      <a class="btn btn-ghost btn-sm" href="https://buymeacoffee.com/grailstudio" target="_blank" rel="noopener">Buy me a coffee</a>
-      <button class="btn btn-ghost btn-sm" type="button" onclick="toggleUserMenu(event)">Account, theme, this device…</button>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="openAbout()">{{ _("About Grail") }}</button>
+      <a class="btn btn-ghost btn-sm" href="https://buymeacoffee.com/grailstudio" target="_blank" rel="noopener">{{ _("Buy me a coffee") }}</a>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="toggleUserMenu(event)">{{ _("Account, theme, this device…") }}</button>
     </div>
   </div>
 </div>
@@ -105,19 +104,19 @@ function stRender(d) {
   const sl = d.soulseek || {};
   const byKey = Object.fromEntries(d.settings.map(s => [s.key, s]));
   const st = document.getElementById('sl-status');
-  if (!sl.reachable) { st.textContent = '✕ slskd is not reachable. ' + (sl.error || ''); st.className = 'st-status err'; }
-  else if (sl.logged_in) { st.textContent = '✓ Connected as ' + sl.username; st.className = 'st-status ok'; }
-  else if (sl.connecting) { st.textContent = 'Connecting…'; st.className = 'st-status'; }
-  else { st.textContent = sl.error || 'Not connected'; st.className = 'st-status err'; }
+  if (!sl.reachable) { st.textContent = tr('✕ slskd is not reachable. ') + (sl.error || ''); st.className = 'st-status err'; }
+  else if (sl.logged_in) { st.textContent = tr('✓ Connected as ') + sl.username; st.className = 'st-status ok'; }
+  else if (sl.connecting) { st.textContent = tr('Connecting…'); st.className = 'st-status'; }
+  else { st.textContent = sl.error || tr('Not connected'); st.className = 'st-status err'; }
   const u = byKey.soulseek_username, p = byKey.soulseek_password;
   document.getElementById('sl-user').value = u.value || sl.username || '';
-  document.getElementById('sl-pass').placeholder = p.is_set ? '•••••• (saved; leave empty to keep)' : '';
+  document.getElementById('sl-pass').placeholder = p.is_set ? tr('•••••• (saved; leave empty to keep)') : '';
   const envLocked = u.from_env;
   document.getElementById('sl-user').disabled = envLocked;
   document.getElementById('sl-pass').disabled = envLocked;
   document.getElementById('sl-btn').disabled = envLocked;
   document.getElementById('sl-new').disabled = envLocked;
-  if (envLocked) stMsg('sl-msg', 'Set by the environment (' + u.env + ')');
+  if (envLocked) stMsg('sl-msg', tr('Set by the environment (') + u.env + ')');
 
   // Other groups
   const form = document.getElementById('st-form');
@@ -134,16 +133,16 @@ function stRender(d) {
               `<option ${c === s.value ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
         else input = `<input type="${s.secret ? 'password' : 'text'}" data-k="${s.key}" autocomplete="off"
               value="${s.secret ? '' : esc(s.value)}" ${dis}
-              placeholder="${s.secret && s.is_set ? '•••••• (saved; leave empty to keep)' : ''}">`;
+              placeholder="${s.secret && s.is_set ? tr('•••••• (saved; leave empty to keep)') : ''}">`;
         const clear = s.secret && s.is_set && !s.from_env
           ? ` <a href="#" onclick="return stClear('${s.key}')" style="font-size:12px">remove</a>` : '';
-        const env = s.from_env ? `<div class="st-help">Set by the environment (${esc(s.env)})</div>` : '';
+        const env = s.from_env ? `<div class="st-help">${tr('Set by the environment ({0})', esc(s.env))}</div>` : '';
         return `<div class="st-row"><label>${esc(s.label)}${clear}</label>${input}
                   ${s.help ? `<div class="st-help">${esc(s.help)}</div>` : ''}${env}</div>`;
       }).join('')}
     </div>`).join('') + `
     <div class="st-actions" style="margin:-8px 0 20px"><span class="st-msg" id="st-msg"></span>
-      <button class="btn btn-primary btn-sm" type="submit">Save settings</button></div>`;
+      <button class="btn btn-primary btn-sm" type="submit">${tr('Save settings')}</button></div>`;
 
   document.getElementById('st-file').textContent = d.file;
   document.getElementById('st-raw').value = d.raw || '# (empty: every setting is at its default)\n';
@@ -154,30 +153,30 @@ function stRender(d) {
 // ── Updates (updates.py) ──
 async function upLoad(fresh) {
   const st = document.getElementById('up-status');
-  if (fresh) st.textContent = 'Checking…';
+  if (fresh) st.textContent = tr('Checking…');
   const {ok, d} = await stApi('GET', '/api/admin/update' + (fresh ? '?fresh=1' : ''));
-  if (!ok) { st.textContent = d.error || 'Could not check for updates'; return; }
+  if (!ok) { st.textContent = d.error || tr('Could not check for updates'); return; }
   const btn = document.getElementById('up-btn');
   const notes = document.getElementById('up-notes');
   const manual = document.getElementById('up-manual');
-  const ver = d.version === 'dev' ? 'built from source' : d.version === 'unknown' ? 'an older version' : esc(d.version);
+  const ver = d.version === 'dev' ? tr('built from source') : d.version === 'unknown' ? tr('an older version') : esc(d.version);
   if (d.updating) {
-    st.innerHTML = `Updating to ${esc(d.latest || 'the new version')}… the server is back in a minute or two.`;
+    st.innerHTML = `${tr('Updating to {0}… the server is back in a minute or two.', esc(d.latest || tr('the new version')))}`;
     btn.style.display = 'none';
     upWait();
   } else if (d.available) {
     st.className = 'st-status ok';
-    st.innerHTML = `<b>${esc(d.latest || 'A new version')}</b> is out (this server runs ${ver}).`;
+    st.innerHTML = `<b>${esc(d.latest || tr('A new version'))}</b> ${tr('is out (this server runs {0}).', ver)}`;
     btn.style.display = d.can_update ? '' : 'none';
   } else {
     st.className = 'st-status';
-    st.innerHTML = `Up to date: ${ver}` + (d.latest && d.latest !== d.version ? ` · newest release ${esc(d.latest)}` : '');
+    st.innerHTML = `${tr('Up to date: {0}', ver)}` + (d.latest && d.latest !== d.version ? ` ${tr('· newest release {0}', esc(d.latest))}` : '');
     btn.style.display = 'none';
   }
   if (d.release_url) { notes.href = d.release_url; notes.style.display = ''; }
   manual.style.display = d.can_update ? 'none' : '';
-  manual.innerHTML = `To update, in Grail's folder on the server: <code>${esc(d.manual)}</code>` +
-    (d.version !== 'dev' ? ' — or run the installer again once, and from then on this page updates it.' : '');
+  manual.innerHTML = `${tr('To update, in Grail\'s folder on the server:')} <code>${esc(d.manual)}</code>` +
+    (d.version !== 'dev' ? tr(' — or run the installer again once, and from then on this page updates it.') : '');
   const autoRow = document.getElementById('up-auto-row');
   autoRow.style.display = d.can_update ? 'flex' : 'none';
   document.getElementById('up-auto').checked = !!d.auto;
@@ -185,17 +184,17 @@ async function upLoad(fresh) {
 
 async function upAuto(box) {
   const {ok, d} = await stApi('PUT', '/api/settings', {values: {auto_update: box.checked ? 'true' : 'false'}});
-  if (!ok) { box.checked = !box.checked; stMsg('up-msg', d.error || 'Not saved', 'err'); return; }
-  stMsg('up-msg', box.checked ? 'Will update by itself' : 'Saved', 'ok');
+  if (!ok) { box.checked = !box.checked; stMsg('up-msg', d.error || tr('Not saved'), 'err'); return; }
+  stMsg('up-msg', box.checked ? tr('Will update by itself') : tr('Saved'), 'ok');
 }
 
 async function upNow() {
-  if (!confirm('Update Grail now? It restarts: music stops for a minute or two.')) return;
+  if (!confirm(tr('Update Grail now? It restarts: music stops for a minute or two.'))) return;
   const btn = document.getElementById('up-btn');
   btn.disabled = true;
   const {ok, d} = await stApi('POST', '/api/admin/update');
-  if (!ok) { btn.disabled = false; stMsg('up-msg', d.error || 'Could not start the update', 'err'); return; }
-  document.getElementById('up-status').textContent = 'Updating… the server is back in a minute or two.';
+  if (!ok) { btn.disabled = false; stMsg('up-msg', d.error || tr('Could not start the update'), 'err'); return; }
+  document.getElementById('up-status').textContent = tr('Updating… the server is back in a minute or two.');
   btn.style.display = 'none';
   upWait();
 }
@@ -215,7 +214,7 @@ async function upWait() {
     else if (wentAway) { location.reload(); return; }
   }
   _upWaiting = false;
-  stMsg('up-msg', 'The update is taking long: check the server', 'err');
+  stMsg('up-msg', tr('The update is taking long: check the server'), 'err');
 }
 
 async function stLoad() {
@@ -231,15 +230,15 @@ async function stSave(e) {
     values[i.dataset.k] = i.type === 'checkbox' ? (i.checked ? 'true' : 'false') : i.value.trim();
   });
   const {ok, d} = await stApi('PUT', '/api/settings', {values});
-  if (!ok) return stMsg('st-msg', d.error || 'Not saved', 'err'), false;
+  if (!ok) return stMsg('st-msg', d.error || tr('Not saved'), 'err'), false;
   stRender(d);
-  stMsg('st-msg', 'Saved', 'ok');
+  stMsg('st-msg', tr('Saved'), 'ok');
   return false;
 }
 
 async function stClear(key) {
   const {ok, d} = await stApi('PUT', '/api/settings', {values: {}, clear: [key]});
-  if (ok) { stRender(d); stMsg('st-msg', 'Removed', 'ok'); }
+  if (ok) { stRender(d); stMsg('st-msg', tr('Removed'), 'ok'); }
   return false;
 }
 
@@ -247,46 +246,46 @@ async function slSave(e) {
   e.preventDefault();
   const btn = document.getElementById('sl-btn');
   btn.disabled = true;
-  stMsg('sl-msg', 'Connecting to Soulseek…');
+  stMsg('sl-msg', tr('Connecting to Soulseek…'));
   const {ok, d} = await stApi('POST', '/api/settings/soulseek', {
     username: document.getElementById('sl-user').value.trim(),
     password: document.getElementById('sl-pass').value});
   btn.disabled = false;
-  if (!ok) { stMsg('sl-msg', d.error || 'Could not connect', 'err'); return false; }
+  if (!ok) { stMsg('sl-msg', d.error || tr('Could not connect'), 'err'); return false; }
   document.getElementById('sl-pass').value = '';
-  stMsg('sl-msg', '✓ Connected', 'ok');
+  stMsg('sl-msg', tr('✓ Connected'), 'ok');
   stLoad();
   return false;
 }
 
 async function slNew() {
-  if (!confirm('Make a new Soulseek account for this server and switch to it? The current login is replaced.')) return;
+  if (!confirm(tr('Make a new Soulseek account for this server and switch to it? The current login is replaced.'))) return;
   const btn = document.getElementById('sl-new');
   btn.disabled = true;
-  stMsg('sl-msg', 'Creating a Soulseek account…');
+  stMsg('sl-msg', tr('Creating a Soulseek account…'));
   const {ok, d} = await stApi('POST', '/api/settings/soulseek/new');
   btn.disabled = false;
-  if (!ok) return stMsg('sl-msg', d.error || 'Could not create an account', 'err');
-  stMsg('sl-msg', '✓ Created: ' + d.username + ' / ' + d.password + ' (note the password down)', 'ok');
+  if (!ok) return stMsg('sl-msg', d.error || tr('Could not create an account'), 'err');
+  stMsg('sl-msg', tr('✓ Created: ') + d.username + ' / ' + d.password + tr(' (note the password down)'), 'ok');
   stLoad();
 }
 
 async function rawSave() {
   const {ok, d} = await stApi('PUT', '/api/settings/raw', {text: document.getElementById('st-raw').value});
-  if (!ok) return stMsg('raw-msg', d.error || 'Not saved', 'err');
+  if (!ok) return stMsg('raw-msg', d.error || tr('Not saved'), 'err');
   stRender(d);
-  stMsg('raw-msg', 'Saved', 'ok');
+  stMsg('raw-msg', tr('Saved'), 'ok');
 }
 
 async function scanLibrary() {
-  stMsg('scan-msg', 'Scanning…');
+  stMsg('scan-msg', tr('Scanning…'));
   await stApi('POST', '/api/library/scan');
   for (let i = 0; i < 600; i++) {
     await new Promise(r => setTimeout(r, 2000));
     const {d} = await stApi('GET', '/api/library/scan');
     if (!d.running) {
-      return stMsg('scan-msg', d.added == null ? 'Scan failed (see the server log)'
-                                               : d.added ? `Added ${d.added} tracks` : 'Nothing new', d.added == null ? 'err' : 'ok');
+      return stMsg('scan-msg', d.added == null ? tr('Scan failed (see the server log)')
+                                               : d.added ? `${tr('Added {0} tracks', d.added)}` : tr('Nothing new'), d.added == null ? 'err' : 'ok');
     }
   }
 }

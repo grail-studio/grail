@@ -78,7 +78,7 @@ app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0  # disable static file caching
 def _inject_version():
     try:
         import os
-        js_files = ("app.js", "recommendations.js", "library.js", "style.css", "artist-links.js", "lyrics.js")
+        js_files = ("i18n.js", "app.js", "recommendations.js", "library.js", "style.css", "artist-links.js", "lyrics.js")
         mtime = max(
             int(os.path.getmtime(os.path.join(app.static_folder, f)))
             for f in js_files
@@ -86,6 +86,29 @@ def _inject_version():
     except OSError:
         mtime = 0
     return {"app_version": mtime}
+
+import i18n
+
+
+@app.context_processor
+def _inject_lang():
+    return {"lang": i18n.request_lang(), "languages": i18n.languages(),
+            "i18n_v": i18n.catalog_version()}
+
+
+app.jinja_env.globals["_"] = i18n.tr
+
+
+@app.route("/i18n/<code>.js")
+def i18n_words(code):
+    """The words of one language for the web's scripts (see static/i18n.js)."""
+    code = code if code in i18n.codes() else i18n.DEFAULT
+    body = ("window.GRAIL_LANG=" + json.dumps(code) + ";window.GRAIL_WORDS="
+            + json.dumps(i18n.catalog(code), ensure_ascii=False) + ";")
+    resp = app.response_class(body, mimetype="application/javascript")
+    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return resp
+
 
 @app.template_filter("from_json")
 def _from_json_filter(s: str) -> list:
@@ -259,7 +282,7 @@ def _beets() -> BeetsLibrary:
 # ── Error helper ──────────────────────────────────────────────────────────────
 
 def _err(message: str, code: int = 400) -> tuple[Response, int]:
-    return jsonify({"error": message}), code
+    return jsonify({"error": i18n.tr_any(message)}), code
 
 
 def _search_sources() -> list[str]:
@@ -299,7 +322,7 @@ def _listenbrainz():
 
 
 _PUBLIC_PATHS = ("/login", "/api/auth/login", "/api/auth/setup", "/api/auth/status",
-                 "/sw.js", "/static/", "/favicon.ico",
+                 "/sw.js", "/static/", "/favicon.ico", "/i18n/",
                  # Protocol v2: "is the server there?" with no database work, and
                  # a new speaker asking to be linked (an admin still has to add it).
                  "/api/health", "/api/speakers/pair",
@@ -1972,7 +1995,20 @@ def api_discover_home():
     feed = dict(feed)
     feed["playlists"] = [{"id": p["id"], "name": p["name"], "count": p["songCount"]}
                          for p in list_playlists(uid) if p["songCount"]]
+    feed["sections"] = [_localized_section(sec) for sec in feed.get("sections") or []]
     return jsonify(feed)
+
+
+def _localized_section(sec: dict) -> dict:
+    """A Discover section in the reader's language: its title, subtitle and
+    each pick's reason (the tracks' own names stay as they are)."""
+    sec = dict(sec)
+    for k in ("title", "subtitle"):
+        sec[k] = i18n.tr_any(sec.get(k))
+    if any(isinstance(it, dict) and it.get("reason") for it in sec.get("items") or []):
+        sec["items"] = [dict(it, reason=i18n.tr_any(it["reason"])) if isinstance(it, dict) and it.get("reason") else it
+                        for it in sec["items"]]
+    return sec
 
 
 @app.route("/api/discover/releases")
@@ -2001,7 +2037,8 @@ def api_moods():
     import moods
     try:
         played = _hub.get(f"u:{_uid()}").played_times()
-        return jsonify({"moods": moods.playlists(discover_home._library_items(), played)})
+        return jsonify({"moods": [dict(m, title=i18n.tr_any(m.get("title")), subtitle=i18n.tr_any(m.get("subtitle")))
+                                  for m in moods.playlists(discover_home._library_items(), played)]})
     except Exception as exc:
         logger.warning("Moods failed: %s", exc)
         return jsonify({"moods": []})
@@ -2416,7 +2453,9 @@ def api_server_info():
 
 def _settings_payload():
     from downloader import slskd_admin
-    return jsonify({"settings": settings.public_view(), "groups": settings.GROUPS,
+    view = [dict(s, label=i18n.tr(s["label"]), help=i18n.tr(s["help"]) if s.get("help") else s.get("help"),
+                 group_label=i18n.tr(s["group_label"])) for s in settings.public_view()]
+    return jsonify({"settings": view, "groups": {k: i18n.tr(v) for k, v in settings.GROUPS.items()},
                     "file": str(settings.path()), "raw": settings.raw_text(),
                     "soulseek": slskd_admin.status(),
                     "setup_done": kv_get("setup_done") == "1"})

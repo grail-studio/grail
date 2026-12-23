@@ -37,7 +37,7 @@ struct FoundSpeakers: Decodable {
             switch kind {
             case "wired": "Plugged into the server"
             case "bluetooth": "Bluetooth"
-            default: "On the network"
+            default: L("On the network")
             }
         }
     }
