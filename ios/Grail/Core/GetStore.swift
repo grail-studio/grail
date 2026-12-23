@@ -150,7 +150,7 @@ final class GetStore: ObservableObject {
             do {
                 labels[key] = label
                 jobs[key] = try await APIClient.shared.getBest(body)
-                notify("Looking for \u{201C}\(label)\u{201D}…")
+                notify(L("Looking for “{0}”…", label))
                 poll()
             } catch {
                 notify(error.localizedDescription)
@@ -193,7 +193,7 @@ final class GetStore: ObservableObject {
             do {
                 labels[key] = item.title ?? "—"
                 jobs[key] = try await APIClient.shared.downloadElsewhere(item.id)
-                notify("Asking other people for \u{201C}\(item.title ?? "it")\u{201D}…")
+                notify(L("Asking other people for “{0}”…", item.title ?? "…"))
                 poll()
             } catch {
                 notify(error.localizedDescription)

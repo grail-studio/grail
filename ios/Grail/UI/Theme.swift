@@ -38,7 +38,7 @@ extension Color {
 
 /// Settings → Theme: as the phone is set, or always light / always dark.
 enum AppTheme: String, CaseIterable, Identifiable {
-    case system = "System", light = "Light", dark = "Dark"
+    case system = "System", light = "Light", dark = "Dark" // shown
     var id: Self { self }
 
     static let settingKey = "theme"

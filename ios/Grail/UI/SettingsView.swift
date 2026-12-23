@@ -319,12 +319,12 @@ struct UkraineFlag: View {
 
 /// Who makes Grail and where to reach them (Settings → About).
 enum About {
-    static let developer = L("Grail Studio")
+    static var developer: String { L("Grail Studio") }
     static let email = URL(string: "mailto:grailstudio.dev@gmail.com?subject=Grail")!
     /// Buy Me a Coffee page; nil hides the row.
     static let coffee: URL? = URL(string: "https://buymeacoffee.com/grailstudio")
     static let source = URL(string: "https://github.com/grail-studio/grail")!
-    static let why = L("Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found.")
+    static var why: String { L("Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found.") }
 
     static var version: String {
         let info = Bundle.main.infoDictionary

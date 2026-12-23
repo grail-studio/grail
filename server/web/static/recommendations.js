@@ -827,7 +827,7 @@ function _renderSearchBody(entry) {
         <div class="disc-artist-body">
           <div class="disc-artist-name">${escHtmlR(a.name)}</div>
           ${(() => {
-            const meta = [a.genre, a.fans ? _fmtCount(a.fans) + ' fans' : '', a.albums ? a.albums + ' albums' : ''].filter(Boolean);
+            const meta = [a.genre, a.fans ? tr('{0} fans', _fmtCount(a.fans)) : '', a.albums ? tr('{0} albums', a.albums) : ''].filter(Boolean);
             return meta.length ? `<div class="disc-artist-meta">${escHtmlR(meta.join(' · '))}</div>` : '';
           })()}
         </div>
@@ -958,7 +958,7 @@ function _renderInfoView(entry) {
         <div class="info-hero-text">
           <h2>${escHtmlR(info.name || entry.name)}</h2>
           <div class="info-meta-row">
-            ${info.fans ? `<span>${_fmtCount(info.fans)} fans</span>` : ''}
+            ${info.fans ? `<span>${tr('{0} fans', _fmtCount(info.fans))}</span>` : ''}
             ${(info.tags||[]).slice(0,5).map(t=>`<span class="chip">${escHtmlR(t)}</span>`).join('')}
           </div>
           <div id="artist-lib-actions" class="artist-lib-actions"></div>
@@ -1000,7 +1000,7 @@ function _renderInfoView(entry) {
                 ${s.in_library ? '<span class="disc-acard-have" title="' + tr('In your library') + '">✓</span>' : ''}
               </div>
               <div class="disc-card-title">${escHtmlR(s.name)}</div>
-              ${s.fans ? `<div class="disc-card-why">${_fmtCount(s.fans)} fans</div>` : ''}
+              ${s.fans ? `<div class="disc-card-why">${tr('{0} fans', _fmtCount(s.fans))}</div>` : ''}
             </div>`).join('')}
         </div>` : ''}
       ${(!d.top_tracks?.length && !d.top_albums?.length) ? `
@@ -1151,7 +1151,7 @@ function _discoverShowSuggest(data) {
       artists.slice(0, 5).map(a => `
         <div class="ds-item" onclick="_discoverPickArtist(${escAttrR(JSON.stringify(a.name))})">
           <span class="ds-icon">🎤</span>${escHtmlR(a.name)}
-          ${a.fans ? `<span class="ds-meta">${_fmtCount(a.fans)} fans</span>` : ''}
+          ${a.fans ? `<span class="ds-meta">${tr('{0} fans', _fmtCount(a.fans))}</span>` : ''}
         </div>`).join('');
   }
   if (tracks.length) {

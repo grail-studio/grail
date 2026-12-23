@@ -1058,7 +1058,7 @@ function _updateFooter(dirData) {
   const totalBytes = files.reduce((s, f) => s + (f.size || 0), 0);
   const totalSecs = files.reduce((s, f) => s + (f.duration_seconds || 0), 0);
   document.getElementById('pbFooterLeft').textContent =
-    `${files.length} file${files.length !== 1 ? 's' : ''}`;
+    tr('{0} files', files.length);
   const parts = [];
   if (totalBytes) parts.push(_fmtSize(totalBytes));
   if (totalSecs) parts.push(_fmtDur(totalSecs));

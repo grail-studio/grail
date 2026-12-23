@@ -3664,7 +3664,7 @@ function _showDrawerSuggest(data) {
       artists.slice(0, 4).map(a => `
         <div class="ds-item" onclick="_drawerPickArtist(${escAttr(JSON.stringify(a.name))})">
           <span class="ds-icon">🎤</span>${escHtml(a.name)}
-          ${a.fans ? `<span class="ds-meta">${Number(a.fans).toLocaleString()} fans</span>` : ''}
+          ${a.fans ? `<span class="ds-meta">${tr('{0} fans', Number(a.fans).toLocaleString())}</span>` : ''}
         </div>`).join('');
   }
   if (tracks.length) {

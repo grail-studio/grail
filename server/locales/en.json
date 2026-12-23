@@ -95,6 +95,14 @@
   "one": "{0} copy found, choose one",
   "other": "{0} copies found, choose one"
  },
+ "{0} fans": {
+  "one": "{0} fan",
+  "other": "{0} fans"
+ },
+ "{0} files": {
+  "one": "{0} file",
+  "other": "{0} files"
+ },
  "{0} files arriving…": {
   "one": "{0} file arriving…",
   "other": "{0} files arriving…"

@@ -93,6 +93,18 @@ def used() -> set[str]:
                     with open(os.path.join(dirpath, name), encoding="utf-8") as f:
                         for m in rx.finditer(f.read()):
                             keys.add(unquote(m.group(1)))
+    # Names kept as raw values in the apps (enum cases, constants) and put on
+    # screen through L(…) / tr(…) later: their line ends with "// shown".
+    for app, ends in ((os.path.join(ROOT, "ios"), ".swift"), (os.path.join(ROOT, "android"), ".kt")):
+        for dirpath, dirs, files in os.walk(app):
+            dirs[:] = [d for d in dirs if d not in ("build", ".gradle")]
+            for name in files:
+                if name.endswith(ends):
+                    with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                        for line in f:
+                            if line.rstrip().endswith("// shown"):
+                                code = line.split("//")[0]
+                                keys.update(unquote(m) for m in re.findall(r'"(?:[^"\\]|\\.)*"', code))
     keys |= server_texts()
     keys.discard("")
     return keys

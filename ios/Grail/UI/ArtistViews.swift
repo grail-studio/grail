@@ -12,7 +12,7 @@ struct LibraryArtist: Identifiable, Hashable {
 }
 
 enum ArtistSort: String, CaseIterable, Identifiable {
-    case name = "Name", tracks = "Most tracks", added = "Recently added"
+    case name = "Name", tracks = "Most tracks", added = "Recently added" // shown
     var id: Self { self }
 }
 
@@ -65,7 +65,7 @@ struct ArtistsView: View {
             .grailTabHeader(L("Artists"), search: $query, prompt: L("Artist")) {
                 Menu {
                     Picker(L("Sort"), selection: $sort) {
-                        ForEach(ArtistSort.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(ArtistSort.allCases) { Text(L($0.rawValue)).tag($0) }
                     }
                     Toggle(L("Only saved on phone"), isOn: $savedOnly)
                 } label: {
@@ -102,8 +102,8 @@ struct LibraryArtistView: View {
             Group {
                 VStack(spacing: 10) {
                     ArtistPass(name: name,
-                               line: [albums.isEmpty ? nil : "\(albums.count) album\(albums.count == 1 ? "" : "s")",
-                                      "\(tracks.count) track\(tracks.count == 1 ? "" : "s")"]
+                               line: [albums.isEmpty ? nil : L("{0} albums", albums.count),
+                                      L("{0} tracks", tracks.count)]
                                 .compactMap { $0 }.joined(separator: " · "),
                                photoURL: photo, fallback: albums.first?.cover ?? tracks.first)
                         .padding(.bottom, 6)

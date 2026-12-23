@@ -555,7 +555,7 @@ final class LocalPlayer: ObservableObject {
                 playWhenReady = false
                 pendingSeek = nil
             }
-            let target = Speaker(id: "jam:\(hostID)", name: "\(hostName)'s jam", online: true, playingFor: nil)
+            let target = Speaker(id: "jam:\(hostID)", name: L("{0}'s jam", hostName), online: true, playingFor: nil)
             let session = RemoteSession(speaker: target, first: snap, room: room) { [weak self] in self?.applyRemote($0) }
             remote = session
             applyRemote(snap)
@@ -824,7 +824,7 @@ final class LocalPlayer: ObservableObject {
         } else {
             topUpRadio()
         }
-        message = "Radio: \(source.title.lowercased())"
+        message = L("Radio: {0}", source.title.lowercased())
         persist()
     }
 

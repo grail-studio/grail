@@ -69,7 +69,7 @@ struct PlaylistsView: View {
                 }
                 Button(L("Cancel"), role: .cancel) {}
             }
-            .confirmationDialog("Delete \u{201C}\(pendingDelete?.name ?? "")\u{201D}?",
+            .confirmationDialog(L("Delete “{0}”?", pendingDelete?.name ?? ""),
                                 isPresented: Binding(get: { pendingDelete != nil },
                                                      set: { if !$0 { pendingDelete = nil } }),
                                 titleVisibility: .visible) {
@@ -123,7 +123,7 @@ private struct Mixtape: View {
                     }
                     Text("\(tracks.count)")
                         .font(.grailHand(strip * 0.45))
-                        .accessibilityLabel(tracks.count == 1 ? L("1 track") : "\(tracks.count) tracks")
+                        .accessibilityLabel(L("{0} tracks", tracks.count))
                 }
                 .foregroundStyle(Color.grailInk)
                 .padding(.horizontal, strip * 0.35)
@@ -274,7 +274,7 @@ struct TrackListCard: View {
         return cut.isEmpty ? text : cut
     }
 
-    private var countText: String { tracks.count == 1 ? L("1 track") : "\(tracks.count) tracks" }
+    private var countText: String { L("{0} tracks", tracks.count) }
 }
 
 struct PlaylistDetailView: View {
@@ -395,7 +395,7 @@ struct PlaylistDetailView: View {
                 }
                 Button(L("Cancel"), role: .cancel) {}
             }
-            .confirmationDialog("Delete \u{201C}\(playlist.name)\u{201D}?", isPresented: $confirmDelete,
+            .confirmationDialog(L("Delete “{0}”?", playlist.name), isPresented: $confirmDelete,
                                 titleVisibility: .visible) {
                 Button(L("Delete playlist"), role: .destructive) {
                     Task {

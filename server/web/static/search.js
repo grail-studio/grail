@@ -104,7 +104,7 @@ function renderArtistSuggestions(artists) {
       ${a.image_url ? `<img class="suggest-thumb" src="${escHtml(a.image_url)}" alt="" loading="lazy">` : '<div class="suggest-thumb-ph">♪</div>'}
       <div class="suggest-info">
         <span class="suggest-name">${escHtml(a.name)}</span>
-        ${a.fans ? `<span class="suggest-meta">${fmtNum(a.fans)} fans</span>` : ''}
+        ${a.fans ? `<span class="suggest-meta">${tr('{0} fans', fmtNum(a.fans))}</span>` : ''}
       </div>
     </div>`).join('');
   dd.classList.remove('hidden');
@@ -189,7 +189,7 @@ function renderArtistPage(data) {
       <div class="artist-hero-text">
         <h2 class="artist-hero-name">${escHtml(info.name || '')}</h2>
         <div class="artist-hero-meta">
-          ${info.fans ? `<span>${fmtNum(info.fans)} fans</span>` : ''}
+          ${info.fans ? `<span>${tr('{0} fans', fmtNum(info.fans))}</span>` : ''}
           ${(info.tags || []).slice(0, 4).map(t => `<span class="chip">${escHtml(t)}</span>`).join('')}
         </div>
         ${_bioHtml(info.bio)}
@@ -288,7 +288,7 @@ async function showAlbumDetail(p, cardIdx) {
         ${coverHtml}
         <div class="album-detail-info">
           <h3 class="album-detail-name">${escHtml(data.name || p.album)}</h3>
-          <div class="album-detail-meta">${renderArtistLinks(data.artist || p.artist, 'showArtistPage')}${tracks.length ? ' · ' + tracks.length + ' tracks' : ''}</div>
+          <div class="album-detail-meta">${renderArtistLinks(data.artist || p.artist, 'showArtistPage')}${tracks.length ? ' · ' + tr('{0} tracks', tracks.length) : ''}</div>
           <button class="btn btn-sm btn-primary" onclick="_albumDl(${cardIdx})">${tr('↓ Download Album')}</button>
           <div class="album-dl-status" id="album-dl-detail"></div>
         </div>

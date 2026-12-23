@@ -62,7 +62,7 @@ func libraryTracks(_ library: LibraryStore, artist: String) -> [Track] {
 /// catalog — tracks, albums, artists.
 struct DiscoverView: View {
     enum Kind: String, CaseIterable, Identifiable {
-        case tracks = "Tracks", albums = "Albums", artists = "Artists"
+        case tracks = "Tracks", albums = "Albums", artists = "Artists" // shown
         var id: Self { self }
     }
 
@@ -422,7 +422,7 @@ struct MoodView: View {
     var body: some View {
         let tracks = mood.items.compactMap { library.track($0.id) }
         let playable = tracks.filter { player.canPlay($0) }
-        let name = "\(mood.title) mood"
+        let name = L("{0} mood", mood.title)
         List {
             Group {
                 // As Similar tracks: the card, Play and Shuffle; saving is in ⋯.
@@ -920,7 +920,7 @@ struct CatalogAlbumRow: View {
                 Text(album.name).lineLimit(1).foregroundStyle(have ? .primary : .secondary)
                 Text([album.artist, album.recordType?.capitalized,
                       album.year ?? album.releaseDate.map { String($0.prefix(4)) },
-                      album.trackCount.map { "\($0) tracks" }]
+                      album.trackCount.map { L("{0} tracks", $0) }]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -938,8 +938,8 @@ struct CatalogArtistRow: View {
             RemoteCover(url: artist.imageURL, size: 52, circle: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(artist.name).lineLimit(1)
-                Text([artist.fans.map { "\(formatCount($0)) fans" },
-                      artist.albums.map { "\($0) albums" },
+                Text([artist.fans.map { L("{0} fans", formatCount($0)) },
+                      artist.albums.map { L("{0} albums", $0) },
                       have > 0 ? L("{0} in library", have) : nil]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -984,7 +984,7 @@ struct ArtistPageView: View {
             Group {
                 VStack(spacing: 8) {
                     ArtistPass(name: page?.info.name ?? name,
-                               line: fans > 0 ? "\(formatCount(fans)) fans" : "",
+                               line: fans > 0 ? L("{0} fans", formatCount(fans)) : "",
                                photoURL: page?.info.imageURL, fallback: mine.first)
                         .padding(.bottom, 6)
                     if let tags = page?.info.tags, !tags.isEmpty {
@@ -1390,7 +1390,7 @@ struct SourcePickerView: View {
                         ProgressView()
                         Text(L("Searching Soulseek and YouTube… up to a minute"))
                             .font(.footnote).foregroundStyle(.secondary)
-                        Text("You can close this: the search keeps going, and its results wait under Downloads (\u{2193} at the top).")
+                        Text(L("You can close this: the search keeps going, and its results wait under Downloads (↓ at the top)."))
                             .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 40).listRowSeparator(.hidden)
@@ -1514,7 +1514,7 @@ struct AlbumCopyPicker: View {
                     VStack(spacing: 10) {
                         ProgressView()
                         Text(L("Searching Soulseek… up to a minute")).font(.footnote).foregroundStyle(.secondary)
-                        Text("You can close this: the search keeps going, and its results wait under Downloads (\u{2193} at the top).")
+                        Text(L("You can close this: the search keeps going, and its results wait under Downloads (↓ at the top)."))
                             .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 40).listRowSeparator(.hidden)
@@ -1549,7 +1549,7 @@ struct AlbumCopyPicker: View {
                         Text(c.exact ? L("Exact tracklist") : L("{0} of {1} tracks", m, e))
                             .font(.caption).foregroundStyle(c.exact || m == e ? Color.green : Color.orange)
                     } else {
-                        Text("\(c.trackCount) files").font(.caption).foregroundStyle(.secondary)
+                        Text(L("{0} files", c.trackCount)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Text(c.folderName).font(.subheadline).lineLimit(2).foregroundStyle(.primary)
@@ -1557,7 +1557,7 @@ struct AlbumCopyPicker: View {
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 if !c.missing.isEmpty {
-                    Text("Missing: " + c.missing.prefix(3).joined(separator: ", ") + (c.missing.count > 3 ? "…" : ""))
+                    Text(L("Missing: {0}", c.missing.prefix(3).joined(separator: ", ") + (c.missing.count > 3 ? "…" : "")))
                         .font(.caption2).foregroundStyle(.orange).lineLimit(1)
                 }
             }
@@ -1631,7 +1631,7 @@ struct DownloadsView: View {
                                     } else if s.found == 0 {
                                         Text(L("Nothing found")).font(.caption).foregroundStyle(.secondary)
                                     } else {
-                                        Text("\(s.found) found").font(.caption.weight(.semibold)).foregroundStyle(.tint)
+                                        Text(L("{0} found", s.found)).font(.caption.weight(.semibold)).foregroundStyle(.tint)
                                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                                     }
                                 }

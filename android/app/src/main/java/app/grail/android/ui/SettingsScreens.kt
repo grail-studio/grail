@@ -63,10 +63,10 @@ import kotlinx.coroutines.launch
 import app.grail.android.core.tr
 
 object About {
-    const val DEVELOPER = "Grail Studio"
+    const val DEVELOPER = "Grail Studio" // shown
     const val EMAIL = "grailstudio.dev@gmail.com"
     const val COFFEE = "https://buymeacoffee.com/grailstudio"
-    const val WHY = "Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found."
+    const val WHY = "Record collectors call the release they hunt for longest, the rare pressing or the one perfect copy, their grail. Grail is built around that hunt: it searches Soulseek for the best copy of a record, lossless when there is one, and adds it to a library that is yours and lives on your own machine. Every album you keep is a small grail you found." // shown
     val source: String get() = "https://github.com/${BuildConfig.GRAIL_REPO}"
 }
 
@@ -188,7 +188,7 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
 
         Group(tr("Server")) {
             Line(g.settings.serverUrl ?: tr("Not set"), when (state) {
-                Connectivity.State.Online -> tr("Connected") + (user?.let { " as ${it.username}" } ?: "")
+                Connectivity.State.Online -> (user?.let { tr("Connected as {0}", it.username) } ?: tr("Connected"))
                 Connectivity.State.Offline -> tr("Not reachable: playing what is saved on this phone")
                 Connectivity.State.SignedOut -> tr("Signed out")
                 Connectivity.State.Checking -> tr("Checking…")
@@ -265,11 +265,11 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
 
         Group(tr("About")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Line(tr("Made by {0}", About.DEVELOPER), tr("Grail is free and open source."))
+                Line(tr("Made by {0}", tr(About.DEVELOPER)), tr("Grail is free and open source."))
                 Spacer(Modifier.width(10.dp))
                 UkraineFlag()
             }
-            Line(tr("Why “Grail”?"), About.WHY)
+            Line(tr("Why “Grail”?"), tr(About.WHY))
             Link(tr("Write to us"), About.EMAIL) {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${About.EMAIL}?subject=Grail")))
@@ -335,14 +335,14 @@ private fun AddMusic() {
         if (progress.sending) {
             Text(
                 tr("Sending {0} of {1} · ", minOf(progress.done + progress.failed + 1, progress.total), progress.total) +
-                    "${formatBytes(progress.bytesSent)} of ${formatBytes(progress.bytesTotal)}",
+                    tr("{0} of {1}", formatBytes(progress.bytesSent), formatBytes(progress.bytesTotal)),
                 style = MaterialTheme.typography.bodySmall,
             )
             LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
             Text(tr("Keep Grail open while it sends."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         progress.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        status?.current?.let { Text("Filing: ${it.substringAfterLast('/')}", style = MaterialTheme.typography.bodySmall) }
+        status?.current?.let { Text(tr("Filing: {0}", it.substringAfterLast('/')), style = MaterialTheme.typography.bodySmall) }
         status?.log?.take(6)?.forEach { e ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 Text(e.label, color = tint(e.status), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(84.dp))

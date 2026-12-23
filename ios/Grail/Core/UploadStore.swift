@@ -119,7 +119,7 @@ final class UploadStore: ObservableObject {
                 bytesSent = sentBefore
             }
             message = L("Sent {0} files", done) + (failed > 0 ? L(", {0} failed", failed) : "")
-                + ". Grail is filing them now."
+                + L(". Grail is filing them now.")
             _ = try? await APIClient.shared.request("/api/inbox/scan", method: "POST")
             await follow()
         }

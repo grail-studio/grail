@@ -1,14 +1,14 @@
 import SwiftUI
 
 enum LibraryFilter: String, CaseIterable, Identifiable {
-    case all = "All"
-    case saved = "On phone"
-    case liked = "Liked"
+    case all = "All" // shown
+    case saved = "On phone" // shown
+    case liked = "Liked" // shown
     var id: Self { self }
 }
 
 enum TrackSort: String, CaseIterable, Identifiable {
-    case added = "Recently added", title = "Title", artist = "Artist", album = "Album", year = "Year"
+    case added = "Recently added", title = "Title", artist = "Artist", album = "Album", year = "Year" // shown
     var id: Self { self }
 
     func sorted(_ tracks: [Track]) -> [Track] {
@@ -30,7 +30,7 @@ enum TrackSort: String, CaseIterable, Identifiable {
 }
 
 enum AlbumSort: String, CaseIterable, Identifiable {
-    case added = "Recently added", title = "Title", artist = "Artist", year = "Year"
+    case added = "Recently added", title = "Title", artist = "Artist", year = "Year" // shown
     var id: Self { self }
 
     func sorted(_ albums: [Album]) -> [Album] {
@@ -56,9 +56,9 @@ private struct SortPicker<S: Hashable & Identifiable & RawRepresentable & CaseIt
 
     var body: some View {
         Picker(selection: $sort) {
-            ForEach(S.allCases) { Text($0.rawValue).tag($0) }
+            ForEach(S.allCases) { Text(L($0.rawValue)).tag($0) }
         } label: {
-            Label("Sort: \(sort.rawValue)", systemImage: "arrow.up.arrow.down")
+            Label(L("Sort: {0}", L(sort.rawValue)), systemImage: "arrow.up.arrow.down")
         }
         .pickerStyle(.menu)
     }
@@ -147,7 +147,7 @@ struct TracksView: View {
                 .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
-            .grailHeader(selecting ? "\(selected.count) selected" : "Tracks",
+            .grailHeader(selecting ? L("{0} selected", selected.count) : L("Tracks"),
                          search: $query, prompt: library.tracks.isEmpty ? L("Title, artist, album") : L("Search {0} tracks", library.tracks.count), leading: {
                 if selecting {
                     Button(selected.count == rows.count ? L("None") : L("All")) {

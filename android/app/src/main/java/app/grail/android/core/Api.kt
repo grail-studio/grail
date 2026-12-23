@@ -35,14 +35,14 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 
 sealed class ApiException(message: String) : IOException(message) {
-    object NotConfigured : ApiException(tr("Server address is not set"))
-    object NotSignedIn : ApiException(tr("Not signed in"))
-    object WrongCredentials : ApiException(tr("Wrong username or password"))
+    object NotConfigured : ApiException("") { override val message get() = tr("Server address is not set") }
+    object NotSignedIn : ApiException("") { override val message get() = tr("Not signed in") }
+    object WrongCredentials : ApiException("") { override val message get() = tr("Wrong username or password") }
     /** The server answered, but it has no such endpoint: it is older than the app. */
     class MissingEndpoint(path: String) : ApiException(tr("Your server doesn't have this yet ({0}). Update your server.", path))
     class Http(val code: Int, message: String) : ApiException(message)
     /** Not an answer from Grail at all (a login page of a proxy in front, a captive portal). */
-    object NotGrail : ApiException(tr("That address doesn't answer like a Grail server"))
+    object NotGrail : ApiException("") { override val message get() = tr("That address doesn't answer like a Grail server") }
 }
 
 val GrailJson = Json {

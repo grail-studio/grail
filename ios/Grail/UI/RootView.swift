@@ -113,7 +113,7 @@ struct FoundBanner: View {
             if let s = getter.ready {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                    Text("\(s.found) found: \(s.title)").lineLimit(1)
+                    Text(L("{0} found: {1}", s.found, s.title)).lineLimit(1)
                     Image(systemName: "chevron.right").font(.caption.bold())
                 }
                 .font(.grailHand(16))
@@ -203,13 +203,13 @@ struct RecorderDeck: View {
     @StateObject private var spin = ReelSpin()
     @State private var showFull = false
 
-    private static let keys: [(tab: AppTab, title: String, icon: String)] = [
+    private static var keys: [(tab: AppTab, title: String, icon: String)] { [
         (.discover, L("Discover"), "magnifyingglass"),
         (.tracks, L("Tracks"), "music.note"),
         (.playlists, L("Playlists"), "music.note.list"),
         (.albums, L("Albums"), "square.stack"),
         (.artists, L("Artists"), "music.mic"),
-    ]
+    ] }
 
     var body: some View {
         VStack(spacing: 6) {

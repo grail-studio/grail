@@ -157,7 +157,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                                     savedMood = m.id
                                     scope.launch {
                                         runCatching {
-                                            val id = g.playlists.create("${m.title} mood")
+                                            val id = g.playlists.create(tr("{0} mood", m.title))
                                             g.playlists.add(list.map { it.id }, id)
                                         }.onFailure { savedMood = null; g.player.say(it.message ?: tr("Couldn't save the playlist")) }
                                     }
@@ -253,7 +253,7 @@ private fun CatalogAlbumRow(a: CatalogAlbum, job: GetJob?) {
         Column(Modifier.weight(1f)) {
             Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(a.artist, a.releaseDate?.take(4), a.trackCount?.let { "$it tracks" }).joinToString(" · "),
+                listOfNotNull(a.artist, a.releaseDate?.take(4), a.trackCount?.let { tr("{0} tracks", it) }).joinToString(" · "),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

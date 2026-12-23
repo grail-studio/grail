@@ -311,7 +311,7 @@ struct RadioMenu: View {
                 .symbolEffect(.variableColor.iterative, isActive: player.radio != nil && player.isPlaying)
                 .modifier(RadioLook(plain: plain, on: player.radio != nil))
         }
-        .accessibilityLabel(player.radio == nil ? L("Radio") : "Radio: \(player.radio!.title)")
+        .accessibilityLabel(player.radio == nil ? L("Radio") : L("Radio: {0}", player.radio!.title))
     }
 
     /// A speaker plays from the server: "on this phone" means nothing there.
@@ -404,8 +404,8 @@ extension View {
 /// "19 tracks · 1 h 51 min", with `formats` also " · FLAC".
 func tracksLine(_ tracks: [Track], formats: Bool = false) -> String {
     let minutes = Int(tracks.reduce(0) { $0 + $1.duration } / 60)
-    let length = minutes >= 60 ? L("{0} h {1} min", minutes / 60, minutes % 60) : "\(minutes) min"
-    var parts: [String] = [tracks.count == 1 ? L("1 track") : "\(tracks.count) tracks", length]
+    let length = minutes >= 60 ? L("{0} h {1} min", minutes / 60, minutes % 60) : L("{0} min", minutes)
+    var parts: [String] = [L("{0} tracks", tracks.count), length]
     if formats {
         let kinds: Set<String> = Set(tracks.map { $0.format.uppercased() })
         parts += kinds.filter { !$0.isEmpty }.sorted()

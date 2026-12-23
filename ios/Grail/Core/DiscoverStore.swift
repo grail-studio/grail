@@ -123,7 +123,7 @@ final class PreviewPlayer: ObservableObject {
             guard let self, self.loadingID == track.id else { return }
             loadingID = nil
             guard let url else {
-                main?.message = "No preview for \u{201C}\(track.title)\u{201D}"
+                main?.message = L("No preview for “{0}”", track.title)
                 resumeIfNeeded()
                 return
             }
@@ -141,7 +141,7 @@ final class PreviewPlayer: ObservableObject {
                 guard item.status == .failed else { return }
                 Task { @MainActor in
                     guard let self, self.playingID == track.id else { return }
-                    self.main?.message = "The preview of \u{201C}\(track.title)\u{201D} didn't load. Try again"
+                    self.main?.message = L("The preview of “{0}” didn't load. Try again", track.title)
                     self.stop()
                 }
             }

@@ -520,7 +520,7 @@ private struct AdminSharingView: View {
                     }
                 }
             } footer: {
-                Text("Only the tracks in the playlist \u{201C}Shared\u{201D} are offered to other people, never the whole library. Off removes them all from sharing.")
+                Text(L("Only the tracks in the playlist “Shared” are offered to other people, never the whole library. Off removes them all from sharing."))
             }
         } load: { try await load() }
     }
@@ -538,7 +538,7 @@ private struct AdminLyricsView: View {
             Section {
                 if let state, state.running {
                     ProgressView(value: Double(state.done ?? 0), total: Double(max(state.total ?? 1, state.done ?? 0, 1))) {
-                        Text("Looking: \(state.done ?? 0) of \(state.total ?? 0)")
+                        Text(L("Looking: {0} of {1}", state.done ?? 0, state.total ?? 0))
                     }
                 } else {
                     Toggle(L("Look on Soulseek too"), isOn: $soulseek)
@@ -582,7 +582,7 @@ private struct AdminBlockedView: View {
                 Button(L("Check the library")) { check() }.disabled(checking)
                 if let scan {
                     if scan.unchecked > 0 && checking {
-                        LabeledContent(L("Checking artists"), value: "\(scan.checked) of \(scan.total)")
+                        LabeledContent(L("Checking artists"), value: L("{0} of {1}", scan.checked, scan.total))
                     } else if scan.unchecked == 0 && scan.artists.isEmpty {
                         Text(L("Nothing found"))
                     }

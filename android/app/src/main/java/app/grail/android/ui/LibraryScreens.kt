@@ -140,7 +140,7 @@ fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> U
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.FilterChip(likedOnly, { likedOnly = !likedOnly }, label = { Text(tr("Liked")) })
-                Text("${list.size} tracks", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
+                Text(tr("{0} tracks", list.size), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (list.isNotEmpty()) item { PlayButtons(list, save = false) }
@@ -301,7 +301,7 @@ fun PlaylistsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable ()
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${p.trackIds.count { it in snap.byId }} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("{0} tracks", p.trackIds.count { it in snap.byId }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

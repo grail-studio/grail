@@ -58,7 +58,7 @@ struct OutputPicker: View {
                             dismiss()
                         }
                     } label: {
-                        row(icon: "iphone", name: "This iPhone",
+                        row(icon: "iphone", name: L("This iPhone"),
                             detail: nil, selected: player.remote == nil, working: busy == "phone")
                     }
                     .disabled(player.remote == nil)

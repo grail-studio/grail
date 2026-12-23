@@ -198,8 +198,8 @@ fun AdminScreen(padding: PaddingValues) {
                     created?.let { acc ->
                         SelectionContainer {
                             Column(Modifier.padding(top = 6.dp)) {
-                                Text("Username: ${acc.username}")
-                                Text("Password: ${acc.password}")
+                                Text(tr("Username: {0}", acc.username))
+                                Text(tr("Password: {0}", acc.password))
                             }
                         }
                         Hint(tr("Note the password down: it isn't shown again."))

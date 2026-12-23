@@ -153,7 +153,7 @@ function _renderAllTracks() {
   if (_tracksOfflineOnly) rows = rows.filter(t => _offlineIds.has(Number(t.id)));
   _shownTracks = rows;
   const countEl = document.getElementById('lib-tracks-count');
-  if (countEl) countEl.textContent = rows.length + (_tracksOfflineOnly || by ? ' of ' + _allTracksCache.length : '') + ' tracks';
+  if (countEl) countEl.textContent = (_tracksOfflineOnly || by ? tr('{0} of {1} tracks', rows.length, _allTracksCache.length) : tr('{0} tracks', rows.length));
   if (!rows.length) {
     el.innerHTML = `<div class="placeholder-msg">${_tracksOfflineOnly
       ? tr('Nothing saved on this device yet — use “⤓ Save offline” on a track, album, artist or playlist')
@@ -249,7 +249,7 @@ function _renderAlbumsGrid(albums) {
   _setDrill(el, false);
   if (!albums.length) { el.innerHTML = '<div class="placeholder-msg">' + tr('No albums') + '</div>'; return; }
   const countEl = document.getElementById('lib-albums-count');
-  if (countEl) countEl.textContent = albums.length + ' albums';
+  if (countEl) countEl.textContent = tr('{0} albums', albums.length);
   _renderChunked(el, albums, a =>
     _albumCardHtml(a, `showAlbumTracks(${a.id}, ${escAttr(JSON.stringify(a.title || ''))})`),
     {first: 30, step: 30});

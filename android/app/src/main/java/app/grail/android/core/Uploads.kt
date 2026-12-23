@@ -125,7 +125,7 @@ class Uploads(private val context: Context, private val api: Api, private val sc
             _progress.value = p.copy(
                 sending = false,
                 message = tr("Sent {0} files", p.done) +
-                    (if (p.failed > 0) tr(", {0} failed", p.failed) else "") + ". Grail is filing them now.",
+                    (if (p.failed > 0) tr(", {0} failed", p.failed) else "") + tr(". Grail is filing them now."),
             )
             runCatching { api.raw("/api/inbox/scan", "POST") }
             follow()

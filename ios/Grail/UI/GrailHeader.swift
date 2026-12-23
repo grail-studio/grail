@@ -91,7 +91,7 @@ private struct GrailHeader<Leading: View, Trailing: View, Tools: View>: View {
                     Button { router.find(text) } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "sparkle.magnifyingglass")
-                            Text("Find \u{201C}\(text)\u{201D} in Discover").lineLimit(1)
+                            Text(L("Find “{0}” in Discover", text)).lineLimit(1)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.caption.bold())
                         }
@@ -183,7 +183,7 @@ where Option: CaseIterable & Identifiable & Hashable & RawRepresentable,
             ForEach(Option.allCases) { option in
                 let on = option == selection
                 Button { selection = option } label: {
-                    Text(option.rawValue)
+                    Text(L(option.rawValue))
                         .font(.grailHand(16))
                         .foregroundStyle(Color.grailInk)
                         .lineLimit(1)

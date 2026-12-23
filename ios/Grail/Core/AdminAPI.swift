@@ -35,7 +35,7 @@ struct FoundSpeakers: Decodable {
         var id: String { uid }
         var place: String {
             switch kind {
-            case "wired": "Plugged into the server"
+            case "wired": L("Plugged into the server")
             case "bluetooth": "Bluetooth"
             default: L("On the network")
             }
