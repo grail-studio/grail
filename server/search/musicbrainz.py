@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
@@ -21,6 +22,34 @@ musicbrainzngs.set_useragent(
     config.musicbrainz.contact or None,
 )
 musicbrainzngs.set_rate_limit(True)
+
+# When MusicBrainz last failed to answer (down, 5xx, network). Tagging
+# asks after a track whether this happened meanwhile: if so, the track's
+# tags are temporary and it is checked again later (metadata/mb_pending.py).
+_outage_at = 0.0
+
+
+def note_failure(exc: BaseException) -> None:
+    global _outage_at
+    cause = getattr(exc, "cause", None)
+    code = getattr(cause, "code", 0) or 0
+    if isinstance(exc, musicbrainzngs.NetworkError) or code >= 500:
+        _outage_at = time.time()
+
+
+def failed_since(t: float) -> bool:
+    """MusicBrainz failed to answer at some point after `t`."""
+    return _outage_at >= t
+
+
+def reachable() -> bool:
+    """One cheap question: does MusicBrainz answer right now?"""
+    try:
+        musicbrainzngs.search_artists(query="nirvana", limit=1)
+        return True
+    except Exception as exc:
+        note_failure(exc)
+        return False
 
 
 # ── Data models ───────────────────────────────────────────────────────────────
@@ -289,7 +318,11 @@ class MBSearchClient:
 
     async def _run(self, fn, *args, **kwargs) -> Any:
         loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(self._executor, partial(fn, *args, **kwargs))
+        try:
+            return await loop.run_in_executor(self._executor, partial(fn, *args, **kwargs))
+        except musicbrainzngs.MusicBrainzError as exc:
+            note_failure(exc)
+            raise
 
     # ── Recordings ────────────────────────────────────────────────────────────
 

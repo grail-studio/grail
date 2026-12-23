@@ -64,7 +64,8 @@ from beets_library import (
 from config import config
 from metadata.heavy import HEAVY
 from metadata.quality import analyze_quality, quality_comment
-from search.musicbrainz import MBSearchClient
+from metadata import mb_pending
+from search.musicbrainz import MBSearchClient, failed_since as mb_failed_since
 
 # "soulseek_peer" isn't a tag EasyID3/EasyMP4 know about out of the box (FLAC's
 # Vorbis comments accept any key natively) — register it once so the write
@@ -216,6 +217,7 @@ class PostProcessor:
 
     def __init__(self) -> None:
         self._mb = MBSearchClient()
+        self._deezer = None     # made on first need (_deezer_stand_in)
         # (albumartist_lower, album_lower) -> (release_mbid, release_group_mbid).
         # Lives for this PostProcessor instance's whole lifetime (one whole
         # backfill run, or the live DownloadManager's entire process uptime)
@@ -240,8 +242,55 @@ class PostProcessor:
     # ── Main entry point ─────────────────────────────────────────────────────
 
     async def tag_and_move(self, local_path: Path, item: dict) -> tuple[Path | None, dict | None]:
+        started = _time.time()
         fields, release_mbid, release_group_mbid = await self.resolve_fields(item, local_path)
-        return await self.apply_fields(local_path, fields, release_mbid, release_group_mbid)
+        if not mb_failed_since(started):
+            return await self.apply_fields(local_path, fields, release_mbid, release_group_mbid)
+        # MusicBrainz didn't answer: what it would have filled comes from
+        # Deezer for now, and the track is checked again once MusicBrainz
+        # is back (metadata/mb_pending.py).
+        stand_in = await self._deezer_stand_in(fields)
+        dest, quality = await self.apply_fields(local_path, fields, release_mbid, release_group_mbid)
+        if dest:
+            if stand_in and stand_in.get("cover_url") and not (release_mbid or release_group_mbid):
+                await self._embed_cover_from_url(dest, stand_in["cover_url"])
+            mb_pending.mark(dest)
+            logger.info("MusicBrainz down: %s tagged from Deezer for now", dest.name)
+        return dest, quality
+
+    async def _deezer_stand_in(self, fields: dict[str, Any]) -> dict | None:
+        """Fill the album, year, track and disc number MusicBrainz would
+        have given, from Deezer. Only empty fields are filled."""
+        if not (fields.get("artist") and fields.get("title")):
+            return None
+        try:
+            if self._deezer is None:
+                from search.deezer import DeezerClient
+                self._deezer = DeezerClient()
+            tags = await asyncio.wait_for(self._deezer.track_tags(fields["artist"], fields["title"]), 20)
+        except Exception as exc:
+            logger.info("Deezer stand-in tags for %s failed: %s", fields.get("title"), exc)
+            return None
+        if not tags:
+            return None
+        fields["album"] = fields.get("album") or tags["album"]
+        fields["year"] = fields.get("year") or tags["year"]
+        if tags["track"] and not fields.get("track"):
+            fields["track"], fields["disc"] = tags["track"], tags["disc"] or fields.get("disc") or 1
+        return tags
+
+    async def _embed_cover_from_url(self, path: Path, url: str) -> bool:
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+                async with session.get(url) as resp:
+                    if not resp.ok:
+                        return False
+                    data, mime = await resp.read(), resp.headers.get("Content-Type", "image/jpeg")
+        except Exception as exc:
+            logger.info("Stand-in cover for %s failed: %s", path.name, exc)
+            return False
+        loop = asyncio.get_event_loop()
+        return await loop.run_in_executor(None, self._embed_cover_sync, path, data, mime)
 
     async def resolve_fields(self, item: dict, local_path: Path) -> tuple[dict[str, Any], str, str]:
         """Phase 1: figure out the canonical tag values — the one AcoustID

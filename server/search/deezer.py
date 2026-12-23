@@ -303,12 +303,31 @@ class DeezerClient:
                   and _norm((r.get("artist") or {}).get("name")) == ta), rows[0])
         album = t.get("album") or {}
         return {
+            "id": t.get("id"),
             "name": _title(t),
             "artist": (t.get("artist") or {}).get("name", ""),
             "album": album.get("title", ""),
             "duration": t.get("duration") or 0,
             "image_url": album.get("cover_big"),
             "preview_url": t.get("preview") or None,
+        }
+
+    async def track_tags(self, artist: str, title: str) -> dict | None:
+        """Album, year, track and disc number and cover of one track: the
+        stand-in tags while MusicBrainz doesn't answer (metadata/mb_pending.py).
+        None when Deezer doesn't know the track."""
+        found = await self.find_track(artist, title)
+        if not found or not found.get("id"):
+            return None
+        t = await self._get(f"/track/{found['id']}")
+        album = t.get("album") or {}
+        date = t.get("release_date") or album.get("release_date") or ""
+        return {
+            "album": album.get("title") or found.get("album") or "",
+            "year": int(date[:4]) if date[:4].isdigit() and date[:4] != "0000" else None,
+            "track": t.get("track_position") or None,
+            "disc": t.get("disk_number") or None,
+            "cover_url": album.get("cover_xl") or album.get("cover_big") or found.get("image_url"),
         }
 
     async def chart_tracks(self, limit: int = 30) -> list[dict]:

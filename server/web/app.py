@@ -207,6 +207,11 @@ threading.Thread(target=_auto_scan_library, daemon=True).start()
 import updates
 updates.start_background()
 
+# Tracks tagged from Deezer while MusicBrainz was down are finished once
+# it answers again (metadata/mb_pending.py).
+from metadata import mb_pending as _mb_pending
+_mb_pending.start()
+
 # Inbox: music dropped into the inbox folder or uploaded is filed like a
 # download (inbox.py).
 from inbox import inbox as _inbox, safe_relative as _inbox_rel, is_audio as _inbox_audio

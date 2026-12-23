@@ -254,6 +254,15 @@ CREATE TABLE IF NOT EXISTS jam_members (
     PRIMARY KEY (host_id, user_id)
 );
 
+-- Tracks tagged while MusicBrainz was down (metadata/mb_pending.py):
+-- their year, album and cover came from Deezer for now and are checked
+-- again once MusicBrainz answers.
+CREATE TABLE IF NOT EXISTS mb_pending (
+    path        TEXT PRIMARY KEY,
+    added_at    REAL NOT NULL,
+    tries       INTEGER NOT NULL DEFAULT 0
+);
+
 -- Lyrics per library track (see lyrics/service.py). `raw` is the text as
 -- found; sync corrections are stored beside it, never baked into it.
 CREATE TABLE IF NOT EXISTS lyrics (
