@@ -165,6 +165,14 @@ class DeezerClient:
                 "fans": a.get("nb_fan") or 0,
                 "albums": a.get("nb_album") or 0,
             } for a in rows if a.get("name")]
+            # Namesakes: Deezer has six "Little Big"s. An artist page opens by
+            # name, so they can't be told apart here; the best known one stays.
+            best: dict[str, dict] = {}
+            for it in items:
+                k = it["name"].casefold()
+                if k not in best or it["fans"] > best[k]["fans"]:
+                    best[k] = it
+            items = [it for it in items if best[it["name"].casefold()] is it]
         else:
             items = [{
                 "name": a["title"],
