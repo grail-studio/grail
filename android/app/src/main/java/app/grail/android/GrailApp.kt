@@ -5,6 +5,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.util.UnstableApi
+import app.grail.android.core.I18n
 import app.grail.android.core.Api
 import app.grail.android.core.Connectivity
 import app.grail.android.core.DiscoverStore
