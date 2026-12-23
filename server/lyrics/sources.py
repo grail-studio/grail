@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -202,6 +203,12 @@ def _lrclib_candidate(rec: dict) -> Candidate | None:
     return Candidate("lrclib", lyr, raw, float(dur) if dur else None, ref)
 
 
+def _latin(name: str) -> bool:
+    """Written in Latin letters (no Cyrillic, Greek, CJK…)."""
+    letters = [c for c in name if c.isalpha()]
+    return bool(letters) and all(c.isascii() or "LATIN" in unicodedata.name(c, "") for c in letters)
+
+
 async def lrclib_candidates(
     session: aiohttp.ClientSession, artist: str, title: str, album: str, duration: float | None,
 ) -> list[Candidate]:
@@ -244,10 +251,14 @@ async def lrclib_candidates(
             return False
         if names_match(pa, rec.get("artistName", "")):
             return True
-        # Artist spelled beyond recognition, but same title and the same
-        # length to the second — for a title that isn't generic, that is it.
+        # The artist written in another alphabet ("Сметана band" / "Smetana
+        # band"), same title and the same length to the second: that is it.
+        # Two different Latin names are two artists, even at the same length
+        # (wes mills's "nintendo 64" got Alex G's words).
         dur = rec.get("duration")
-        return bool(duration and dur and abs(dur - duration) <= 1.5 and len(norm(ct)) >= 8)
+        other = rec.get("artistName", "")
+        return bool(duration and dur and abs(dur - duration) <= 1.5 and len(norm(ct)) >= 8
+                    and _latin(pa) != _latin(other))
 
     out: list[Candidate] = []
 
