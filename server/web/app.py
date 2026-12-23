@@ -1087,7 +1087,8 @@ def api_download_elsewhere(download_id: int):
         return _err("This download hasn't failed", 409)
     item = dict(item)
     job = best.start(_loop, lambda jid: best.elsewhere(jid, _engine(), _manager(), item),
-                     {"kind": "track", "artist": item.get("artist"), "title": item.get("title")})
+                     {"kind": "track", "artist": item.get("wanted_artist") or item.get("artist"),
+                      "title": item.get("wanted_title") or item.get("title")})
     return jsonify(best.get(job)), 202
 
 

@@ -186,7 +186,10 @@ async def elsewhere(job_id: str, engine, manager, item: dict) -> None:
     """A failed Soulseek download, from somebody else: search again, leave out
     everyone who already failed, and point the same queue entry at the best copy."""
     from database import repoint_download
-    artist, title = item.get("artist") or "", song_name(item)
+    # What was asked for, not the failed peer's file name ("01 - Song (Live
+    # at…)") or tags: entries from before this was kept fall back to those.
+    artist = item.get("wanted_artist") or item.get("artist") or ""
+    title = item.get("wanted_title") or song_name(item)
     if await _refused(job_id, artist):
         return
     tried = {item["download_url"]} | {c["download_url"] for c in json.loads(item.get("candidates_json") or "[]")}
@@ -277,6 +280,7 @@ async def track(job_id: str, engine, manager, beets, artist: str, title: str, al
         bit_depth=best.bit_depth, file_size_bytes=best.file_size_bytes,
         quality_rating=best.quality_rating,
         candidates_json=json.dumps(fallbacks) if fallbacks else None,
+        wanted_title=title, wanted_artist=artist,
     )
     logger.info("Get track %r - %r: queued %d (%s, score %d)", artist, title, download_id,
                 best.source, best_score.total)

@@ -508,10 +508,15 @@ struct DownloadItem: Decodable, Identifiable, Equatable {
     let format: String?
     let source: String?
     let downloadURL: String?
+    /// What was asked for, before the file's own name and tags (newer servers).
+    let wantedTitle: String?
+    let wantedArtist: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, artist, album, status, format, source
         case downloadURL = "download_url"
+        case wantedTitle = "wanted_title"
+        case wantedArtist = "wanted_artist"
         case progress = "progress_pct"
         case error = "error_message"
     }
@@ -526,6 +531,10 @@ struct DownloadItem: Decodable, Identifiable, Equatable {
     /// As a catalog track, to search copies of it: the title without the
     /// number a file name puts in front ("13 - Mabe").
     var asTrack: CatalogTrack {
+        if let wanted = wantedTitle, !wanted.isEmpty {
+            return CatalogTrack(title: wanted, artist: wantedArtist ?? artist ?? "", album: nil,
+                                albumID: nil, duration: nil, coverURL: nil)
+        }
         let name = (title ?? "").replacingOccurrences(of: #"^\d{1,2}(-\d{1,2})?\s*[-._)]+\s*(?=\D)"#, with: "",
                                                       options: .regularExpression)
         return CatalogTrack(title: name.isEmpty ? (title ?? "") : name, artist: artist ?? "", album: nil,

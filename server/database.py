@@ -309,6 +309,10 @@ def init_db(db_path: Path | None = None) -> None:
             "ALTER TABLE download_queue ADD COLUMN track INTEGER",
             "ALTER TABLE download_queue ADD COLUMN disc INTEGER",
             "ALTER TABLE download_queue ADD COLUMN user_id INTEGER",
+            # What was asked for, before the chosen file's own name and tags:
+            # another copy is looked for by this.
+            "ALTER TABLE download_queue ADD COLUMN wanted_title TEXT",
+            "ALTER TABLE download_queue ADD COLUMN wanted_artist TEXT",
             "ALTER TABLE playlists ADD COLUMN user_id INTEGER",
         ):
             try:
@@ -362,18 +366,22 @@ def enqueue_download(
     priority: int = 50,
     candidates_json: str | None = None,
     user_id: int | None = None,
+    wanted_title: str | None = None,
+    wanted_artist: str | None = None,
 ) -> int:
     with get_conn() as conn:
         cur = conn.execute(
             """INSERT INTO download_queue
                (source, source_id, title, artist, album, year, track, disc, label, genre,
                 duration_seconds, format, bitrate_kbps, sample_rate_hz, bit_depth,
-                file_size_bytes, quality_rating, download_url, priority, candidates_json, user_id)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                file_size_bytes, quality_rating, download_url, priority, candidates_json, user_id,
+                wanted_title, wanted_artist)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 source, source_id, title, artist, album, year, track, disc, label, genre,
                 duration_seconds, fmt, bitrate_kbps, sample_rate_hz, bit_depth,
                 file_size_bytes, quality_rating, download_url, priority, candidates_json, user_id,
+                wanted_title, wanted_artist,
             ),
         )
         return cur.lastrowid
