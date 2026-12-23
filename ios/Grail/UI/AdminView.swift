@@ -827,7 +827,7 @@ private struct AdminSettingsView: View {
                                           set: { text(s).wrappedValue = $0 ? "true" : "false" }))
         case "choice":
             Picker(s.label, selection: text(s)) {
-                ForEach(s.choices, id: \.self) { Text($0).tag($0) }
+                ForEach(s.choices, id: \.self) { Text(s.choiceLabel($0)).tag($0) }
             }
         default:
             Text(s.label)

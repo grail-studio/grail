@@ -330,7 +330,9 @@ private fun SettingField(s: ServerSettings.Item, edited: MutableMap<String, Stri
             "choice" -> {
                 Text(s.label)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    s.choices.forEach { c -> FilterChip(value == c, { set(c) }, label = { Text(c) }, enabled = on) }
+                    s.choices.forEachIndexed { i, c ->
+                        FilterChip(value == c, { set(c) }, label = { Text(s.choiceLabels.getOrNull(i) ?: c) }, enabled = on)
+                    }
                 }
             }
             else -> OutlinedTextField(

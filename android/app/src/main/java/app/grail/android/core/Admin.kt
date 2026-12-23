@@ -25,6 +25,7 @@ data class ServerSettings(
         val help: String = "",
         val kind: String = "text",          // text | password | bool | choice | textarea
         val choices: List<String> = emptyList(),
+        @SerialName("choice_labels") val choiceLabels: List<String> = emptyList(),   // shown instead of the values
         val secret: Boolean = false,
         @SerialName("is_set") val isSet: Boolean = false,
         val value: String = "",

@@ -6,7 +6,7 @@
   .st-row { display: grid; grid-template-columns: 220px 1fr; gap: 6px 16px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border); }
   .st-row:first-of-type { border-top: none; }
   .st-row label { font-size: 14px; padding-top: 8px; }
-  .st-row .st-help { grid-column: 2; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+  .st-row .st-help { grid-column: 2; color: var(--text-muted); font-size: 12px; line-height: 1.45; white-space: pre-line; }
   .st-row input[type=text], .st-row input[type=password], .st-row select, .st-raw {
     width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
     background: var(--header); color: var(--text); font: inherit; }
@@ -129,8 +129,8 @@ function stRender(d) {
         let input;
         if (s.kind === 'bool') input = `<label class="st-env" style="display:flex;gap:8px;align-items:center;padding-top:8px">
               <input type="checkbox" data-k="${s.key}" ${s.value === 'true' ? 'checked' : ''} ${dis}> on</label>`;
-        else if (s.kind === 'choice') input = `<select data-k="${s.key}" ${dis}>${s.choices.map(c =>
-              `<option ${c === s.value ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
+        else if (s.kind === 'choice') input = `<select data-k="${s.key}" ${dis}>${s.choices.map((c, i) =>
+              `<option value="${esc(c)}" ${c === s.value ? 'selected' : ''}>${esc((s.choice_labels || [])[i] || c)}</option>`).join('')}</select>`;
         else input = `<input type="${s.secret ? 'password' : 'text'}" data-k="${s.key}" autocomplete="off"
               value="${s.secret ? '' : esc(s.value)}" ${dis}
               placeholder="${s.secret && s.is_set ? tr('•••••• (saved; leave empty to keep)') : ''}">`;

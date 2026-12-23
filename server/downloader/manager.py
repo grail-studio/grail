@@ -8,6 +8,7 @@ from pathlib import Path
 from accounts import current_user_id, set_track_owner
 from beets_library import get_item_id
 from config import config
+import performance
 from database import (
     DownloadStatus,
     cancel_download,
@@ -36,7 +37,9 @@ class DownloadManager:
         self._soulseek = SoulseekDownloader()
         self._youtube = YouTubeDownloader()
         self._postprocess = PostProcessor()
-        self._sem = asyncio.Semaphore(config.download.max_concurrent_downloads)
+        # How many at once follows Settings → Server (performance.py), asked
+        # each time a download wants to start.
+        self._busy = 0
         self._running = False
         self._future = None  # concurrent.futures.Future from run_coroutine_threadsafe
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -105,10 +108,15 @@ class DownloadManager:
 
     async def _worker_loop(self) -> None:
         while self._running:
+            # A free turn first (Settings → Server): what waits stays "queued".
+            # Asked each second, so a change in Settings counts at once.
+            while self._busy >= performance.downloads_at_once():
+                await asyncio.sleep(1)
             item = get_next_queued()
             if item is None:
                 await asyncio.sleep(2)
                 continue
+            self._busy += 1
             # Claim the item BEFORE spawning the task so the next loop iteration
             # doesn't pick the same queued item again (status update inside the task
             # would be too late — 0.1 s sleep is not enough).
@@ -356,35 +364,40 @@ class DownloadManager:
 
     async def _process(self, item: dict) -> None:
         download_id: int = item["id"]
-        async with self._sem:
-            # Status already set to DOWNLOADING by _worker_loop before task creation
-            if await self._refuse_blocked(download_id, item, item.get("artist") or ""):
-                return
-            try:
-                local_path, peer_username, peer_speed_kbps, error_reason = await self._dispatch_download(item)
-            except Exception as exc:
-                logger.exception("Download %d failed: %s", download_id, exc)
-                if self._was_cancelled(download_id):
-                    return
-                err = str(exc)
-                update_download_status(download_id, DownloadStatus.FAILED, error_message=err)
-                self._write_history(item, "failed", error_message=err)
-                return
+        try:
+            await self._process_in_turn(item, download_id)
+        finally:
+            self._busy -= 1
 
-            if local_path is None:
-                if self._was_cancelled(download_id):
-                    return
-                err = error_reason or "Download failed — try a different result"
-                update_download_status(download_id, DownloadStatus.FAILED, error_message=err)
-                self._write_history(item, "failed", error_message=err)
+    async def _process_in_turn(self, item: dict, download_id: int) -> None:
+        # Status already set to DOWNLOADING by _worker_loop before task creation
+        if await self._refuse_blocked(download_id, item, item.get("artist") or ""):
+            return
+        try:
+            local_path, peer_username, peer_speed_kbps, error_reason = await self._dispatch_download(item)
+        except Exception as exc:
+            logger.exception("Download %d failed: %s", download_id, exc)
+            if self._was_cancelled(download_id):
                 return
+            err = str(exc)
+            update_download_status(download_id, DownloadStatus.FAILED, error_message=err)
+            self._write_history(item, "failed", error_message=err)
+            return
 
-            update_download_status(
-                download_id, DownloadStatus.DOWNLOADING,
-                progress_pct=90.0, local_path=str(local_path),
-            )
+        if local_path is None:
+            if self._was_cancelled(download_id):
+                return
+            err = error_reason or "Download failed — try a different result"
+            update_download_status(download_id, DownloadStatus.FAILED, error_message=err)
+            self._write_history(item, "failed", error_message=err)
+            return
 
-            await self._post_process(download_id, item, local_path, peer_username, peer_speed_kbps)
+        update_download_status(
+            download_id, DownloadStatus.DOWNLOADING,
+            progress_pct=90.0, local_path=str(local_path),
+        )
+
+        await self._post_process(download_id, item, local_path, peer_username, peer_speed_kbps)
 
     def enqueue_album(
         self,

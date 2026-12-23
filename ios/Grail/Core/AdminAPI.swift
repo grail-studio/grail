@@ -92,6 +92,7 @@ struct ServerSettings: Decodable {
         let help: String
         let kind: String          // text | password | bool | choice | textarea
         let choices: [String]
+        let choiceLabels: [String]?     // shown instead of the values (older servers send none)
         let secret: Bool
         let isSet: Bool
         let value: String
@@ -101,6 +102,11 @@ struct ServerSettings: Decodable {
         enum CodingKeys: String, CodingKey {
             case key, group, label, help, kind, choices, secret, value, env
             case groupLabel = "group_label", isSet = "is_set", fromEnv = "from_env"
+            case choiceLabels = "choice_labels"
+        }
+        func choiceLabel(_ value: String) -> String {
+            guard let i = choices.firstIndex(of: value), let labels = choiceLabels, i < labels.count else { return value }
+            return labels[i]
         }
     }
     struct Soulseek: Decodable, Equatable {

@@ -38,6 +38,7 @@ class Setting:
     secret: bool = False            # never sent back to the browser in full
     kind: str = "text"              # text | password | bool | choice | textarea
     choices: tuple[str, ...] = ()
+    choice_labels: tuple[str, ...] = ()     # shown instead of the values, same order
 
 
 # The order here is the order on the Settings page.
@@ -74,6 +75,13 @@ SETTINGS: tuple[Setting, ...] = (
             env="GRAIL_BLOCKED_COUNTRIES"),
     Setting("blocked_message", "discover", "Message on a hidden artist's page",
             env="GRAIL_BLOCKED_MESSAGE", default="Тут не слухають ру лайно"),
+    # ── Server ──
+    Setting("performance", "server", "How hard Grail works",
+            "Gentle: one download at a time, and new tracks' mood is heard at night, so other "
+            "things on this machine keep their room. Normal: up to three downloads at once. "
+            "Fast: up to five, and two tracks analysed at once; needs GRAIL_MEMORY of 3 GB or more in .env.",
+            env="GRAIL_PERFORMANCE", default="normal", kind="choice",
+            choices=("light", "normal", "fast"), choice_labels=("Gentle", "Normal", "Fast")),
     # ── Updates ──
     Setting("auto_update", "updates", "Update by itself",
             "Install a new release by itself, at night (between 4 and 5). Off: Settings shows it, "
@@ -86,6 +94,7 @@ GROUPS = {
     "youtube": "YouTube",
     "metadata": "Metadata",
     "discover": "Discover",
+    "server": "Server",
     "updates": "Updates",
 }
 
@@ -214,6 +223,7 @@ def public_view() -> list[dict]:
         out.append({
             "key": s.key, "group": s.group, "group_label": GROUPS[s.group],
             "label": s.label, "help": s.help, "kind": s.kind, "choices": list(s.choices),
+            "choice_labels": list(s.choice_labels or s.choices),
             "secret": s.secret, "is_set": bool(value),
             "value": ("" if s.secret else value),
             "from_env": from_env(s.key), "env": s.env,

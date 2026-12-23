@@ -3,39 +3,31 @@
 Each new track is decoded twice: once for the quality check right after
 the download, once to hear its mood. Each job takes 100-300 MB for a
 moment. Several downloads finishing together used to run them side by
-side and took the Pi out of memory. Holding HEAVY makes them take turns.
-With more memory allowed (GRAIL_MEMORY in .env, the container's limit)
-two may run at once.
+side and took the Pi out of memory. Holding HEAVY makes them take turns;
+how many may run at once follows Settings → Server (performance.py).
 """
 import threading
-from pathlib import Path
+
+import performance
 
 
-def memory_limit() -> int | None:
-    """The container's memory limit in bytes, None when there is none."""
-    for f in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
-        try:
-            raw = Path(f).read_text().strip()
-        except OSError:
-            continue
-        if raw.isdigit() and int(raw) < 1 << 50:     # cgroup v1 says "no limit" with a huge number
-            return int(raw)
-        return None
-    return None
+class _Turns:
+    def __init__(self) -> None:
+        self._cond = threading.Condition()
+        self._busy = 0
+
+    def __enter__(self):
+        with self._cond:
+            # Asked again every few seconds: a change in Settings counts.
+            while not self._cond.wait_for(lambda: self._busy < performance.heavy_at_once(), timeout=5):
+                pass
+            self._busy += 1
+        return self
+
+    def __exit__(self, *exc):
+        with self._cond:
+            self._busy -= 1
+            self._cond.notify_all()
 
 
-def memory_used() -> int | None:
-    for f in ("/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes"):
-        try:
-            return int(Path(f).read_text().strip())
-        except (OSError, ValueError):
-            continue
-    return None
-
-
-def _slots() -> int:
-    limit = memory_limit()
-    return 2 if limit and limit >= 3 * 1024 ** 3 else 1
-
-
-HEAVY = threading.BoundedSemaphore(_slots())
+HEAVY = _Turns()

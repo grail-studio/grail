@@ -2476,8 +2476,27 @@ def api_server_info():
 
 def _settings_payload():
     from downloader import slskd_admin
+    import performance
     view = [dict(s, label=i18n.tr(s["label"]), help=i18n.tr(s["help"]) if s.get("help") else s.get("help"),
-                 group_label=i18n.tr(s["group_label"])) for s in settings.public_view()]
+                 group_label=i18n.tr(s["group_label"]),
+                 choice_labels=[i18n.tr(c) for c in s.get("choice_labels") or []]) for s in settings.public_view()]
+    # How much memory Grail takes now, under that setting's description.
+    line = performance.memory_line()
+    for s in view:
+        if s["key"] == "performance":
+            notes = [s["help"]]
+            facts = [line] if line else []
+            try:
+                b = _beets()
+                tracks = b.get_stats().get("songCount") if b and b.is_available() else None
+            except Exception:
+                tracks = None
+            facts += performance.storage_lines(str(config.music_library_dir), tracks)
+            if facts:
+                notes.append("\n".join(i18n.tr(t, *a) for t, a in facts))
+            if settings.get("performance") == "fast" and not performance.fast_allowed():
+                notes.append(i18n.tr("Fast needs GRAIL_MEMORY of 3 GB or more in .env; until then Grail works as Normal."))
+            s["help"] = "\n\n".join(notes)
     return jsonify({"settings": view, "groups": {k: i18n.tr(v) for k, v in settings.GROUPS.items()},
                     "file": str(settings.path()), "raw": settings.raw_text(),
                     "soulseek": slskd_admin.status(),

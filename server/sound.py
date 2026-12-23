@@ -30,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
+import performance
 from metadata.heavy import HEAVY
 
 logger = logging.getLogger(__name__)
@@ -210,6 +211,8 @@ def _run() -> None:
                     conn.executemany("DELETE FROM track_sound WHERE beets_id=?", [(i,) for i in gone])
             # New, or moved (a re-tag renames the file): newest first.
             todo = sorted((i for i, (p, _) in rows.items() if done.get(i) != p or i in older), reverse=True)
+            if todo and not performance.hear_now():
+                todo = []       # Settings → Server → Light: heard at night
             if todo and ear is None:
                 _fetch_models()
                 ear = _Ear()

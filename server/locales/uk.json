@@ -1487,5 +1487,18 @@
  "✕ slskd is not reachable. ": "✕ slskd недоступний. ",
  "⤓ Save offline": "⤓ Зберегти офлайн",
  "⤓ Saved only": "⤓ Лише збережене",
- "＋ New playlist…": "＋ Новий плейлист…"
+ "＋ New playlist…": "＋ Новий плейлист…",
+ "How hard Grail works": "Як інтенсивно працює Grail",
+ "Gentle: one download at a time, and new tracks' mood is heard at night, so other things on this machine keep their room. Normal: up to three downloads at once. Fast: up to five, and two tracks analysed at once; needs GRAIL_MEMORY of 3 GB or more in .env.": "Легкий: одне скачування за раз, а настрій нових треків аналізується вночі, щоб іншим програмам на цій машині вистачало ресурсів. Звичайний: до трьох скачувань одночасно. Швидкий: до п'яти, і два треки аналізуються одночасно; потрібен GRAIL_MEMORY від 3 ГБ у .env.",
+ "Gentle": "Легкий",
+ "Normal": "Звичайний",
+ "Fast": "Швидкий",
+ "Memory: {0} of {1}": "Пам'ять: {0} із {1}",
+ "Memory: {0}, no limit set": "Пам'ять: {0}, ліміт не задано",
+ "Fast needs GRAIL_MEMORY of 3 GB or more in .env; until then Grail works as Normal.": "Швидкому режиму потрібен GRAIL_MEMORY від 3 ГБ у .env; доти Grail працює як у Звичайному.",
+ "Library: {0} ({1} tracks)": "Бібліотека: {0} (треків: {1})",
+ "Library: {0}": "Бібліотека: {0}",
+ "Disk: {0} free of {1}": "Диск: вільно {0} із {1}",
+ "{0} GB": "{0} ГБ",
+ "{0} MB": "{0} МБ"
 }
