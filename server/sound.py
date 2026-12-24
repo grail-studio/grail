@@ -209,7 +209,13 @@ def _run() -> None:
                 gone = [i for i in done if i not in rows]
                 if gone:
                     conn.executemany("DELETE FROM track_sound WHERE beets_id=?", [(i,) for i in gone])
-            # New, or moved (a re-tag renames the file): newest first.
+                # Moved by a re-tag: same sound, only the path is new.
+                moved = [(rows[i][0], i) for i, p in done.items()
+                         if i in rows and p and p != rows[i][0] and i not in older]
+                if moved:
+                    conn.executemany("UPDATE track_sound SET path=? WHERE beets_id=?", moved)
+                    done.update({i: p for p, i in moved})
+            # Not heard yet: newest first.
             todo = sorted((i for i, (p, _) in rows.items() if done.get(i) != p or i in older), reverse=True)
             if todo and not performance.hear_now():
                 todo = []       # Settings → Server → Light: heard at night
