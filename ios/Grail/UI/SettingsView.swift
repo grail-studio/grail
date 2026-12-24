@@ -89,7 +89,7 @@ struct SettingsView: View {
                     LabeledContent(L("Albums"), value: "\(library.albums.count)")
                     LabeledContent(L("Last synced"), value: library.lastSync.map {
                         $0.formatted(.relative(presentation: .named))
-                    } ?? "never")
+                    } ?? L("Never"))
                     Button {
                         Task { await library.sync(force: true) }
                     } label: {
