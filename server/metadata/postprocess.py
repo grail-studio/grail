@@ -244,18 +244,24 @@ class PostProcessor:
     async def tag_and_move(self, local_path: Path, item: dict) -> tuple[Path | None, dict | None]:
         started = _time.time()
         fields, release_mbid, release_group_mbid = await self.resolve_fields(item, local_path)
-        if not mb_failed_since(started):
+        mb_down = mb_failed_since(started)
+        found = bool(release_mbid or release_group_mbid)
+        if found and not mb_down:
             return await self.apply_fields(local_path, fields, release_mbid, release_group_mbid)
-        # MusicBrainz didn't answer: what it would have filled comes from
-        # Deezer for now, and the track is checked again once MusicBrainz
-        # is back (metadata/mb_pending.py).
+        # MusicBrainz didn't answer, or doesn't know the song (a small
+        # artist, a YouTube-only single): the album, year, number and cover
+        # come from Deezer. After an outage the track is checked again once
+        # MusicBrainz is back (metadata/mb_pending.py).
         stand_in = await self._deezer_stand_in(fields)
         dest, quality = await self.apply_fields(local_path, fields, release_mbid, release_group_mbid)
         if dest:
-            if stand_in and stand_in.get("cover_url") and not (release_mbid or release_group_mbid):
+            if stand_in and stand_in.get("cover_url") and not found:
                 await self._embed_cover_from_url(dest, stand_in["cover_url"])
-            mb_pending.mark(dest)
-            logger.info("MusicBrainz down: %s tagged from Deezer for now", dest.name)
+            if mb_down:
+                mb_pending.mark(dest)
+                logger.info("MusicBrainz down: %s tagged from Deezer for now", dest.name)
+            elif stand_in:
+                logger.info("Not in MusicBrainz: %s tagged from Deezer", dest.name)
         return dest, quality
 
     async def _deezer_stand_in(self, fields: dict[str, Any]) -> dict | None:

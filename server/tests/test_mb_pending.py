@@ -28,7 +28,7 @@ class Outage(unittest.TestCase):
 
 
 class TaggedWhileMusicBrainzIsDown(unittest.IsolatedAsyncioTestCase):
-    async def _tag(self, mb_down: bool):
+    async def _tag(self, mb_down: bool, found: bool = False):
         pp = PostProcessor()
         fields = {"title": "Song", "artist": "Band", "albumartist": "Band", "album": "",
                   "year": None, "track": None, "disc": 1}
@@ -38,7 +38,7 @@ class TaggedWhileMusicBrainzIsDown(unittest.IsolatedAsyncioTestCase):
         async def resolve(item, path):
             if mb_down:
                 musicbrainz.note_failure(musicbrainzngs.NetworkError())
-            return dict(fields), "", ""
+            return dict(fields), ("rel-1" if found else ""), ""
 
         async def apply(path, f, rm, rgm):
             seen.update(f)
@@ -61,11 +61,18 @@ class TaggedWhileMusicBrainzIsDown(unittest.IsolatedAsyncioTestCase):
         cover.assert_awaited_once()
         self.assertIn(str(dest), mb_pending.pending())
 
-    async def test_up_leaves_tags_alone(self):
+    async def test_found_leaves_tags_alone(self):
         musicbrainz._outage_at = 0.0
-        seen, dest, cover = await self._tag(mb_down=False)
+        seen, dest, cover = await self._tag(mb_down=False, found=True)
         self.assertEqual((seen["album"], seen["year"]), ("", None))
         cover.assert_not_awaited()
+        self.assertNotIn(str(dest), mb_pending.pending())
+
+    async def test_unknown_to_musicbrainz_takes_deezer_without_queueing(self):
+        musicbrainz._outage_at = 0.0
+        seen, dest, cover = await self._tag(mb_down=False)
+        self.assertEqual((seen["album"], seen["year"], seen["track"]), ("Record", 2020, 3))
+        cover.assert_awaited_once()
         self.assertNotIn(str(dest), mb_pending.pending())
 
     async def test_gone_file_leaves_the_list(self):
