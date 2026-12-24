@@ -38,10 +38,13 @@ RUN mkdir -p /data /downloads /music
 ARG GRAIL_VERSION=dev
 ENV GRAIL_VERSION=$GRAIL_VERSION
 
+# MALLOC_ARENA_MAX: fewer malloc pools for the server's many threads, 36 MB
+# less kept after a run of heavy jobs (measured on a Pi 5).
 ENV PYTHONPATH=/app \
     MUSIC_MANAGER_DATA=/data \
     MUSIC_DOWNLOAD_DIR=/downloads \
-    MUSIC_LIBRARY_DIR=/music
+    MUSIC_LIBRARY_DIR=/music \
+    MALLOC_ARENA_MAX=2
 
 EXPOSE 8080
 

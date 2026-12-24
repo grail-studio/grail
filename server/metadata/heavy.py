@@ -6,9 +6,15 @@ moment. Several downloads finishing together used to run them side by
 side and took the Pi out of memory. Holding HEAVY makes them take turns;
 how many may run at once follows Settings → Server (performance.py).
 """
+import ctypes
 import threading
 
 import performance
+
+try:
+    _trim = ctypes.CDLL("libc.so.6").malloc_trim
+except OSError:          # not glibc
+    _trim = None
 
 
 class _Turns:
@@ -27,7 +33,12 @@ class _Turns:
     def __exit__(self, *exc):
         with self._cond:
             self._busy -= 1
+            idle = self._busy == 0
             self._cond.notify_all()
+        # What the job freed goes back to the system: Python keeps it
+        # otherwise (~70 MB after hearing a track).
+        if idle and _trim:
+            _trim(0)
 
 
 HEAVY = _Turns()
