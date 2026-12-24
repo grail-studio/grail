@@ -72,8 +72,12 @@ async def finish(paths: list[str]) -> int:
         # put in without someone looking.
         if fields["title"] != old["title"] and _introduces_variant_marker(old["title"], fields["title"]):
             fields["title"] = old["title"]
+        # Not in MusicBrainz at all: Deezer fills what's empty, as for a new download.
+        stand_in = None if (release_mbid or release_group_mbid) else await pp._deezer_stand_in(fields)
         try:
             dest, _quality = await pp.apply_fields(f, fields, release_mbid, release_group_mbid)
+            if dest and stand_in and stand_in.get("cover_url") and not pp._has_embedded_art(Path(dest)):
+                await pp._embed_cover_from_url(Path(dest), stand_in["cover_url"])
         except Exception as exc:
             logger.warning("MusicBrainz retry: couldn't finish %s: %s", f.name, exc)
             _tried(path)
