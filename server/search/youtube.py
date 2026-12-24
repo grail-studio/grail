@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import logging
 import re
 import urllib.parse
@@ -97,6 +98,11 @@ def _run_search(url: str, max_results: int) -> list[dict]:
     return [e for e in ((info or {}).get("entries") or []) if e]
 
 
+# Several searches at once (Choose a copy on a few tracks) each read five
+# videos; all of them together are held to a few at a time.
+_DETAIL_TURNS = threading.BoundedSemaphore(3)
+
+
 def _detail(video_id: str) -> dict:
     """Full metadata for one candidate (artist, track, album, duration). The
     catalogue listing is "flat" and carries only the title, which isn't enough
@@ -108,7 +114,7 @@ def _detail(video_id: str) -> dict:
             "ignore_no_formats_error": True,
             "extractor_args": {"youtube": {"player_skip": ["js"]}}}
     try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
+        with _DETAIL_TURNS, yt_dlp.YoutubeDL(opts) as ydl:
             i = ydl.extract_info(f"{config.ytdlp.youtube_watch_url}{video_id}", download=False) or {}
     except Exception as exc:
         logger.debug("yt-dlp detail failed for %s: %s", video_id, exc)
