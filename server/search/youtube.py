@@ -102,7 +102,11 @@ def _detail(video_id: str) -> dict:
     catalogue listing is "flat" and carries only the title, which isn't enough
     to tell the studio track from someone's cover."""
     import yt_dlp  # type: ignore
-    opts = {"quiet": True, "no_warnings": True, "skip_download": True}
+    # Only the metadata is read: without the player's JavaScript yt-dlp
+    # starts no deno process (~200 MB each, five per search).
+    opts = {"quiet": True, "no_warnings": True, "skip_download": True,
+            "ignore_no_formats_error": True,
+            "extractor_args": {"youtube": {"player_skip": ["js"]}}}
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             i = ydl.extract_info(f"{config.ytdlp.youtube_watch_url}{video_id}", download=False) or {}

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from config import DATA_DIR, config
+from metadata.heavy import HEAVY
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +156,16 @@ def _ytdlp_download(
     logger.error("yt-dlp: all new files are temp/container files — conversion may have failed")
     return None, "Conversion failed — only temporary files were produced"
 
+
+def _ytdlp_download_in_turn(*args):
+    # Signed in, yt-dlp solves YouTube's JavaScript challenge in a separate
+    # deno process of ~200 MB. Two of those beside the mood check took the
+    # server past its memory limit, so downloads take turns with the other
+    # heavy jobs (metadata/heavy.py).
+    with HEAVY:
+        return _ytdlp_download(*args)
+
+
 class YouTubeDownloader:
     async def download(
         self,
@@ -170,7 +181,7 @@ class YouTubeDownloader:
         loop = asyncio.get_event_loop()
         local_path, error = await loop.run_in_executor(
             None,
-            _ytdlp_download,
+            _ytdlp_download_in_turn,
             url,
             dest_dir,
             use_flac,
