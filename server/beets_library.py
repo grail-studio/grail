@@ -241,6 +241,28 @@ def _get_quality_map(conn: sqlite3.Connection, item_ids: list[int]) -> dict[int,
     return out
 
 
+def album_artist_in_library(album: str, *artists: str) -> str:
+    """The album artist this album is already filed under, when the library
+    has the album by an overlapping artist: "Fred again.." for a new track
+    tagged "Fred again." or "LATIN MAFIA". One album then stays one card and
+    one folder instead of splitting on how a source spelled the artist.
+    Empty when the album isn't in the library."""
+    want = _base_title(album)
+    names = [_fold(a) for a in artists if _fold(a)]
+    if not want or not names:
+        return ""
+    with _conn() as conn:
+        rows = conn.execute("SELECT album, albumartist, artist FROM items WHERE album != ''").fetchall()
+    count: dict[str, int] = {}
+    for r in rows:
+        aa = _decode(r["albumartist"])
+        if not aa or _base_title(r["album"]) != want:
+            continue
+        if any(_artist_overlap(n, aa) or _artist_overlap(n, r["artist"]) for n in names):
+            count[aa] = count.get(aa, 0) + 1
+    return max(count, key=count.get) if count else ""
+
+
 @contextmanager
 def _conn():
     db = config.beets.db_path

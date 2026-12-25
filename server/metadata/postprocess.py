@@ -56,6 +56,7 @@ import aiohttp
 
 from beets_library import (
     add_file_to_db,
+    album_artist_in_library,
     get_item_id,
     remove_item_by_path,
     set_item_artist_credit,
@@ -335,6 +336,12 @@ class PostProcessor:
             logger.warning("Quality analysis failed for %s: %s", local_path.name, exc)
             quality = None
 
+        if fields.get("album"):
+            home = album_artist_in_library(fields["album"], fields.get("albumartist") or "", fields["artist"])
+            if home and home != fields.get("albumartist"):
+                logger.info("%s joins %r as filed under %r (was %r)", local_path.name, fields["album"],
+                            home, fields.get("albumartist"))
+                fields["albumartist"] = home
         tags = {
             "title": fields["title"],
             "artist": fields["artist"],

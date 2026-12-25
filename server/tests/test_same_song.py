@@ -52,5 +52,35 @@ class SameSong(unittest.TestCase):
         self.assertGreater(PostProcessor._sound_rank(a), PostProcessor._sound_rank(b))
 
 
+class AlbumArtistInLibrary(unittest.TestCase):
+    def setUp(self):
+        import sqlite3
+        from config import config
+        self.d = Path(tempfile.mkdtemp())
+        self.old, config.beets.db_path = config.beets.db_path, self.d / "lib.db"
+        c = sqlite3.connect(config.beets.db_path)
+        c.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, album TEXT, albumartist TEXT, artist TEXT)")
+        rows = [("9 months & 50 hours", "Fred again..", "LATIN MAFIA & Fred again..")] * 3 + [
+                ("9 months & 50 hours", "Fred again.", "Fred again.. & LATIN MAFIA"),
+                ("Greatest Hits", "Queen", "Queen")]
+        c.executemany("INSERT INTO items (album, albumartist, artist) VALUES (?,?,?)", rows)
+        c.commit(); c.close()
+
+    def tearDown(self):
+        from config import config
+        config.beets.db_path = self.old
+        shutil.rmtree(self.d)
+
+    def test_spelling_and_feature_join_the_album(self):
+        from beets_library import album_artist_in_library as home
+        self.assertEqual(home("9 months & 50 hours", "Fred again."), "Fred again..")
+        self.assertEqual(home("9 months & 50 hours", "LATIN MAFIA", "LATIN MAFIA & Fred again.."), "Fred again..")
+
+    def test_other_artist_or_album_is_left_alone(self):
+        from beets_library import album_artist_in_library as home
+        self.assertEqual(home("Greatest Hits", "ABBA"), "")
+        self.assertEqual(home("Secret Life", "Fred again.."), "")
+
+
 if __name__ == "__main__":
     unittest.main()
