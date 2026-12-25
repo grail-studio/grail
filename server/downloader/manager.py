@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from pathlib import Path
 
 from accounts import current_user_id, set_track_owner
@@ -26,6 +27,25 @@ from metadata.postprocess import PostProcessor
 
 logger = logging.getLogger(__name__)
 
+
+
+_COPY_MARK = re.compile(r"\s*[\(\[]\d{1,2}[\)\]]\s*$")
+
+
+def _one_per_song(files: list[dict]) -> list[dict]:
+    """A peer's folder often holds a song twice ("Fade.flac" and
+    "Fade (1).flac"). Keep one file per song: the better-rated, and of two
+    equal the one without the copy mark."""
+    best: dict[str, dict] = {}
+    for f in files:
+        name = (f.get("filename") or "").replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        marked = bool(_COPY_MARK.search(name))
+        key = (f.get("album_track") or _COPY_MARK.sub("", name)).casefold().strip()
+        rank = (f.get("quality_rating") or 0, not marked)
+        if key not in best or rank > best[key][0]:
+            best[key] = (rank, f)
+    keep = {id(f) for _, f in best.values()}
+    return [f for f in files if id(f) in keep]
 
 class DownloadManager:
     """
@@ -410,7 +430,7 @@ class DownloadManager:
     ) -> list[int]:
         """Queue all files from an album folder. Returns list of download IDs."""
         ids: list[int] = []
-        for f in files:
+        for f in _one_per_song(files):
             filename: str = f.get("filename", "")
             if not filename:
                 continue

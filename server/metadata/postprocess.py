@@ -356,6 +356,20 @@ class PostProcessor:
         moved = moved_from != dest.resolve()
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
+            if moved and dest.exists() and self._same_song(dest, local_path, fields):
+                # The same song is already there (an album downloaded twice,
+                # a peer folder holding "X.flac" and "X (1).flac", a retag
+                # moving a track onto its earlier copy). Keep the better of
+                # the two instead of filing a "(2)" copy beside it.
+                if self._sound_rank(local_path) > self._sound_rank(dest):
+                    logger.info("Same song already at %s - replacing it with the better copy", dest.name)
+                    remove_item_by_path(dest.resolve())
+                    dest.unlink()
+                else:
+                    logger.info("Same song already at %s - keeping it, dropping %s", dest.name, local_path.name)
+                    local_path.unlink()
+                    remove_item_by_path(moved_from)
+                    return dest, None
             if moved and dest.exists():
                 # dest already holds a DIFFERENT file (moved=True means our
                 # source path isn't dest) — moving onto it would silently
@@ -400,6 +414,37 @@ class PostProcessor:
     def _move_sync(src: Path, dest: Path) -> None:
         import shutil
         shutil.move(str(src), str(dest))
+
+    @staticmethod
+    def _same_song(existing: Path, new: Path, fields: dict[str, Any]) -> bool:
+        """True when `existing` holds the song `new` is being filed as: same
+        title tag and lengths within 3 s. Two different songs that resolve to
+        one path (a wrong AcoustID match) differ in title or length."""
+        try:
+            import mutagen
+            old, cur = mutagen.File(existing, easy=True), mutagen.File(new, easy=True)
+            if old is None or cur is None:
+                return False
+            fold = lambda t: re.sub(r"\W+", "", (t or "").casefold())
+            title = fold((old.get("title") or [""])[0])
+            if not title or title != fold(fields.get("title")):
+                return False
+            return abs(old.info.length - cur.info.length) <= 3
+        except Exception:
+            return False
+
+    @staticmethod
+    def _sound_rank(path: Path) -> tuple:
+        """Which copy sounds better: lossless first, then bit depth, sample
+        rate, bitrate."""
+        try:
+            import mutagen
+            info = mutagen.File(path).info
+        except Exception:
+            return (0, 0, 0, 0)
+        lossless = path.suffix.lower() in (".flac", ".wav", ".aiff", ".aif", ".alac")
+        return (int(lossless), getattr(info, "bits_per_sample", 0) or 0,
+                getattr(info, "sample_rate", 0) or 0, getattr(info, "bitrate", 0) or 0)
 
     @staticmethod
     def _disambiguate_path(dest: Path) -> Path:
