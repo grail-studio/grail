@@ -1590,9 +1590,9 @@ struct AlbumCopyPicker: View {
 /// Searches still open (pick a copy from them) and Gets in progress on top,
 /// then what the server is downloading (everyone's, like the web's queue).
 struct DownloadsView: View {
-    @EnvironmentObject private var getter: GetStore
-    @State private var openTrack: CatalogTrack?
-    @State private var openAlbum: CatalogAlbum?
+    @EnvironmentObject fileprivate var getter: GetStore
+    @State fileprivate var openTrack: CatalogTrack?
+    @State fileprivate var openAlbum: CatalogAlbum?
 
     @Environment(\.dismiss) private var dismiss
     @State private var showAllDone = false
@@ -1612,15 +1612,42 @@ struct DownloadsView: View {
         return order.compactMap { groups[$0] }
     }
     /// The waiting download whose choices are open.
-    @State private var actingActive: DownloadItem?
+    @State fileprivate var actingActive: DownloadItem?
     /// The album being downloaded whose choices are open.
-    @State private var actingAlbum: [DownloadItem]?
+    @State fileprivate var actingAlbum: [DownloadItem]?
     private var failed: [DownloadItem] { getter.queue.filter { $0.status == "failed" }.reversed() }
     private var done: [DownloadItem] { getter.queue.filter { !$0.isActive && $0.status != "failed" }.reversed() }
     private var canClear: Bool { !failed.isEmpty || !done.isEmpty || getter.searches.contains { !$0.running } }
 
     private var gets: [(key: String, job: GetJob)] {
         getter.jobs.filter { !$0.value.isDone }.map { ($0.key, $0.value) }.sorted { $0.key < $1.key }
+    }
+
+    @ViewBuilder private var activeSection: some View {
+            if !active.isEmpty {
+                PageSection(title: L("Downloading"), subtitle: L("Tap one to cancel it or choose another copy")) {
+                    ForEach(activeGroups, id: \.first!.id) { group in
+                        if group.count > 1 {
+                            Button { actingAlbum = group } label: {
+                                AlbumDownloadHeader(items: group).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        ForEach(group) { item in
+                            Button { actingActive = item } label: {
+                                DownloadRow(item: item, inAlbum: group.count > 1).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.leading, group.count > 1 ? 34 : 0)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) { Task { await getter.cancel([item]) } } label: {
+                                    Label(L("Cancel"), systemImage: "xmark")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
     }
 
     var body: some View {
@@ -1674,30 +1701,7 @@ struct DownloadsView: View {
                     }
                 }
     
-                if !active.isEmpty {
-                    PageSection(title: L("Downloading"), subtitle: L("Tap one to cancel it or choose another copy")) {
-                        ForEach(activeGroups, id: \.first!.id) { group in
-                            if group.count > 1 {
-                                Button { actingAlbum = group } label: {
-                                    AlbumDownloadHeader(items: group).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            ForEach(group) { item in
-                                Button { actingActive = item } label: {
-                                    DownloadRow(item: item, inAlbum: group.count > 1).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.leading, group.count > 1 ? 34 : 0)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button(role: .destructive) { Task { await getter.cancel([item]) } } label: {
-                                        Label(L("Cancel"), systemImage: "xmark")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                activeSection
 
                 if !failed.isEmpty {
                     PageSection(title: L("Failed"), subtitle: L("Tap one to try again or find it at someone else")) {
@@ -1764,6 +1768,7 @@ struct DownloadsView: View {
         }
         .listStyle(.plain)
         .grailPaper()
+        .modifier(ActiveChoices(view: self))
         .sheet(item: $openTrack) { SourcePickerView(track: $0).grailSheet() }
         .sheet(item: $openAlbum) { AlbumCopyPicker(album: $0).grailSheet() }
         .grailHeader(L("Downloads"), leading: {
@@ -1788,35 +1793,6 @@ struct DownloadsView: View {
         } message: { item in
             Text(item.error ?? L("The download failed."))
         }
-        .confirmationDialog(actingActive?.title ?? "", isPresented: Binding(get: { actingActive != nil },
-                                                                             set: { if !$0 { actingActive = nil } }),
-                            titleVisibility: .visible, presenting: actingActive) { item in
-            if item.isSoulseek {
-                Button(L("Find it at someone else")) { getter.switchCopy(item) }
-            }
-            Button(L("Choose a copy…")) {
-                Task { await getter.cancel([item]); openTrack = item.asTrack }
-            }
-            Button(L("Cancel download"), role: .destructive) { Task { await getter.cancel([item]) } }
-        } message: { item in
-            Text(item.person.map { L("Waiting for {0} to send it.", $0) } ?? L("Waiting for its turn."))
-        }
-        .confirmationDialog(actingAlbum?.first?.album ?? "", isPresented: Binding(get: { actingAlbum != nil },
-                                                                                   set: { if !$0 { actingAlbum = nil } }),
-                            titleVisibility: .visible, presenting: actingAlbum) { items in
-            Button(L("Choose another copy of the album…")) {
-                Task {
-                    await getter.cancel(items)
-                    let first = items[0]
-                    openAlbum = CatalogAlbum(name: first.album ?? "", artist: first.artist ?? "", deezerID: nil,
-                                             imageURL: nil, recordType: nil, trackCount: nil, year: nil)
-                }
-            }
-            Button(L("Cancel the album"), role: .destructive) { Task { await getter.cancel(items) } }
-        } message: { items in
-            Text(items.first?.person.map { L("{0} tracks wait for {1} to send them.", items.count, $0) }
-                 ?? L("{0} tracks", items.count))
-        }
         .confirmationDialog(L("Clear the finished and failed downloads from this list?"), isPresented: $confirmClear,
                             titleVisibility: .visible) {
             Button(L("Clear list"), role: .destructive) { Task { await getter.clearFinished() } }
@@ -1825,6 +1801,45 @@ struct DownloadsView: View {
         }
         .task { await getter.refresh() }
         .refreshable { await getter.refresh() }
+    }
+}
+
+/// The choices of a waiting download and of an album being downloaded, kept
+/// out of DownloadsView.body so the compiler can check it in time.
+private struct ActiveChoices: ViewModifier {
+    let view: DownloadsView
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(view.actingActive?.title ?? "", isPresented: Binding(get: { view.actingActive != nil },
+                                                                                 set: { if !$0 { view.actingActive = nil } }),
+                                titleVisibility: .visible, presenting: view.actingActive) { item in
+                if item.isSoulseek {
+                    Button(L("Find it at someone else")) { view.getter.switchCopy(item) }
+                }
+                Button(L("Choose a copy…")) {
+                    Task { await view.getter.cancel([item]); view.openTrack = item.asTrack }
+                }
+                Button(L("Cancel download"), role: .destructive) { Task { await view.getter.cancel([item]) } }
+            } message: { item in
+                Text(item.person.map { L("Waiting for {0} to send it.", $0) } ?? L("Waiting for its turn."))
+            }
+            .confirmationDialog(view.actingAlbum?.first?.album ?? "", isPresented: Binding(get: { view.actingAlbum != nil },
+                                                                                       set: { if !$0 { view.actingAlbum = nil } }),
+                                titleVisibility: .visible, presenting: view.actingAlbum) { items in
+                Button(L("Choose another copy of the album…")) {
+                    Task {
+                        await view.getter.cancel(items)
+                        let first = items[0]
+                        view.openAlbum = CatalogAlbum(name: first.album ?? "", artist: first.artist ?? "", deezerID: nil,
+                                                 imageURL: nil, recordType: nil, trackCount: nil, year: nil)
+                    }
+                }
+                Button(L("Cancel the album"), role: .destructive) { Task { await view.getter.cancel(items) } }
+            } message: { items in
+                Text(items.first?.person.map { L("{0} tracks wait for {1} to send them.", items.count, $0) }
+                     ?? L("{0} tracks", items.count))
+            }
     }
 }
 
