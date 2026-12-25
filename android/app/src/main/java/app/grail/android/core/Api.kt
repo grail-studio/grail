@@ -116,11 +116,15 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
         }
     }
 
-    suspend fun json(path: String, method: String = "GET", body: JsonElement? = null, timeoutSec: Long = 10): JsonElement =
-        GrailJson.parseToJsonElement(raw(path, method, body, timeoutSec))
+    suspend fun json(path: String, method: String = "GET", body: JsonElement? = null, timeoutSec: Long = 10): JsonElement {
+        val text = raw(path, method, body, timeoutSec)
+        return withContext(Dispatchers.Default) { GrailJson.parseToJsonElement(text) }
+    }
 
-    suspend fun <T> get(path: String, serializer: KSerializer<T>, timeoutSec: Long = 10): T =
-        GrailJson.decodeFromString(serializer, raw(path, timeoutSec = timeoutSec))
+    suspend fun <T> get(path: String, serializer: KSerializer<T>, timeoutSec: Long = 10): T {
+        val text = raw(path, timeoutSec = timeoutSec)
+        return withContext(Dispatchers.Default) { GrailJson.decodeFromString(serializer, text) }
+    }
 
     private fun looksLikeJson(text: String): Boolean {
         val t = text.trimStart()
@@ -196,7 +200,9 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
             if (size < page) break
             offset += page
         }
-        return all
+        // Pages are fetched by offset: an import between two pages (or rows
+        // that sort alike) can bring the same track twice.
+        return all.distinctBy { it.id }
     }
 
     suspend fun likedIds(): List<Int> = get("/api/library/liked/ids", ListSerializer(Int.serializer()))

@@ -75,7 +75,9 @@ class RemoteSession(
     }
 
     suspend fun sendNow(cmd: String, args: Map<String, JsonElement> = emptyMap()) {
-        runCatching { api.playerCommand(cmd, args) }.onSuccess(::accept)
+        try { accept(api.playerCommand(cmd, args)) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) {}
     }
 
     fun accept(snap: PlayerSnapshot) {

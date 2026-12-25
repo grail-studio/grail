@@ -225,7 +225,9 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
 fun SpeakersDialog(onDismiss: () -> Unit) {
     val g = GrailApp.graph
     val st by g.player.state.collectAsState()
-    val scope = rememberCoroutineScope()
+    // The app's scope, not the dialog's: picking closes the dialog, and that
+    // cancelled the request half way (the music stayed on the phone).
+    val scope = g.scope
     var list by remember { mutableStateOf<List<Speaker>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<Speaker?>(null) }

@@ -253,6 +253,12 @@ class SaveService : DownloadService(
     R.string.downloads_channel,
     R.string.downloads_channel_description,
 ) {
+    // Android 15 allows a data-sync service 6 hours a day; past that it must
+    // stop here or the system crashes the app. Saving picks up on next start.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
+
     private val helper by lazy { DownloadNotificationHelper(this, CHANNEL_ID) }
 
     override fun getDownloadManager(): DownloadManager = GrailApp.graph.saves.manager

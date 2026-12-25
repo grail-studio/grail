@@ -73,7 +73,8 @@ class DiscoverStore(
                 err?.let(connectivity::noteMissing)
                 _results.value = Results(
                     query,
-                    t.getOrNull()?.items.orEmpty(), a.getOrNull()?.items.orEmpty(), r.getOrNull()?.items.orEmpty(),
+                    t.getOrNull()?.items.orEmpty().distinctBy { it.key }, a.getOrNull()?.items.orEmpty().distinctBy { it.key },
+                    r.getOrNull()?.items.orEmpty().distinctBy { it.name.lowercase() },
                     loading = false,
                     error = if (t.isFailure && a.isFailure && r.isFailure) err?.message ?: tr("Search failed") else null,
                     blocked = listOf(t, a, r).any { it.getOrNull()?.blocked == true },

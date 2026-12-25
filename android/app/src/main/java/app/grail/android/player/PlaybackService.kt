@@ -22,6 +22,7 @@ import androidx.media3.session.MediaSessionService
 import app.grail.android.GrailApp
 import app.grail.android.MainActivity
 import app.grail.android.core.MediaStorage
+import app.grail.android.logErrors
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
@@ -51,7 +52,7 @@ class PlaybackService : MediaSessionService() {
     private val graph get() = GrailApp.graph
     private lateinit var player: ExoPlayer
     private var session: MediaSession? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + logErrors("PlaybackService"))
     private lateinit var saved: SavedQueue
 
     private var prefetch: Job? = null
@@ -86,10 +87,12 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         // Covers need the sign-in cookie, like everything else from the server.
+        val coverThread = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
         val bitmaps = CacheBitmapLoader(
-            DataSourceBitmapLoader(
-                MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor()),
-                OkHttpDataSource.Factory(graph.api.http),
+            SmallBitmapLoader(
+                DataSourceBitmapLoader(coverThread, OkHttpDataSource.Factory(graph.api.http)),
+                graph.api.http,
+                coverThread,
             ),
         )
         session = MediaSession.Builder(this, player)

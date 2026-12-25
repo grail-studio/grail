@@ -77,7 +77,7 @@ class Nav(
                 }
             },
             openAlbum = { album(it.albumKey) },
-            openArtist = { artist(it.displayAlbumArtist) },
+            openArtist = { if (it.displayAlbumArtist.isNotBlank()) artist(it.displayAlbumArtist) },
         )
     }
 }
@@ -145,7 +145,7 @@ fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> U
         }
         if (list.isNotEmpty()) item { PlayButtons(list, save = false) }
         if (loaded && snap.tracks.isEmpty()) item { Empty(tr("No music yet"), tr("Find some in Discover, or add your own files in Settings → Add music.")) }
-        itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+        itemsIndexed(list, key = { i, t -> "$i-${t.id}" }) { i, t ->
             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(list, i) }
         }
     }
@@ -202,7 +202,7 @@ fun AlbumScreen(key: String, nav: Nav, padding: PaddingValues, onAddToPlaylist: 
             }
         }
         item { PlayButtons(album.tracks) }
-        itemsIndexed(album.tracks, key = { _, t -> t.id }) { i, t ->
+        itemsIndexed(album.tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
             TrackRow(t, player.current?.id == t.id, actions, showCover = false, number = t.realTrack ?: (i + 1)) {
                 g.player.play(album.tracks, i)
             }
@@ -221,7 +221,8 @@ fun ArtistsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () -
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item { ScreenTitle(tr("Artists")) { onSettings() } }
         item { SearchField(q, { q = it }, tr("Search artists")) }
-        items(list, key = { it.name.lowercase() }) { a ->
+        // "Unknown artist" (no tag) and a real "Unknown Artist" share a name.
+        itemsIndexed(list, key = { i, a -> "$i-${a.name.lowercase()}" }) { _, a ->
             Row(
                 Modifier.fillMaxWidth().clickable { nav.artist(a.name) }.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -269,7 +270,7 @@ fun ArtistScreen(name: String, nav: Nav, padding: PaddingValues, onAddToPlaylist
             }
         }
         item { Text(tr("Tracks"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
-        itemsIndexed(artist.tracks, key = { _, t -> t.id }) { i, t ->
+        itemsIndexed(artist.tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(artist.tracks, i) }
         }
     }
@@ -393,7 +394,8 @@ fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
     var creating by remember { mutableStateOf(false) }
     fun add(id: Int) {
         onDismiss()
-        scope.launch {
+        // Not the dialog's scope: closing the dialog would cancel the request.
+        g.scope.launch {
             runCatching { g.playlists.add(listOf(track.id), id) }
                 .onSuccess { g.player.say(tr("Added to {0}", g.playlists.playlist(id)?.name ?: tr("the playlist"))) }
                 .onFailure { g.player.say(it.message ?: tr("Playlists need the server")) }

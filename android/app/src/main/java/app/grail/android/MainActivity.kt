@@ -142,8 +142,9 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     }
 
     val navs = Nav(
-        album = { nav.navigate("album/${Uri.encode(it)}") },
-        artist = { nav.navigate("artist/${Uri.encode(it)}") },
+        album = { if (it.isNotBlank()) nav.navigate("album/${Uri.encode(it)}") },
+        // A track with no artist tag has no artist page: "artist/" matches no route.
+        artist = { if (it.isNotBlank()) nav.navigate("artist/${Uri.encode(it)}") },
         playlist = { nav.navigate("playlist/$it") },
         back = { nav.popBackStack() },
         admin = { nav.navigate("admin") },

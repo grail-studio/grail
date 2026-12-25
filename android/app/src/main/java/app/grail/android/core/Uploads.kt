@@ -137,7 +137,11 @@ class Uploads(private val context: Context, private val api: Api, private val sc
             override fun contentType(): MediaType = "application/octet-stream".toMediaType()
             override fun contentLength(): Long = if (item.size > 0) item.size else -1
             override fun writeTo(sink: BufferedSink) {
-                val input = context.contentResolver.openInputStream(item.uri) ?: error("Can't read ${item.path}")
+                // An IOException, not error(): OkHttp re-throws anything else on
+                // its own thread and that kills the app.
+                val input = try { context.contentResolver.openInputStream(item.uri) }
+                    catch (e: SecurityException) { throw java.io.IOException(e) }
+                    ?: throw java.io.IOException("Can't read ${item.path}")
                 input.source().use { src ->
                     var sent = 0L
                     while (true) {

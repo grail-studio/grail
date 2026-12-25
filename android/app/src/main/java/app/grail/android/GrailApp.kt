@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
  */
 @UnstableApi
 class Graph(app: Application) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    // A stray exception in a background job is logged, not fatal to the app.
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + logErrors("Grail"))
     val settings = Settings(app)
     val cookies = PersistentCookieJar(app)
     val api = Api(settings, cookies)
@@ -90,6 +91,9 @@ class GrailApp : Application(), ImageLoaderFactory {
 
     /** Covers come from the person's own server and need its sign-in cookie. */
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        // Keep covers past the server's one-day max-age, so they show offline;
+        // a changed cover has a new ?v= in its URL anyway.
+        .respectCacheHeaders(false)
         .okHttpClient { graph.api.http }
         .diskCache {
             DiskCache.Builder().directory(cacheDir.resolve("covers")).maxSizeBytes(200L * 1024 * 1024).build()
@@ -103,4 +107,9 @@ class GrailApp : Application(), ImageLoaderFactory {
         lateinit var graph: Graph
             private set
     }
+}
+
+/** For app-wide scopes: an uncaught error in one job is logged instead of killing the app. */
+fun logErrors(tag: String) = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+    android.util.Log.w(tag, "Background job failed", e)
 }

@@ -284,9 +284,14 @@ class PlayerController(
             val st = _state.value
             val c = controller
             if (remote == null && st.current != null) {
+                // At most 500 around the current one: the whole library as a
+                // queue comes back in every snapshot and swamps the phone.
+                val at = st.index.coerceAtLeast(0)
+                val from = (at - 100).coerceAtLeast(0)
+                val ids = st.queue.drop(from).take(500).map { JsonPrimitive(it.id) }
                 api.playerCommand("load", mapOf(
-                    "track_ids" to JsonArray(st.queue.map { JsonPrimitive(it.id) }),
-                    "index" to JsonPrimitive(st.index.coerceAtLeast(0)),
+                    "track_ids" to JsonArray(ids),
+                    "index" to JsonPrimitive(at - from),
                     "position" to JsonPrimitive(_clock.value.position),
                 ))
             }
@@ -298,6 +303,8 @@ class PlayerController(
             session.start()
             watchRemote(session)
             _message.value = tr("Playing on {0}", speaker.name)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _message.value = e.message ?: tr("Couldn't reach the speaker")
         }

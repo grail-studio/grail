@@ -166,7 +166,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             ) { Text(if (savedMood == m.id) tr("Saved as a playlist") else tr("Save as playlist")) }
                         }
-                        itemsIndexed(list, key = { _, t -> "m${m.id}${t.id}" }) { i, t ->
+                        itemsIndexed(list, key = { i, t -> "m${m.id}|$i|${t.id}" }) { i, t ->
                             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(list, i) }
                         }
                     }
@@ -177,8 +177,8 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                 item { Section(tr("Recently added")) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                        items(recent, key = { it.id }) { t ->
-                            Column(Modifier.width(132.dp).clickable { g.player.play(recent, recent.indexOf(t)) }.padding(4.dp)) {
+                        itemsIndexed(recent, key = { i, t -> "r$i|${t.id}" }) { i, t ->
+                            Column(Modifier.width(132.dp).clickable { g.player.play(recent, i) }.padding(4.dp)) {
                                 Cover(coverOf(t), 124.dp, corner = 8.dp)
                                 Text(t.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                                 Text(t.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -195,7 +195,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
             item { Section(tr("Artists")) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    items(results.artists, key = { "ar${it.name}" }) { a ->
+                    itemsIndexed(results.artists, key = { i, a -> "ar$i|${a.name}" }) { _, a ->
                         Column(
                             Modifier.width(96.dp).clickable { q = a.name; g.discover.search(a.name) }.padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -209,11 +209,11 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
         }
         if (results.albums.isNotEmpty()) {
             item { Section(tr("Albums")) }
-            items(results.albums, key = { it.key }) { a -> CatalogAlbumRow(a, jobs[a.key]) }
+            itemsIndexed(results.albums, key = { i, a -> "a$i|${a.key}" }) { _, a -> CatalogAlbumRow(a, jobs[a.key]) }
         }
         if (results.tracks.isNotEmpty()) {
             item { Section(tr("Songs")) }
-            items(results.tracks, key = { it.key }) { t -> CatalogTrackRow(t, jobs[t.key]) }
+            itemsIndexed(results.tracks, key = { i, t -> "t$i|${t.key}" }) { _, t -> CatalogTrackRow(t, jobs[t.key]) }
         }
     }
 }

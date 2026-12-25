@@ -524,7 +524,7 @@ class BeetsLibrary:
         # id DESC breaks ties: a bulk import gives many items the same `added`.
         order = {
             "newest": "added DESC, id DESC",
-        }.get(sort, "albumartist, year, album, disc, track")
+        }.get(sort, "albumartist, year, album, disc, track, id")
         with _conn() as conn:
             rows = conn.execute(
                 f"SELECT * FROM items ORDER BY {order} LIMIT ? OFFSET ?",
