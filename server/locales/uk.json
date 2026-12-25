@@ -1505,5 +1505,13 @@
  "Good": "Добре",
  "Uncertain": "Під питанням",
  "Poor": "Погано",
- "Never": "Ніколи"
+ "Never": "Ніколи",
+ "Cancel download": "Скасувати завантаження",
+ "Cancel the album": "Скасувати альбом",
+ "Choose another copy of the album…": "Вибрати іншу копію альбому…",
+ "from {0}": "від {0}",
+ "Waiting for {0} to send it.": "Чекаємо, поки {0} почне віддавати.",
+ "Waiting for its turn.": "Чекає своєї черги.",
+ "{0} tracks wait for {1} to send them.": "Чекаємо, поки {1} почне віддавати (треків: {0}).",
+ "Tap one to cancel it or choose another copy": "Торкнись, щоб скасувати або вибрати іншу копію"
 }

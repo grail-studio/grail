@@ -184,6 +184,23 @@ final class GetStore: ObservableObject {
         poll()
     }
 
+    /// Stop downloads that haven't finished (a person who never sends).
+    func cancel(_ items: [DownloadItem]) async {
+        let ids = Set(items.map(\.id))
+        for id in ids {
+            _ = try? await APIClient.shared.request("/api/download/\(id)/cancel", method: "POST")
+        }
+        await refresh()
+    }
+
+    /// A waiting download from another person: stop it, then ask the others.
+    func switchCopy(_ item: DownloadItem) {
+        Task {
+            await cancel([item])
+            elsewhere(item)
+        }
+    }
+
     /// A failed download from another person: the server searches again, skips
     /// those who already failed, and restarts the same entry.
     func elsewhere(_ item: DownloadItem) {

@@ -1274,7 +1274,9 @@ struct CatalogAlbumView: View {
 
     @ViewBuilder private var getAlbumButton: some View {
         let job = getter.job(for: GetStore.key(album: album))
-        let busy = job.map { $0.status == "searching" || $0.status == "queued" || $0.status == "already" } ?? false
+        // Only a running search locks it: once queued, another copy or the
+        // missing tracks can still be asked for (a person may never send).
+        let busy = job?.status == "searching"
         Menu {
             Button { getter.get(album) } label: { Label(L("Best copy"), systemImage: "sparkles") }
             Button { choosing = true } label: { Label(L("Choose a copy…"), systemImage: "list.bullet") }
@@ -1599,6 +1601,20 @@ struct DownloadsView: View {
     @State private var acting: DownloadItem?
 
     private var active: [DownloadItem] { getter.queue.filter(\.isActive) }
+    /// Active downloads, the tracks of one album together.
+    private var activeGroups: [[DownloadItem]] {
+        var order: [String] = [], groups: [String: [DownloadItem]] = [:]
+        for item in active {
+            let key = item.album.map { "\(item.artist ?? "")\u{1F}\($0)" } ?? "#\(item.id)"
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(item)
+        }
+        return order.compactMap { groups[$0] }
+    }
+    /// The waiting download whose choices are open.
+    @State private var actingActive: DownloadItem?
+    /// The album being downloaded whose choices are open.
+    @State private var actingAlbum: [DownloadItem]?
     private var failed: [DownloadItem] { getter.queue.filter { $0.status == "failed" }.reversed() }
     private var done: [DownloadItem] { getter.queue.filter { !$0.isActive && $0.status != "failed" }.reversed() }
     private var canClear: Bool { !failed.isEmpty || !done.isEmpty || getter.searches.contains { !$0.running } }
@@ -1659,8 +1675,27 @@ struct DownloadsView: View {
                 }
     
                 if !active.isEmpty {
-                    PageSection(title: L("Downloading")) {
-                        ForEach(active) { DownloadRow(item: $0) }
+                    PageSection(title: L("Downloading"), subtitle: L("Tap one to cancel it or choose another copy")) {
+                        ForEach(activeGroups, id: \.first!.id) { group in
+                            if group.count > 1 {
+                                Button { actingAlbum = group } label: {
+                                    AlbumDownloadHeader(items: group).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            ForEach(group) { item in
+                                Button { actingActive = item } label: {
+                                    DownloadRow(item: item, inAlbum: group.count > 1).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.leading, group.count > 1 ? 34 : 0)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) { Task { await getter.cancel([item]) } } label: {
+                                        Label(L("Cancel"), systemImage: "xmark")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -1753,6 +1788,35 @@ struct DownloadsView: View {
         } message: { item in
             Text(item.error ?? L("The download failed."))
         }
+        .confirmationDialog(actingActive?.title ?? "", isPresented: Binding(get: { actingActive != nil },
+                                                                             set: { if !$0 { actingActive = nil } }),
+                            titleVisibility: .visible, presenting: actingActive) { item in
+            if item.isSoulseek {
+                Button(L("Find it at someone else")) { getter.switchCopy(item) }
+            }
+            Button(L("Choose a copy…")) {
+                Task { await getter.cancel([item]); openTrack = item.asTrack }
+            }
+            Button(L("Cancel download"), role: .destructive) { Task { await getter.cancel([item]) } }
+        } message: { item in
+            Text(item.person.map { L("Waiting for {0} to send it.", $0) } ?? L("Waiting for its turn."))
+        }
+        .confirmationDialog(actingAlbum?.first?.album ?? "", isPresented: Binding(get: { actingAlbum != nil },
+                                                                                   set: { if !$0 { actingAlbum = nil } }),
+                            titleVisibility: .visible, presenting: actingAlbum) { items in
+            Button(L("Choose another copy of the album…")) {
+                Task {
+                    await getter.cancel(items)
+                    let first = items[0]
+                    openAlbum = CatalogAlbum(name: first.album ?? "", artist: first.artist ?? "", deezerID: nil,
+                                             imageURL: nil, recordType: nil, trackCount: nil, year: nil)
+                }
+            }
+            Button(L("Cancel the album"), role: .destructive) { Task { await getter.cancel(items) } }
+        } message: { items in
+            Text(items.first?.person.map { L("{0} tracks wait for {1} to send them.", items.count, $0) }
+                 ?? L("{0} tracks", items.count))
+        }
         .confirmationDialog(L("Clear the finished and failed downloads from this list?"), isPresented: $confirmClear,
                             titleVisibility: .visible) {
             Button(L("Clear list"), role: .destructive) { Task { await getter.clearFinished() } }
@@ -1764,18 +1828,42 @@ struct DownloadsView: View {
     }
 }
 
+/// The album a group of downloads belongs to: its name, artist, how many
+/// tracks and from whom; tapping it opens the album's choices.
+private struct AlbumDownloadHeader: View {
+    let items: [DownloadItem]
+
+    var body: some View {
+        let first = items[0]
+        HStack(spacing: 12) {
+            Image(systemName: "square.stack").foregroundStyle(Color.grailPink).frame(width: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(first.album ?? "—").font(.grailHand(19)).foregroundStyle(Color.grailText).lineLimit(1)
+                Text([first.artist, L("Album"), L("{0} tracks", items.count), first.person.map { L("from {0}", $0) }]
+                        .compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)).grailChip()
+        }
+    }
+}
+
 /// One download: title, artist · album · format, its error if it failed,
 /// progress or status on the right.
 private struct DownloadRow: View {
     let item: DownloadItem
     /// The server is searching for it at other people.
     var looking = false
+    /// Under its album's header: artist and album are said there.
+    var inAlbum = false
 
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title ?? "—").font(.grailHand(17)).foregroundStyle(Color.grailText).lineLimit(1)
-                Text([item.artist, item.album, item.format].compactMap { $0 }.joined(separator: " · "))
+                Text((inAlbum ? [item.format] : [item.artist, item.album, item.format]).compactMap { $0 }
+                        .joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let err = item.error, item.status == "failed" {
                     Text(err).font(.caption2).foregroundStyle(.red).lineLimit(2)
