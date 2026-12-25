@@ -567,6 +567,23 @@ body.dark .pr-section-lbl, body.dark .lib-section-heading { font-family: var(--h
   #player-vinyl, .player-title { cursor: pointer; }
 }
 
+/* The full-screen player never grows taller than the screen: its top bar
+   (Minimize, Devices) stays on screen and the rest scrolls under it. */
+.player-sheet-inner { max-height: 100dvh; overflow-y: auto; }
+.player-sheet-handle, .player-sheet-topbar { position: sticky; z-index: 2; background: inherit; }
+.player-sheet-handle { top: 0; }
+.player-sheet-topbar { top: 20px; }
+@media (max-width: 768px) {
+  .player-sheet-inner { padding-top: env(safe-area-inset-top); }
+}
+.player-sheet-speaker-btn {
+  display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+  font-family: var(--hand); font-size: 17px; color: var(--text);
+  background: var(--paper, transparent); border: 2px solid var(--ink); border-radius: 999px;
+  padding: 6px 16px; box-shadow: 2px 2px 0 var(--ink); cursor: pointer;
+}
+.player-sheet-speaker-btn:active { transform: translate(2px,2px); box-shadow: 0 0 0 var(--ink); }
+
 /* Opened from the full-screen player (z-index 600) too: above it, or they
    open behind it. The track menu, track info, lyrics. */
 .track-menu { z-index: 700; }
