@@ -113,7 +113,8 @@ fun AdminScreen(padding: PaddingValues) {
         scope.launch {
             try {
                 work()
-                message = done
+                // Not over what the work itself said (a scan's result).
+                if (done != null) message = done
                 failed = false
             } catch (e: Exception) {
                 message = e.message ?: tr("Something went wrong")
@@ -121,6 +122,7 @@ fun AdminScreen(padding: PaddingValues) {
             }
             runCatching { load() }
             busy = false
+            scanning = false
         }
     }
 
@@ -250,6 +252,11 @@ fun AdminScreen(padding: PaddingValues) {
                 }, enabled = !busy && newName.isNotBlank() && newPass.isNotEmpty()) { Text(tr("Add")) }
             }
         }
+
+        AdminSpeakers(people, busy) { d, w -> act(d, w) }
+        AdminSharing(busy) { d, w -> act(d, w) }
+        AdminLyrics(busy) { d, w -> act(d, w) }
+        AdminBlocked(busy) { d, w -> act(d, w) }
 
         if (settings != null) {
             AdminGroup(tr("Music folder")) {

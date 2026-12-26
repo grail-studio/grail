@@ -176,3 +176,74 @@ suspend fun Api.updateStatus(fresh: Boolean = false): UpdateStatus? = try {
 suspend fun Api.startUpdate() {
     raw("/api/admin/update", "POST", timeoutSec = 20)
 }
+
+// ── Speakers, sharing, lyrics, blocked (as iOS AdminAPI.swift) ─────────────
+
+@Serializable
+data class AdminSpeaker(val id: String, val name: String = "", val members: List<Int> = emptyList(), val token: String? = null)
+
+@Serializable
+data class PendingSpeaker(val code: String, val name: String = "")
+
+@Serializable
+data class FoundSpeakers(val finder: Boolean = false, val speakers: List<Item> = emptyList()) {
+    @Serializable
+    data class Item(val uid: String, val kind: String = "", val name: String = "", val detail: String = "", val added: Boolean = false) {
+        val place: String get() = when (kind) {
+            "wired" -> tr("Plugged into the server")
+            "bluetooth" -> "Bluetooth"
+            else -> tr("On the network")
+        }
+    }
+}
+
+@Serializable
+data class SharingStatus(val enabled: Boolean = false, @SerialName("file_count") val fileCount: Int = 0)
+
+@Serializable
+data class LyricsBackfill(val running: Boolean = false, val total: Int? = null, val done: Int? = null)
+
+@Serializable
+data class BlockedScan(val artists: List<Artist> = emptyList(), val checked: Int = 0, val total: Int = 0, val unchecked: Int = 0) {
+    @Serializable
+    data class Song(val id: Int, val title: String? = null, val artist: String? = null, val album: String? = null)
+    @Serializable
+    data class Artist(val name: String, val tracks: List<Song> = emptyList())
+}
+
+private fun part(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+suspend fun Api.adminSpeakers(): List<AdminSpeaker> = get("/api/admin/devices", ListSerializer(AdminSpeaker.serializer()))
+suspend fun Api.adminAddSpeaker(name: String) { raw("/api/admin/devices", "POST", buildJsonObject { put("name", name) }) }
+suspend fun Api.adminSetMembers(id: String, members: List<Int>) {
+    raw("/api/admin/devices/${part(id)}", "PUT", buildJsonObject { put("members", JsonArray(members.map { JsonPrimitive(it) })) })
+}
+suspend fun Api.adminNewToken(id: String) { raw("/api/admin/devices/${part(id)}", "PUT", buildJsonObject { put("rotate_token", true) }) }
+suspend fun Api.adminDeleteSpeaker(id: String) { raw("/api/admin/devices/${part(id)}", "DELETE") }
+suspend fun Api.foundSpeakers(): FoundSpeakers = get("/api/speakers/found", FoundSpeakers.serializer())
+suspend fun Api.searchSpeakers() { raw("/api/speakers/found/scan", "POST") }
+suspend fun Api.addFoundSpeaker(uid: String, name: String) {
+    raw("/api/speakers/found/add", "POST", buildJsonObject { put("uid", uid); put("name", name) })
+}
+suspend fun Api.pendingSpeakers(): List<PendingSpeaker> = get("/api/speakers/pending", ListSerializer(PendingSpeaker.serializer()))
+suspend fun Api.answerSpeaker(code: String, approve: Boolean) {
+    raw("/api/speakers/pending/${part(code)}", "POST", buildJsonObject { put("approve", approve) })
+}
+suspend fun Api.sharing(): SharingStatus = get("/api/sharing/status", SharingStatus.serializer())
+suspend fun Api.setSharing(on: Boolean): SharingStatus =
+    GrailJson.decodeFromString(SharingStatus.serializer(), raw("/api/sharing/toggle", "POST", buildJsonObject { put("enabled", on) }, timeoutSec = 60))
+suspend fun Api.syncSharing(): SharingStatus =
+    GrailJson.decodeFromString(SharingStatus.serializer(), raw("/api/sharing/sync", "POST", timeoutSec = 60))
+suspend fun Api.lyricsBackfill(): LyricsBackfill = get("/api/lyrics/backfill", LyricsBackfill.serializer())
+suspend fun Api.startLyricsBackfill(soulseek: Boolean): LyricsBackfill =
+    GrailJson.decodeFromString(LyricsBackfill.serializer(), raw("/api/lyrics/backfill", "POST", buildJsonObject { put("soulseek", soulseek) }, timeoutSec = 30))
+suspend fun Api.blockedTracks(): BlockedScan = get("/api/admin/blocked-tracks", BlockedScan.serializer(), 20)
+
+/** Delete tracks from the server's disk for everyone. Answers what was deleted and what failed. */
+suspend fun Api.deleteTracks(ids: List<Int>): Pair<List<Int>, List<String>> {
+    val o = json("/api/library/delete", "POST", buildJsonObject { put("ids", JsonArray(ids.map { JsonPrimitive(it) })) }, timeoutSec = 60)
+        as? kotlinx.serialization.json.JsonObject
+    val deleted = (o?.get("deleted") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() } ?: emptyList()
+    val errors = (o?.get("errors") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
+    return deleted to errors
+}
