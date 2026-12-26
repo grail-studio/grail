@@ -106,6 +106,23 @@ class LibraryStore(context: Context, private val api: Api, private val scope: Co
         }
     }
 
+    /** Admin: delete tracks from the server for good, then drop them here, from the phone and from the queue. Returns a line to show. */
+    suspend fun deleteFromServer(doomed: List<Track>): String = try {
+        val g = app.grail.android.GrailApp.graph
+        val (deleted, errors) = g.api.deleteTracks(doomed.map { it.id })
+        g.saves.remove(deleted)
+        g.player.dropTracks(deleted.toSet())
+        sync()
+        val what = tr("{0} tracks", deleted.size)
+        if (errors.isEmpty()) tr("Deleted {0}", what) else tr("Deleted {0}; failed: {1}", what, errors.joinToString(", "))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: ApiException.Http) {
+        if (e.code == 403) tr("Only an admin can delete from the server") else tr("Delete failed: {0}", e.message ?: "")
+    } catch (e: Exception) {
+        tr("Delete failed: {0}", e.message ?: "")
+    }
+
     fun syncInBackground() {
         scope.launch { runCatching { sync() } }
     }

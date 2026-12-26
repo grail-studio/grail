@@ -67,6 +67,8 @@ import app.grail.android.core.Track
 import app.grail.android.core.formatTime
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import app.grail.android.core.tr
 
 /** A cover from the server, or a note on the cassette blue when there is none. */
@@ -118,9 +120,35 @@ fun TrackRow(
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val playable = g.player.canPlay(track)
+    val me by g.connectivity.user.collectAsState()
+    var deleting by remember { mutableStateOf(false) }
+    // Swipe right: play next; left: save on the phone or remove it (as iOS).
+    // The row springs back: the swipe only triggers the action.
+    val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+        when (v) {
+            androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> if (playable) actions.playNext?.invoke(track)
+            androidx.compose.material3.SwipeToDismissBoxValue.EndToStart ->
+                if (track.id in saved) g.saves.remove(listOf(track.id)) else if (playable) g.saves.save(listOf(track))
+            else -> {}
+        }
+        false
+    })
+    androidx.compose.material3.SwipeToDismissBox(
+        swipe,
+        enableDismissFromStartToEnd = playable && actions.playNext != null,
+        backgroundContent = {
+            val toRight = swipe.dismissDirection == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+            val label = if (toRight) tr("Play next") else if (track.id in saved) tr("Remove from phone") else tr("Save on phone")
+            Box(
+                Modifier.fillMaxSize().background(if (toRight) Grail.Pink else Grail.Ink).padding(horizontal = 20.dp),
+                contentAlignment = if (toRight) Alignment.CenterStart else Alignment.CenterEnd,
+            ) { Text(label, fontFamily = Grail.Hand, fontSize = 18.sp, color = if (toRight) Grail.Ink else Grail.Window) }
+        },
+    ) {
     Row(
         Modifier
             .fillMaxWidth()
+            .background(LocalGrail.current.paper)
             .combinedClickable(onClick = onClick, onLongClick = { menu = true })
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .alpha(if (playable) 1f else 0.45f),
@@ -175,8 +203,17 @@ fun TrackRow(
                 actions.openArtist?.let { f -> DropdownMenuItem(text = { Text(tr("Go to artist")) }, onClick = { menu = false; f(track) }) }
                 actions.similar?.let { f -> DropdownMenuItem(text = { Text(tr("Similar tracks")) }, onClick = { menu = false; f(track) }) }
                 actions.info?.let { f -> DropdownMenuItem(text = { Text(tr("Track info")) }, onClick = { menu = false; f(track) }) }
+                if (me?.isAdmin == true && g.connectivity.isOnline) {
+                    DropdownMenuItem(text = { Text(tr("Delete from server…"), color = Color(0xFFC0392B)) }, onClick = { menu = false; deleting = true })
+                }
             }
         }
+    }
+    }
+    if (deleting) {
+        ChoiceSheet(tr("Delete “{0}” for good?", track.displayTitle), tr("The file is removed from the server's disk for everyone."), listOf(
+            Choice(tr("Delete from server"), destructive = true) { g.scope.launch { g.player.say(g.library.deleteFromServer(listOf(track))) } },
+        )) { deleting = false }
     }
 }
 

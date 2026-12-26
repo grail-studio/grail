@@ -1532,5 +1532,9 @@
  "No tracks like this one in the library yet.": "У бібліотеці ще немає схожих треків.",
  "OK": "Гаразд",
  "Similar tracks need the server": "Для схожих треків потрібен сервер",
- "Track info needs the server": "Для інформації про трек потрібен сервер"
+ "Track info needs the server": "Для інформації про трек потрібен сервер",
+ "Delete from server": "Видалити з сервера",
+ "Delete from server…": "Видалити з сервера…",
+ "Delete “{0}” for good?": "Видалити «{0}» назавжди?",
+ "The file is removed from the server's disk for everyone.": "Файл зникне з диска сервера для всіх."
 }

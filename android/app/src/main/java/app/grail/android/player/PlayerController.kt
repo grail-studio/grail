@@ -336,6 +336,14 @@ class PlayerController(
         _message.value = tr("Back on {0}", name)
     }
 
+    /** Tracks deleted from the server leave the queue too. */
+    fun dropTracks(gone: Set<Int>) {
+        if (gone.isEmpty() || remote != null) return
+        withController { c ->
+            for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId.toIntOrNull() in gone) c.removeMediaItem(i)
+        }
+    }
+
     fun removeAt(index: Int) {
         remote?.let { it.send("remove", mapOf("idx" to JsonPrimitive(index))); return }
         withController { if (index in 0 until it.mediaItemCount) it.removeMediaItem(index) }
