@@ -74,6 +74,9 @@ class PlayerController(
     private val _clock = MutableStateFlow(Clock())
     val clock: StateFlow<Clock> = _clock.asStateFlow()
 
+    /** The track whose Track info is open (any screen can open it; MainActivity shows it). */
+    val showInfo = MutableStateFlow<Track?>(null)
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 

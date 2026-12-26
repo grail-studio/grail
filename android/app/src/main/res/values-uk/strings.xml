@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_channel">Збереження музики</string>
+    <string name="downloads_channel_description">Музика, яка зберігається на цьому телефоні для прослуховування офлайн</string>
+</resources>

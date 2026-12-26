@@ -205,6 +205,12 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
         return all.distinctBy { it.id }
     }
 
+    /** Everything known about one library track (Track info). */
+    suspend fun trackInfo(id: Int): JsonObject = json("/api/library/songs/$id/info", timeoutSec = 15) as? JsonObject ?: JsonObject(emptyMap())
+
+    /** Library tracks like this one, best first. */
+    suspend fun similarTracks(id: Int): List<Track> = decodeTracks(json("/api/library/songs/$id/similar?limit=40", timeoutSec = 40))
+
     suspend fun likedIds(): List<Int> = get("/api/library/liked/ids", ListSerializer(Int.serializer()))
 
     suspend fun toggleLike(id: Int): Boolean =

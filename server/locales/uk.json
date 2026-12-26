@@ -1526,5 +1526,11 @@
  "When the queue runs out, it keeps playing: what you haven't heard in a while first.": "Коли черга закінчиться, музика гратиме далі: спершу те, чого ти давно не чув.",
  "Get the album": "Отримати альбом",
  "No preview for this one": "Для цього треку немає прев'ю",
- "Top songs": "Найкращі пісні"
+ "Top songs": "Найкращі пісні",
+ "Brightness": "Яскравість",
+ "How it sounds": "Як звучить",
+ "No tracks like this one in the library yet.": "У бібліотеці ще немає схожих треків.",
+ "OK": "Гаразд",
+ "Similar tracks need the server": "Для схожих треків потрібен сервер",
+ "Track info needs the server": "Для інформації про трек потрібен сервер"
 }

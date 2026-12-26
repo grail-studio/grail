@@ -68,6 +68,8 @@ import app.grail.android.ui.DownloadsScreen
 import app.grail.android.ui.CatalogArtistScreen
 import app.grail.android.ui.CatalogAlbumScreen
 import app.grail.android.ui.JamInvitePrompt
+import app.grail.android.ui.SimilarScreen
+import app.grail.android.ui.TrackInfoSheet
 import app.grail.android.ui.GrailChip
 import app.grail.android.ui.RecorderDeck
 import app.grail.android.ui.DeckKey
@@ -161,6 +163,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         downloads = { nav.navigate("downloads") },
         catalogArtist = { if (it.isNotBlank()) nav.navigate("catalog-artist/${Uri.encode(it)}") },
         catalogAlbum = { GrailApp.graph.discover.shownAlbum = it; nav.navigate("catalog-album") },
+        similar = { nav.navigate("similar/$it") },
     )
     val settingsButton: @Composable () -> Unit = {
         GrailChip(Icons.Filled.Settings, tr("Settings"), { nav.navigate("settings") })
@@ -205,6 +208,9 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
             composable("catalog-artist/{name}", listOf(navArgument("name") { type = NavType.StringType })) { e ->
                 CatalogArtistScreen(e.arguments?.getString("name").orEmpty(), navs, pad)
             }
+            composable("similar/{id}", listOf(navArgument("id") { type = NavType.IntType })) { e ->
+                SimilarScreen(e.arguments?.getInt("id") ?: 0, navs, pad) { addTo = it }
+            }
             composable("catalog-album") {
                 GrailApp.graph.discover.shownAlbum?.let { CatalogAlbumScreen(it, navs, pad) }
             }
@@ -229,6 +235,8 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     val pickAlbum by GrailApp.graph.discover.pickAlbum.collectAsState()
     pickTrack?.let { TrackCopyPicker(it) { GrailApp.graph.discover.pickTrack.value = null } }
     JamInvitePrompt()
+    val info by GrailApp.graph.player.showInfo.collectAsState()
+    info?.let { TrackInfoSheet(it) { GrailApp.graph.player.showInfo.value = null } }
     pickAlbum?.let { AlbumCopyPicker(it) { GrailApp.graph.discover.pickAlbum.value = null } }
     addTo?.let { t -> AddToPlaylistDialog(t) { addTo = null } }
 }

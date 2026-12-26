@@ -67,6 +67,7 @@ class Nav(
     val downloads: () -> Unit = {},
     val catalogArtist: (String) -> Unit = {},
     val catalogAlbum: (app.grail.android.core.CatalogAlbum) -> Unit = {},
+    val similar: (Int) -> Unit = {},
 ) {
     @androidx.compose.runtime.Composable
     fun actions(onAddToPlaylist: (Track) -> Unit, removeFrom: Int? = null): TrackActions {
@@ -84,6 +85,8 @@ class Nav(
             },
             openAlbum = { album(it.albumKey) },
             openArtist = { if (it.displayAlbumArtist.isNotBlank()) artist(it.displayAlbumArtist) },
+            info = { g.player.showInfo.value = it },
+            similar = { similar(it.id) },
         )
     }
 }
@@ -409,7 +412,7 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (S
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(tr("Name")) }) },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onDone(name.trim()) }) { Text("OK") } },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onDone(name.trim()) }) { Text(tr("OK")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

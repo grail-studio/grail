@@ -97,6 +97,8 @@ class TrackActions(
     val removeFromPlaylist: ((Track) -> Unit)? = null,
     val openAlbum: ((Track) -> Unit)? = null,
     val openArtist: ((Track) -> Unit)? = null,
+    val info: ((Track) -> Unit)? = null,
+    val similar: ((Track) -> Unit)? = null,
 )
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -171,6 +173,8 @@ fun TrackRow(
                 }
                 actions.openAlbum?.let { f -> DropdownMenuItem(text = { Text(tr("Go to album")) }, onClick = { menu = false; f(track) }) }
                 actions.openArtist?.let { f -> DropdownMenuItem(text = { Text(tr("Go to artist")) }, onClick = { menu = false; f(track) }) }
+                actions.similar?.let { f -> DropdownMenuItem(text = { Text(tr("Similar tracks")) }, onClick = { menu = false; f(track) }) }
+                actions.info?.let { f -> DropdownMenuItem(text = { Text(tr("Track info")) }, onClick = { menu = false; f(track) }) }
             }
         }
     }
