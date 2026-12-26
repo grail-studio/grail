@@ -174,6 +174,10 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    // The tab whose stack is showing: an artist or album page opened from
+    // Artists still belongs to Artists (its key stays lit).
+    val stack by nav.currentBackStack.collectAsState()
+    val tabRoute = stack.lastOrNull { e -> tabs.any { it.route == e.destination.route } }?.destination?.route
     val snackbar = remember { SnackbarHostState() }
     val playerMessage by g.player.message.collectAsState()
     val discoverMessage by g.discover.message.collectAsState()
@@ -210,6 +214,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     Scaffold(
         modifier = Modifier.grailPaper(),
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = LocalGrail.current.text,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Column(Modifier.statusBarsPadding()) {
@@ -222,11 +227,16 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         bottomBar = {
             RecorderDeck(
                 tabs.map { t ->
-                    DeckKey(t.label, t.icon, route == t.route) {
-                        nav.navigate(t.route) {
-                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+                    DeckKey(t.label, t.icon, tabRoute == t.route) {
+                        if (tabRoute == t.route) {
+                            // The key of the tab you're in: back to its first screen (as iOS).
+                            nav.popBackStack(t.route, inclusive = false)
+                        } else {
+                            nav.navigate(t.route) {
+                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     }
                 },

@@ -302,5 +302,5 @@ fun Key(onClick: () -> Unit, size: Dp = 56.dp, content: @Composable () -> Unit) 
             .border(2.dp, Grail.Ink, CircleShape)
             .combinedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { content() }
+    ) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Grail.Ink) { content() } }
 }

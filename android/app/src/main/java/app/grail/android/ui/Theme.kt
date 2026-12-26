@@ -71,6 +71,10 @@ fun GrailTheme(theme: String, content: @Composable () -> Unit) {
         labelMedium = base.labelMedium.merge(hand),
     )
     CompositionLocalProvider(LocalGrail provides colors) {
-        MaterialTheme(colorScheme = scheme, typography = type, content = content)
+        MaterialTheme(colorScheme = scheme, typography = type) {
+            // Screens sit on a transparent Scaffold, which gives no text colour:
+            // without this a Text with no colour is black, unreadable at night.
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colors.text, content = content)
+        }
     }
 }
