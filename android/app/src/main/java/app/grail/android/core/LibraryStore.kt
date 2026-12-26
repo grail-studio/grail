@@ -123,6 +123,11 @@ class LibraryStore(context: Context, private val api: Api, private val scope: Co
         tr("Delete failed: {0}", e.message ?: "")
     }
 
+    /** Sync unless it was done within [maxAgeMs]. */
+    fun syncIfStale(maxAgeMs: Long) {
+        if (System.currentTimeMillis() - syncedAt > maxAgeMs) syncInBackground()
+    }
+
     fun syncInBackground() {
         scope.launch { runCatching { sync() } }
     }

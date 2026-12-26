@@ -88,6 +88,7 @@ import app.grail.android.ui.SettingsScreen
 import app.grail.android.ui.TracksScreen
 import app.grail.android.ui.WelcomeScreen
 import app.grail.android.core.tr
+import kotlinx.coroutines.launch
 
 @UnstableApi
 class MainActivity : ComponentActivity() {
@@ -114,6 +115,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Back in the app: what was added meanwhile shows up (not more than once a minute).
+        GrailApp.graph.library.syncIfStale(60_000)
         GrailApp.graph.player.foreground = true
         GrailApp.graph.player.startPresence()
     }
@@ -122,6 +125,29 @@ class MainActivity : ComponentActivity() {
         GrailApp.graph.player.foreground = false
         super.onStop()
     }
+}
+
+/** Pull down to fetch the library and playlists again (iOS .refreshable). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun Refreshable(content: @Composable () -> Unit) {
+    val g = GrailApp.graph
+    val syncing by g.library.syncing.collectAsState()
+    var pulled by remember { mutableStateOf(false) }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = pulled && syncing,
+        onRefresh = {
+            pulled = true
+            g.scope.launch {
+                g.connectivity.check()
+                runCatching { g.library.sync() }.onFailure { g.player.say(it.message ?: tr("Couldn't sync")) }
+                runCatching { g.playlists.sync() }
+                runCatching { g.discover.refreshQueue() }
+                pulled = false
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { content() }
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -209,11 +235,11 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     ) { inner ->
         val pad = PaddingValues(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding())
         NavHost(nav, startDestination = "discover", modifier = Modifier.fillMaxSize()) {
-            composable("discover") { DiscoverScreen(navs, pad, settingsButton) }
-            composable("tracks") { TracksScreen(navs, pad, { addTo = it }, settingsButton) }
-            composable("playlists") { PlaylistsScreen(navs, pad, settingsButton) }
-            composable("albums") { AlbumsScreen(navs, pad, settingsButton) }
-            composable("artists") { ArtistsScreen(navs, pad, settingsButton) }
+            composable("discover") { Refreshable { DiscoverScreen(navs, pad, settingsButton) } }
+            composable("tracks") { Refreshable { TracksScreen(navs, pad, { addTo = it }, settingsButton) } }
+            composable("playlists") { Refreshable { PlaylistsScreen(navs, pad, settingsButton) } }
+            composable("albums") { Refreshable { AlbumsScreen(navs, pad, settingsButton) } }
+            composable("artists") { Refreshable { ArtistsScreen(navs, pad, settingsButton) } }
             composable("settings") { SettingsScreen(pad, theme, onTheme) { nav.navigate("admin") } }
             composable("admin") { AdminScreen(pad) }
             composable("catalog-artist/{name}", listOf(navArgument("name") { type = NavType.StringType })) { e ->
@@ -230,13 +256,19 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
                     { GrailApp.graph.discover.pickTrack.value = it }, { GrailApp.graph.discover.pickAlbum.value = it })
             }
             composable("album/{key}", listOf(navArgument("key") { type = NavType.StringType })) { e ->
-                AlbumScreen(e.arguments?.getString("key").orEmpty(), navs, pad) { addTo = it }
+                Refreshable {
+                    AlbumScreen(e.arguments?.getString("key").orEmpty(), navs, pad) { addTo = it }
+                }
             }
             composable("artist/{name}", listOf(navArgument("name") { type = NavType.StringType })) { e ->
-                ArtistScreen(e.arguments?.getString("name").orEmpty(), navs, pad) { addTo = it }
+                Refreshable {
+                    ArtistScreen(e.arguments?.getString("name").orEmpty(), navs, pad) { addTo = it }
+                }
             }
             composable("playlist/{id}", listOf(navArgument("id") { type = NavType.IntType })) { e ->
-                PlaylistScreen(e.arguments?.getInt("id") ?: 0, navs, pad) { addTo = it }
+                Refreshable {
+                    PlaylistScreen(e.arguments?.getInt("id") ?: 0, navs, pad) { addTo = it }
+                }
             }
         }
     }
