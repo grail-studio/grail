@@ -56,6 +56,8 @@ class PlayerController(
         /** The speaker being remote-controlled, if any. */
         val remote: String? = null,
         val remoteId: String? = null,
+        /** "u:<host>" while in someone's jam. */
+        val jamRoom: String? = null,
         /** The radio fills the queue from this when it runs low; null when off. */
         val radio: RadioSource? = null,
         val volume: Double = 1.0,
@@ -369,6 +371,7 @@ class PlayerController(
      */
     suspend fun playOn(speaker: Speaker, take: Boolean = false) {
         if (!connectivity.isOnline) { _message.value = tr("Speakers need the server"); return }
+        if (jamHostId != null) { playJamOn(speaker, take); return }
         try {
             val st = _state.value
             val c = controller
@@ -400,8 +403,52 @@ class PlayerController(
     }
 
     /** "This phone": take the music back from the speaker and play it here. */
+    // ── Jam (as a guest: the phone is a remote for the host's player) ───────
+
+    /** The host whose jam this phone is in, if any. */
+    val jamHostId: Int? get() = remote?.room?.takeIf { it.startsWith("u:") }?.removePrefix("u:")?.toIntOrNull()
+
+    suspend fun joinJam(hostId: Int, hostName: String) {
+        if (!connectivity.isOnline || jamHostId == hostId) return
+        val room = "u:$hostId"
+        try {
+            val snap = api.playerState(room)
+            remote?.stop() ?: controller?.pause()
+            val target = Speaker(id = "jam:$hostId", name = tr("{0}'s jam", hostName), online = true)
+            val session = RemoteSession(target, snap, api, scope, room) { reason -> endRemote(reason) }
+            remote = session
+            session.start()
+            watchRemote(session)
+            _message.value = tr("In {0}'s jam", hostName)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _message.value = e.message ?: tr("Couldn't ask the server")
+        }
+    }
+
+    fun leaveJam(reason: String?) {
+        if (jamHostId != null) endRemote(reason)
+    }
+
+    /** As a guest: the jam goes on, on this speaker (the host's or your own). */
+    suspend fun playJamOn(speaker: Speaker, take: Boolean = false) {
+        val r = remote ?: return
+        if (jamHostId == null) return
+        try {
+            r.accept(api.speakerPlayHere(speaker.id, take, r.room))
+            _message.value = tr("The jam plays on {0}", speaker.name)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _message.value = e.message ?: tr("Couldn't reach the speaker")
+        }
+    }
+
     suspend fun playHere() {
         val r = remote ?: return
+        // A guest can't take the host's music: leaving the jam is the way back.
+        if (r.room != "me") { leaveJam(null); return }
         val snap = r.snapshot.value
         val position = r.position()
         r.sendNow("pause")
@@ -444,6 +491,7 @@ class PlayerController(
                     radio = if (snap.radioMode) (if (snap.radioSource == "liked") RadioSource.LIKED else RadioSource.LIBRARY) else null,
                     remote = session.name,
                     remoteId = session.speakerId,
+                    jamRoom = session.room.takeIf { it != "me" },
                     volume = snap.volume,
                 )
             }

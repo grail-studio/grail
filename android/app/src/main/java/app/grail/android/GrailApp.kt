@@ -50,6 +50,7 @@ class Graph(app: Application) {
     val updates = Updates(app, api.http, settings)
     val uploads = Uploads(app, api, scope)
     val lyrics = LyricsStore(app, api, connectivity, scope)
+    val jam = app.grail.android.player.JamStore(api, player, connectivity, scope)
 
     init {
         // Whenever the server comes back: sync, send listens, resume saving.
@@ -62,8 +63,9 @@ class Graph(app: Application) {
                         launch { journal.sync() }
                         saves.retryFailed()
                         launch { runCatching { player.reattachToPlayingSpeaker() } }
+                        jam.startPolling()
                     }
-                    Connectivity.State.Offline -> player.onOffline()
+                    Connectivity.State.Offline -> { player.onOffline(); jam.stopPolling() }
                     else -> Unit
                 }
             }

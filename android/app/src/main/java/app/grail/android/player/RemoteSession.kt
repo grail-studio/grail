@@ -31,6 +31,8 @@ class RemoteSession(
     first: PlayerSnapshot,
     private val api: Api,
     private val scope: CoroutineScope,
+    /** "me", or "u:<host id>" for someone else's jam. */
+    val room: String = "me",
     private val onEnded: (String) -> Unit,
 ) {
     private val _snapshot = MutableStateFlow(first)
@@ -68,7 +70,7 @@ class RemoteSession(
     }
 
     fun refresh() {
-        scope.launch { runCatching { api.playerState() }.onSuccess(::accept) }
+        scope.launch { runCatching { api.playerState(room) }.onSuccess(::accept) }
     }
 
     fun send(cmd: String, args: Map<String, JsonElement> = emptyMap()) {
@@ -76,7 +78,7 @@ class RemoteSession(
     }
 
     suspend fun sendNow(cmd: String, args: Map<String, JsonElement> = emptyMap()) {
-        try { accept(api.playerCommand(cmd, args)) }
+        try { accept(api.playerCommand(cmd, args, room)) }
         catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) {}
     }
@@ -84,7 +86,8 @@ class RemoteSession(
     fun accept(snap: PlayerSnapshot) {
         if (snap.rev <= lastRev && snap.rev != 0L) return
         lastRev = snap.rev
-        if (speakerDeviceId != null && snap.activeDeviceId != speakerDeviceId) {
+        // A jam's music may move to another speaker of the host's: not an end.
+        if (room == "me" && speakerDeviceId != null && snap.activeDeviceId != speakerDeviceId) {
             stop()
             onEnded(tr("{0} stopped playing for you", speaker.name))
             return
@@ -97,7 +100,7 @@ class RemoteSession(
         while (currentCoroutineContext().isActive) {
             try {
                 val req = Request.Builder()
-                    .url(api.url("/api/player/stream?room=me"))
+                    .url(api.url("/api/player/stream?room=$room"))
                     .header("Accept", "text/event-stream")
                     .build()
                 val c = api.streamHttp.newCall(req).also { call = it }

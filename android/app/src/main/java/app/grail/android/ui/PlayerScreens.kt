@@ -129,6 +129,7 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GrailChip(Icons.Filled.KeyboardArrowDown, tr("Minimize"), onDismiss)
                         RadioChip()
+                        JamChip()
                         Spacer(Modifier.weight(1f))
                         if (t != null) GrailChip(Icons.Filled.Lyrics, tr("Lyrics"), { showLyrics = !showLyrics }, active = showLyrics)
                         GrailChip(Icons.Filled.Speaker, tr("Play on a speaker"), { speakers = true }, active = st.remote != null)
@@ -257,7 +258,7 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<Speaker?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        runCatching { g.api.speakers() }.onSuccess { list = it }.onFailure { error = it.message ?: tr("Speakers need the server") }
+        runCatching { g.api.speakers(st.jamRoom ?: "me") }.onSuccess { list = it }.onFailure { error = it.message ?: tr("Speakers need the server") }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -304,9 +305,16 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
         AlertDialog(
             onDismissRequest = { busy = null },
             title = { Text(tr("{0} is listening on {1}", s.busyWith, s.name)) },
-            text = { Text(tr("Play your music there instead? Their music stops."), textAlign = TextAlign.Start) },
+            text = { Text(tr("In a jam you share one queue and both control it. Your own queue waits until you leave."), textAlign = TextAlign.Start) },
             confirmButton = {
-                TextButton(onClick = { busy = null; onDismiss(); scope.launch { g.player.playOn(s, take = true) } }) { Text(tr("Play anyway")) }
+                Column(horizontalAlignment = Alignment.End) {
+                    if (st.jamRoom == null) TextButton(onClick = { busy = null; onDismiss(); g.jam.join(s) }) {
+                        Text(s.busyWith?.let { tr("Join {0}'s jam", it) } ?: tr("Join their jam"))
+                    }
+                    TextButton(onClick = { busy = null; onDismiss(); scope.launch { g.player.playOn(s, take = true) } }) {
+                        Text(tr("Stop their music, play mine"))
+                    }
+                }
             },
             dismissButton = { TextButton(onClick = { busy = null }) { Text(tr("Cancel")) } },
         )

@@ -217,6 +217,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     val pickTrack by GrailApp.graph.discover.pickTrack.collectAsState()
     val pickAlbum by GrailApp.graph.discover.pickAlbum.collectAsState()
     pickTrack?.let { TrackCopyPicker(it) { GrailApp.graph.discover.pickTrack.value = null } }
+    app.grail.android.ui.JamInvitePrompt()
     pickAlbum?.let { AlbumCopyPicker(it) { GrailApp.graph.discover.pickAlbum.value = null } }
     addTo?.let { t -> AddToPlaylistDialog(t) { addTo = null } }
 }

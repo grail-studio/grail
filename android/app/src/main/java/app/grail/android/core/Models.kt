@@ -334,3 +334,29 @@ class AlbumCopy(val raw: JsonObject) {
         (o?.num("file_size_bytes") ?: o?.num("size") ?: 0.0)
     } / 1_048_576
 }
+
+/** /api/jam: guests of your own jam, invitations to others', and the one you're in. */
+@Serializable
+data class JamState(
+    val guests: List<Guest> = emptyList(),
+    val invites: List<Invite> = emptyList(),
+    val joined: Joined? = null,
+    /** Everyone who could be invited (only in GET /api/jam). */
+    val users: List<User>? = null,
+    @SerialName("guests_can_pick") val guestsCanPick: Boolean = true,
+) {
+    @Serializable
+    data class Guest(val id: Int, val username: String = "", val status: String = "") {
+        val joined: Boolean get() = status == "joined"
+    }
+    @Serializable
+    data class Invite(@SerialName("host_id") val hostId: Int, @SerialName("host_name") val hostName: String = "")
+    @Serializable
+    data class Joined(
+        @SerialName("host_id") val hostId: Int,
+        @SerialName("host_name") val hostName: String = "",
+        @SerialName("can_pick") val canPick: Boolean? = null,
+    )
+    @Serializable
+    data class User(val id: Int, val username: String = "")
+}

@@ -261,16 +261,36 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
     suspend fun playerState(room: String = "me"): PlayerSnapshot =
         PlayerSnapshot.parse(json("/api/player/state?room=$room", timeoutSec = 5), ::decodeTrack)
 
-    suspend fun speakers(): List<Speaker> = get("/api/player/shared?room=me", ListSerializer(Speaker.serializer()), 5)
+    /** In a jam (room "u:<host>") the host's speakers are in the list too. */
+    suspend fun speakers(room: String = "me"): List<Speaker> =
+        get("/api/player/shared?room=${query(room)}", ListSerializer(Speaker.serializer()), 5)
 
     suspend fun devices(): List<PlayerDevice> = get("/api/player/devices", ListSerializer(PlayerDevice.serializer()), 5)
 
     /** "Play here" on a speaker. Someone else listening on it: refused (423) unless [take]. */
-    suspend fun speakerPlayHere(id: String, take: Boolean = false): PlayerSnapshot {
-        val body = buildJsonObject { put("room", "me"); put("take", take) }
+    suspend fun speakerPlayHere(id: String, take: Boolean = false, room: String = "me"): PlayerSnapshot {
+        val body = buildJsonObject { put("room", room); put("take", take) }
         val state = json("/api/player/speakers/${pathPart(id)}/play", "POST", body).jsonObject["state"] ?: JsonNull
         return PlayerSnapshot.parse(state, ::decodeTrack)
     }
+
+    // ── Jam ─────────────────────────────────────────────────────────────────
+
+    suspend fun jamState(): JamState = get("/api/jam", JamState.serializer(), 8)
+    private suspend fun jamPost(path: String, body: JsonObject): JamState =
+        GrailJson.decodeFromString(JamState.serializer(), raw(path, "POST", body))
+    suspend fun jamInvite(userId: Int) = jamPost("/api/jam/invite", buildJsonObject { put("user_id", userId) })
+    suspend fun jamRespond(hostId: Int, accept: Boolean) =
+        jamPost("/api/jam/respond", buildJsonObject { put("host_id", hostId); put("accept", accept) })
+    /** A guest leaving ([hostId]), or the host removing a guest or an invitation ([userId]). */
+    suspend fun jamLeave(hostId: Int? = null, userId: Int? = null) = jamPost("/api/jam/leave", buildJsonObject {
+        hostId?.let { put("host_id", it) }; userId?.let { put("user_id", it) }
+    })
+    suspend fun jamEnd() = jamPost("/api/jam/end", buildJsonObject {})
+    suspend fun jamHandOver(userId: Int) = jamPost("/api/jam/hand_over", buildJsonObject { put("user_id", userId) })
+    suspend fun jamJoin(speakerId: String) = jamPost("/api/jam/join", buildJsonObject { put("speaker_id", speakerId) })
+    suspend fun jamSettings(guestsCanPick: Boolean) =
+        jamPost("/api/jam/settings", buildJsonObject { put("guests_can_pick", guestsCanPick) })
 
     /** V8: listens made on the phone. Answers the ids the server now has. */
     suspend fun syncPlays(plays: List<JsonObject>): List<String> {
