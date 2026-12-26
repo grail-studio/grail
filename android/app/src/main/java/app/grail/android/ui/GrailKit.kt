@@ -149,6 +149,17 @@ fun GrailButton(
 
 private fun Modifier.matchParentSizeOrFill(): Modifier = this.fillMaxWidth().heightIn(min = 44.dp)
 
+/** A switch in Grail's colours: ink outline, pink when on. */
+@Composable
+fun GrailSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) =
+    androidx.compose.material3.Switch(
+        checked, onChange, enabled = enabled,
+        colors = androidx.compose.material3.SwitchDefaults.colors(
+            checkedTrackColor = Grail.Pink, checkedThumbColor = Grail.Window, checkedBorderColor = Grail.Ink,
+            uncheckedTrackColor = Grail.Window, uncheckedThumbColor = Grail.Ink, uncheckedBorderColor = Grail.Ink,
+        ),
+    )
+
 /** A section title in handwriting with a small line under it (iOS PageSection / SectionHeader). */
 @Composable
 fun PageSection(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {

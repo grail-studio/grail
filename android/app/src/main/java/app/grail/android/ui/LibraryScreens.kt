@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
@@ -418,8 +420,8 @@ fun PlaylistScreen(id: Int, nav: Nav, padding: PaddingValues, onAddToPlaylist: (
                 Cassette(false, 0f, Modifier.width(240.dp), blank = true)
                 Text(playlist.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
                 Row {
-                    TextButton(onClick = { renaming = true }) { Text(tr("Rename")) }
-                    TextButton(onClick = { deleting = true }) { Text(tr("Delete")) }
+                    GrailChip(tr("Rename"), { renaming = true })
+                    GrailChip(tr("Delete"), { deleting = true })
                 }
             }
         }
@@ -436,36 +438,41 @@ fun PlaylistScreen(id: Int, nav: Nav, padding: PaddingValues, onAddToPlaylist: (
         }
     }
     if (deleting && playlist != null) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(tr("Delete “{0}”?", playlist.name)) },
-            text = { Text(tr("The tracks stay in your library.")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = false
-                    scope.launch {
-                        runCatching { g.playlists.delete(id) }.onSuccess { nav.back() }.onFailure { g.player.say(it.message ?: tr("Couldn't delete")) }
-                    }
-                }) { Text(tr("Delete")) }
+        ChoiceSheet(tr("Delete “{0}”?", playlist.name), tr("The tracks stay in your library."), listOf(
+            Choice(tr("Delete"), destructive = true) {
+                scope.launch {
+                    runCatching { g.playlists.delete(id) }.onSuccess { nav.back() }.onFailure { g.player.say(it.message ?: tr("Couldn't delete")) }
+                }
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Cancel")) } },
-        )
+        )) { deleting = false }
     }
 }
 
+/** Asks for a name, on a paper sheet; the keyboard opens with it. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(tr("Name")) }) },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onDone(name.trim()) }) { Text(tr("OK")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
-    )
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalGrail.current.paper) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp).imePadding()) {
+            Text(title, fontFamily = Grail.Hand, fontSize = 22.sp, color = LocalGrail.current.text)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+                label = { Text(tr("Name")) },
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (name.isNotBlank()) onDone(name.trim()) }),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done))
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                GrailChip(tr("Cancel"), onDismiss)
+                GrailChip(tr("OK"), { if (name.isNotBlank()) onDone(name.trim()) }, active = name.isNotBlank())
+            }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 /** Settings → which playlist gets this track. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
     val g = GrailApp.graph
@@ -489,22 +496,24 @@ fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
         }
         return
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Add to playlist")) },
-        text = {
-            LazyColumn {
-                item {
-                    Row(Modifier.fillMaxWidth().clickable { creating = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(tr("New playlist…"))
-                    }
-                }
-                items(lists, key = { it.id }) { p ->
-                    Text(p.name, Modifier.fillMaxWidth().clickable { add(p.id) }.padding(vertical = 12.dp))
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalGrail.current.paper) {
+        LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            item {
+                Text(tr("Add to playlist"), fontFamily = Grail.Hand, fontSize = 22.sp, color = LocalGrail.current.text,
+                    modifier = Modifier.padding(horizontal = 20.dp))
+                Text(track.displayTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
+            }
+            item {
+                Row(Modifier.fillMaxWidth().clickable { creating = true }.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Add, null, Modifier.size(20.dp), tint = Grail.Pink); Spacer(Modifier.width(10.dp))
+                    Text(tr("New playlist…"), fontSize = 17.sp, color = LocalGrail.current.text)
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
-    )
+            items(lists, key = { it.id }) { p ->
+                Text(p.name, fontSize = 17.sp, color = LocalGrail.current.text,
+                    modifier = Modifier.fillMaxWidth().clickable { add(p.id) }.padding(horizontal = 20.dp, vertical = 14.dp))
+            }
+        }
+    }
 }

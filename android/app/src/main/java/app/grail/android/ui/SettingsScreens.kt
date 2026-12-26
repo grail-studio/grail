@@ -145,7 +145,7 @@ fun WelcomeScreen(state: Connectivity.State) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { connect() }),
             )
-            Button(onClick = ::connect, enabled = !busy && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(tr("Connect")) }
+            GrailButton(tr("Connect"), ::connect, Modifier.fillMaxWidth(), prominent = true, enabled = !busy && address.isNotBlank())
         } else {
             Text(g.settings.serverUrl ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text(tr("Username")) }, singleLine = true)
@@ -155,13 +155,11 @@ fun WelcomeScreen(state: Connectivity.State) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { signIn() }),
             )
-            Button(onClick = ::signIn, enabled = !busy && username.isNotBlank() && password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Sign in"))
-            }
-            TextButton(onClick = {
+            GrailButton(tr("Sign in"), ::signIn, Modifier.fillMaxWidth(), prominent = true, enabled = !busy && username.isNotBlank() && password.isNotEmpty())
+            GrailChip(tr("Another server"), {
                 g.settings.serverUrl = null
                 g.connectivity.setSignedIn(null)
-            }) { Text(tr("Another server")) }
+            })
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = Grail.Pink) }
@@ -198,14 +196,14 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
             })
             note?.let { Text(it, color = Grail.Pink, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
+                GrailButton(if (syncing) tr("Syncing…") else tr("Sync now"), {
                     scope.launch {
                         g.connectivity.check()
                         runCatching { g.library.sync() }.onFailure { g.player.say(it.message ?: tr("Couldn't sync")) }
                         runCatching { g.playlists.sync() }
                     }
-                }, enabled = !syncing) { Text(if (syncing) tr("Syncing…") else tr("Sync now")) }
-                OutlinedButton(onClick = { confirmSignOut = true }) { Text(tr("Sign out")) }
+                }, Modifier.weight(1f), enabled = !syncing)
+                GrailButton(tr("Sign out"), { confirmSignOut = true }, Modifier.weight(1f))
             }
         }
 
@@ -244,7 +242,7 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
 
         Group(tr("On this phone")) {
             Line(tr("{0} tracks saved", saved.size), formatBytes(saved.values.sum()))
-            TextButton(onClick = { confirmRemove = true }, enabled = saved.isNotEmpty()) { Text(tr("Remove all")) }
+            if (saved.isNotEmpty()) GrailChip(tr("Remove all"), { confirmRemove = true })
         }
 
         if (state == Connectivity.State.Online) AddMusic()
@@ -255,15 +253,15 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
                 is Updates.State.Available -> {
                     Text(tr("Version {0} is out.", u.release.version), color = Grail.Pink)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { scope.launch { g.updates.install(u.release) } }) { Text(tr("Install")) }
-                        TextButton(onClick = { g.updates.skip(u.release) }) { Text(tr("Skip")) }
+                        GrailButton(tr("Install"), { scope.launch { g.updates.install(u.release) } }, Modifier.weight(1f), prominent = true)
+                        GrailButton(tr("Skip"), { g.updates.skip(u.release) }, Modifier.weight(1f))
                     }
                 }
                 is Updates.State.Downloading -> LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth())
                 is Updates.State.Failed -> Text(u.message, color = Grail.Pink)
-                Updates.State.Idle -> OutlinedButton(onClick = {
+                Updates.State.Idle -> GrailButton(tr("Check for updates"), {
                     scope.launch { if (g.updates.check(force = true) == null) g.player.say(tr("You have the latest version")) }
-                }) { Text(tr("Check for updates")) }
+                }, Modifier.fillMaxWidth())
             }
         }
 
@@ -286,31 +284,20 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
     }
 
     if (confirmRemove) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(tr("Remove all saved music?")) },
-            text = { Text(tr("It stays on your server; only this phone's copies go.")) },
-            confirmButton = { TextButton(onClick = { confirmRemove = false; g.saves.removeAll() }) { Text(tr("Remove")) } },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(tr("Cancel")) } },
-        )
+        ChoiceSheet(tr("Remove all saved music?"), tr("It stays on your server; only this phone's copies go."), listOf(
+            Choice(tr("Remove"), destructive = true) { g.saves.removeAll() },
+        )) { confirmRemove = false }
     }
     if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text(tr("Sign out?")) },
-            text = { Text(tr("Music saved on this phone stays until you remove it.")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSignOut = false
-                    scope.launch {
-                        g.api.logout()
-                        g.forgetServerData()
-                        g.connectivity.setSignedIn(null)
-                    }
-                }) { Text(tr("Sign out")) }
+        ChoiceSheet(tr("Sign out?"), tr("Music saved on this phone stays until you remove it."), listOf(
+            Choice(tr("Sign out"), destructive = true) {
+                g.scope.launch {
+                    g.api.logout()
+                    g.forgetServerData()
+                    g.connectivity.setSignedIn(null)
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(tr("Cancel")) } },
-        )
+        )) { confirmSignOut = false }
     }
 }
 
@@ -333,8 +320,8 @@ private fun AddMusic() {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-            OutlinedButton(onClick = { files.launch(arrayOf("audio/*", "application/octet-stream")) }, enabled = !progress.sending) { Text(tr("Choose files")) }
-            OutlinedButton(onClick = { folder.launch(null) }, enabled = !progress.sending) { Text(tr("Choose a folder")) }
+            GrailButton(tr("Choose files"), { files.launch(arrayOf("audio/*", "application/octet-stream")) }, Modifier.weight(1f), enabled = !progress.sending)
+            GrailButton(tr("Choose a folder"), { folder.launch(null) }, Modifier.weight(1f), enabled = !progress.sending)
         }
         if (progress.sending) {
             Text(

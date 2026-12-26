@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -149,8 +150,7 @@ fun AdminScreen(padding: PaddingValues) {
                 })
                 if (u.canUpdate) {
                     if (u.available && !(updating || u.updating)) {
-                        Button(onClick = { askUpdate = true }, enabled = !busy,
-                            modifier = Modifier.padding(top = 6.dp)) { Text(tr("Update now")) }
+                        GrailButton(tr("Update now"), { askUpdate = true }, Modifier.padding(top = 6.dp), prominent = true, enabled = !busy)
                     }
                     SwitchLine(tr("Update by itself"), tr("A new release is installed at night, between 4 and 5."), u.auto, !busy) { on ->
                         act { g.api.saveServerSettings(mapOf("auto_update" to if (on) "true" else "false")) }
@@ -162,7 +162,7 @@ fun AdminScreen(padding: PaddingValues) {
                 }
                 if (u.releaseUrl.isNotBlank()) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                    TextButton(onClick = { uri.openUri(u.releaseUrl) }) { Text(tr("What's new")) }
+                    GrailChip(tr("What's new"), { uri.openUri(u.releaseUrl) }, Modifier.padding(top = 6.dp))
                 }
             }
         }
@@ -191,10 +191,10 @@ fun AdminScreen(padding: PaddingValues) {
                         label = { Text(if (st.item("soulseek_password")?.isSet == true) tr("Password (saved; leave empty to keep)") else tr("Password")) },
                         visualTransformation = PasswordVisualTransformation())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                        Button(onClick = {
+                        GrailButton(tr("Save and connect"), {
                             act(tr("Connected")) { g.api.soulseekLogin(slUser.trim(), slPass); slPass = "" }
-                        }, enabled = !busy && slUser.isNotBlank()) { Text(tr("Save and connect")) }
-                        OutlinedButton(onClick = { askNew = true }, enabled = !busy) { Text(tr("New account")) }
+                        }, Modifier.weight(1f), prominent = true, enabled = !busy && slUser.isNotBlank())
+                        GrailButton(tr("New account"), { askNew = true }, Modifier.weight(1f), enabled = !busy)
                     }
                     Hint(tr("A name nobody has yet creates a new account on first login."))
                     created?.let { acc ->
@@ -217,12 +217,12 @@ fun AdminScreen(padding: PaddingValues) {
             }
             if (groups.isNotEmpty()) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Button(onClick = {
+                    GrailButton(tr("Save settings"), {
                         act(tr("Saved")) {
                             settings = g.api.saveServerSettings(edited.toMap())
                             edited.clear()
                         }
-                    }, enabled = !busy && edited.isNotEmpty()) { Text(tr("Save settings")) }
+                    }, prominent = true, enabled = !busy && edited.isNotEmpty())
                 }
             }
         }
@@ -233,7 +233,7 @@ fun AdminScreen(padding: PaddingValues) {
                     Text(p.username + if (p.id == me?.id) tr(" (you)") else "", Modifier.weight(1f))
                     Text(tr("Admin"), style = MaterialTheme.typography.bodySmall)
                     Checkbox(p.isAdmin, { on -> act { g.api.setAdmin(p.id, on) } }, enabled = !busy && p.id != me?.id)
-                    TextButton(onClick = { toDelete = p }, enabled = !busy && p.id != me?.id) { Text(tr("Remove"), color = Grail.Pink) }
+                    if (p.id != me?.id) GrailChip(tr("Remove"), { if (!busy) toDelete = p })
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -243,13 +243,13 @@ fun AdminScreen(padding: PaddingValues) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(newAdmin, { newAdmin = it })
                 Text(tr("Admin"))
-                Spacer(Modifier.weight(1f))
-                Button(onClick = {
+                Spacer(Modifier.width(12.dp))
+                GrailButton(tr("Add"), {
                     act(tr("Added {0}", newName.trim())) {
                         g.api.addPerson(newName.trim(), newPass, newAdmin)
                         newName = ""; newPass = ""; newAdmin = false
                     }
-                }, enabled = !busy && newName.isNotBlank() && newPass.isNotEmpty()) { Text(tr("Add")) }
+                }, Modifier.weight(1f), prominent = true, enabled = !busy && newName.isNotBlank() && newPass.isNotEmpty())
             }
         }
 
@@ -261,7 +261,7 @@ fun AdminScreen(padding: PaddingValues) {
         if (settings != null) {
             AdminGroup(tr("Music folder")) {
                 Hint(tr("Adds music copied into the library folder by hand. Nothing is moved or renamed."))
-                OutlinedButton(onClick = {
+                GrailButton(if (scanning) tr("Scanning…") else tr("Scan the music folder"), {
                     scanning = true
                     act {
                         val r = g.api.scanLibrary()
@@ -274,55 +274,33 @@ fun AdminScreen(padding: PaddingValues) {
                         }
                         if (r.added != null && r.added > 0) g.library.sync()
                     }
-                }, enabled = !busy) { Text(if (scanning) tr("Scanning…") else tr("Scan the music folder")) }
+                }, enabled = !busy)
             }
         }
         Spacer(Modifier.height(24.dp))
     }
 
     if (askNew) {
-        AlertDialog(
-            onDismissRequest = { askNew = false },
-            title = { Text(tr("Make a new Soulseek account?")) },
-            text = { Text(tr("Grail picks a free name and a password and switches to them. The current login is replaced.")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    askNew = false
-                    act(tr("Connected")) {
-                        val acc = g.api.soulseekNewAccount()
-                        created = acc
-                        slUser = acc.username
-                        slPass = ""
-                    }
-                }) { Text(tr("Make it")) }
+        ChoiceSheet(tr("Make a new Soulseek account?"), tr("Grail picks a free name and a password and switches to them. The current login is replaced."), listOf(
+            Choice(tr("Make it")) {
+                act(tr("Connected")) {
+                    val acc = g.api.soulseekNewAccount()
+                    created = acc
+                    slUser = acc.username
+                    slPass = ""
+                }
             },
-            dismissButton = { TextButton(onClick = { askNew = false }) { Text(tr("Cancel")) } },
-        )
+        )) { askNew = false }
     }
     if (askUpdate) {
-        AlertDialog(
-            onDismissRequest = { askUpdate = false },
-            title = { Text(tr("Update Grail now?")) },
-            text = { Text(tr("The server restarts: music stops for a minute or two.")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    askUpdate = false
-                    act { g.api.startUpdate(); updating = true }
-                }) { Text(tr("Update now")) }
-            },
-            dismissButton = { TextButton(onClick = { askUpdate = false }) { Text(tr("Cancel")) } },
-        )
+        ChoiceSheet(tr("Update Grail now?"), tr("The server restarts: music stops for a minute or two."), listOf(
+            Choice(tr("Update now")) { act { g.api.startUpdate(); updating = true } },
+        )) { askUpdate = false }
     }
     toDelete?.let { p ->
-        AlertDialog(
-            onDismissRequest = { toDelete = null },
-            title = { Text(tr("Remove {0}?", p.username)) },
-            text = { Text(tr("Their playlists and likes are removed. Tracks they downloaded stay in the library.")) },
-            confirmButton = {
-                TextButton(onClick = { toDelete = null; act(tr("Removed")) { g.api.deletePerson(p.id) } }) { Text(tr("Remove"), color = Grail.Pink) }
-            },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(tr("Cancel")) } },
-        )
+        ChoiceSheet(tr("Remove {0}?", p.username), tr("Their playlists and likes are removed. Tracks they downloaded stay in the library."), listOf(
+            Choice(tr("Remove"), destructive = true) { act(tr("Removed")) { g.api.deletePerson(p.id) } },
+        )) { toDelete = null }
     }
 }
 
@@ -362,7 +340,7 @@ private fun SwitchLine(title: String, subtitle: String?, checked: Boolean, enabl
             Text(title)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Switch(checked, onChange, enabled = enabled)
+        GrailSwitch(checked, onChange, enabled)
     }
 }
 

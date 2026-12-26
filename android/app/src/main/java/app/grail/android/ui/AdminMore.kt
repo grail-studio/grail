@@ -233,8 +233,7 @@ fun AdminSharing(busy: Boolean, act: (String?, suspend () -> Unit) -> Unit) {
                 Text(tr("Share on Soulseek"), color = LocalGrail.current.text)
                 Text(tr("Files shared") + ": ${s.fileCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(s.enabled, { on -> act(null) { status = g.api.setSharing(on) } }, enabled = !busy,
-                colors = SwitchDefaults.colors(checkedTrackColor = Grail.Pink, checkedThumbColor = Grail.Window))
+            GrailSwitch(s.enabled, { on -> act(null) { status = g.api.setSharing(on) } }, !busy)
         }
         if (s.enabled) GrailButton(tr("Update from the playlist"), { act(tr("Updated")) { status = g.api.syncSharing() } },
             Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy)
