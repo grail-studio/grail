@@ -30,6 +30,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,7 +113,17 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
     var q by rememberSaveable { mutableStateOf(results.query) }
     LaunchedEffect(Unit) { g.discover.refreshQueue() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-        item { ScreenTitle(tr("Discover")) { onSettings() } }
+        item {
+            ScreenTitle(tr("Discover")) {
+                val busy = queue.count { it.isActive }
+                GrailChip(nav.downloads, active = busy > 0) {
+                    Icon(Icons.Filled.Download, tr("Downloads"), Modifier.size(18.dp))
+                    if (busy > 0) Text(" $busy", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.width(6.dp))
+                onSettings()
+            }
+        }
         item { SearchField(q, { q = it; g.discover.search(it) }, tr("Artists, albums, songs")) }
         if (results.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
         results.error?.let { e -> item { Empty(tr("Can't search"), e) } }
@@ -117,9 +132,9 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
         if (results.query.length < 2) {
             val active = queue.filter { it.isActive }
             if (active.isNotEmpty()) {
-                item { Section(tr("Getting")) }
-                items(active, key = { "q${it.id}" }) { d ->
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                item { PageSection(tr("Getting"), tr("Tap to see all downloads")) }
+                items(active.take(5), key = { "q${it.id}" }) { d ->
+                    Column(Modifier.fillMaxWidth().clickable(onClick = nav.downloads).padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Text(listOfNotNull(d.artist, d.title).joinToString(" — "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         LinearProgressIndicator(
                             progress = { ((d.progress ?: 0.0) / 100).toFloat() },
@@ -241,6 +256,7 @@ private fun CatalogTrackRow(t: CatalogTrack, job: GetJob?) {
             have != null -> IconButton(onClick = { g.player.play(listOf(have)) }) { Icon(Icons.Filled.PlayArrow, tr("Play")) }
             else -> GetButton(job) { g.discover.get(t) }
         }
+        CopyMenu { g.discover.pickTrack.value = t }
     }
 }
 
@@ -259,6 +275,19 @@ private fun CatalogAlbumRow(a: CatalogAlbum, job: GetJob?) {
             )
         }
         GetButton(job) { g.discover.get(a) }
+        CopyMenu { g.discover.pickAlbum.value = a }
+    }
+}
+
+/** ⋯ beside the Get key: pick the copy yourself instead of the best one. */
+@Composable
+private fun CopyMenu(onChoose: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, tr("More")) }
+        DropdownMenu(open, { open = false }, containerColor = LocalGrail.current.card) {
+            DropdownMenuItem(text = { Text(tr("Choose a copy…")) }, onClick = { open = false; onChoose() })
+        }
     }
 }
 

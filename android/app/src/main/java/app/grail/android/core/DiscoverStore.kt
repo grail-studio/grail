@@ -120,6 +120,7 @@ class DiscoverStore(
     }
 
     private val labels = mutableMapOf<String, String>()
+    private val misses = mutableMapOf<String, Int>()
 
     private fun poll() {
         if (pollJob?.isActive == true) return
@@ -129,7 +130,16 @@ class DiscoverStore(
                 val pending = _jobs.value.filter { !it.value.isDone && it.value.id.isNotEmpty() }
                 if (pending.isEmpty()) break
                 for ((key, job) in pending) {
-                    val fresh = runCatching { api.getJob(job.id) }.getOrNull() ?: continue
+                    val fresh = runCatching { api.getJob(job.id) }.getOrNull()
+                    if (fresh == null) {
+                        // Gone from the server (restarted, expired) or offline: stop
+                        // asking after a while instead of every 2.5 s forever.
+                        val n = (misses[key] ?: 0) + 1
+                        misses[key] = n
+                        if (n >= 8) { _jobs.value -= key; misses.remove(key) }
+                        continue
+                    }
+                    misses.remove(key)
                     _jobs.value += (key to fresh)
                     if (fresh.isDone) announce(fresh, labels[key] ?: "")
                 }
@@ -150,7 +160,150 @@ class DiscoverStore(
     }
 
     fun refreshQueue() {
-        scope.launch { runCatching { api.downloadQueue() }.onSuccess { _queue.value = it } }
+        scope.launch { reloadQueue() }
+    }
+
+    private suspend fun reloadQueue() {
+        runCatching { api.downloadQueue() }.onSuccess { _queue.value = it }
+    }
+
+    // ── Choose a copy ─────────────────────────────────────────────────────
+
+    /** A search for copies of one track or album; it runs on even when its sheet closes. */
+    data class CopySearch(
+        val key: String,
+        val title: String,
+        val artist: String,
+        val track: CatalogTrack? = null,
+        val album: CatalogAlbum? = null,
+        val results: List<SourceResult>? = null,
+        val copies: List<AlbumCopy>? = null,
+        val failed: String? = null,
+    ) {
+        val running: Boolean get() = results == null && copies == null && failed == null
+        val found: Int get() = results?.size ?: copies?.size ?: 0
+    }
+
+    /** The copy picker to show (any screen can open it; MainActivity shows it). */
+    val pickTrack = MutableStateFlow<CatalogTrack?>(null)
+    val pickAlbum = MutableStateFlow<CatalogAlbum?>(null)
+
+    private val _searches = MutableStateFlow<Map<String, CopySearch>>(emptyMap())
+    val searches: StateFlow<Map<String, CopySearch>> = _searches.asStateFlow()
+
+    fun searchCopies(t: CatalogTrack, again: Boolean = false) {
+        val key = "c" + t.key
+        val old = _searches.value[key]
+        if (old != null && !again && old.failed == null) return
+        _searches.value += (key to CopySearch(key, t.title, t.artist, track = t))
+        scope.launch {
+            val r = runCatching { api.sourceResults(t.artist, t.title, t.album) }
+            _searches.value[key] ?: return@launch          // forgotten meanwhile
+            _searches.value += (key to CopySearch(key, t.title, t.artist, track = t, results = r.getOrNull(),
+                failed = r.exceptionOrNull()?.let { it.message ?: tr("Search failed") }))
+        }
+    }
+
+    fun searchCopies(a: CatalogAlbum, again: Boolean = false) {
+        val key = "c" + a.key
+        val old = _searches.value[key]
+        if (old != null && !again && old.failed == null) return
+        _searches.value += (key to CopySearch(key, a.name, a.artist, album = a))
+        scope.launch {
+            val r = runCatching { api.albumCopies(a.artist, a.name) }
+            _searches.value[key] ?: return@launch
+            _searches.value += (key to CopySearch(key, a.name, a.artist, album = a, copies = r.getOrNull(),
+                failed = r.exceptionOrNull()?.let { it.message ?: tr("Search failed") }))
+        }
+    }
+
+    /** A copy was picked: the search has done its job. */
+    fun forget(key: String) {
+        _searches.value -= key
+    }
+
+    suspend fun take(search: CopySearch, r: SourceResult) {
+        _message.value = api.download(r)
+        forget(search.key); reloadQueue(); watchQueue()
+    }
+
+    suspend fun take(search: CopySearch, c: AlbumCopy) {
+        val a = search.album ?: return
+        _message.value = api.download(c, a.artist, a.name, a.releaseDate?.take(4))
+        forget(search.key); reloadQueue(); watchQueue()
+    }
+
+    // ── Downloads screen ──────────────────────────────────────────────────
+
+    /** Stop downloads that haven't finished (a person who never sends). */
+    fun cancel(items: List<DownloadItem>, then: (() -> Unit)? = null) {
+        scope.launch {
+            for (id in items.map { it.id }.toSet()) runCatching { api.cancelDownload(id) }
+            reloadQueue()
+            then?.invoke()
+        }
+    }
+
+    /** A failed download, once more (the next copy found for it). */
+    fun retry(item: DownloadItem) {
+        scope.launch {
+            runCatching { api.retryDownload(item.id) }.onFailure { _message.value = it.message }
+            reloadQueue(); watchQueue()
+        }
+    }
+
+    fun remove(item: DownloadItem) {
+        _queue.value = _queue.value.filter { it.id != item.id }
+        scope.launch { runCatching { api.removeDownload(item.id) } }
+    }
+
+    /** Take finished and failed downloads off the list (the music stays). */
+    fun clearFinished() {
+        _queue.value = _queue.value.filter { it.isActive }
+        _searches.value = _searches.value.filter { it.value.running }
+        scope.launch { runCatching { api.clearFinishedDownloads() }; reloadQueue() }
+    }
+
+    /** A waiting download from another person: stop it, then ask the others. */
+    fun switchCopy(item: DownloadItem) = cancel(listOf(item)) { elsewhere(item) }
+
+    /** A failed download from another person: the server searches again, skipping those who failed. */
+    fun elsewhere(item: DownloadItem) {
+        val key = "d|${item.id}"
+        if (!item.isSoulseek || !connectivity.isOnline || _jobs.value[key]?.isDone == false) return
+        labels[key] = item.title ?: "—"
+        _jobs.value += (key to GetJob("", "searching"))
+        scope.launch {
+            try {
+                val job = api.downloadElsewhere(item.id)
+                _jobs.value += (key to job)
+                _message.value = tr("Asking other people for “{0}”…", item.title ?: "…")
+                if (job.isDone) announce(job, labels[key] ?: "") else poll()
+            } catch (e: Exception) {
+                _jobs.value -= key
+                _message.value = e.message ?: tr("Couldn't ask the server")
+            }
+        }
+    }
+
+    fun isLookingElsewhere(item: DownloadItem): Boolean = _jobs.value["d|${item.id}"]?.isDone == false
+
+    /** Searches still running, with what they are for. */
+    fun runningSearches(): List<Pair<String, GetJob>> =
+        _jobs.value.filter { !it.value.isDone && !it.key.startsWith("d|") }.map { (labels[it.key] ?: "—") to it.value }
+
+    private var queueWatch: Job? = null
+
+    /** While the Downloads screen shows active downloads, look every few seconds. */
+    fun watchQueue() {
+        if (queueWatch?.isActive == true) return
+        queueWatch = scope.launch {
+            while (connectivity.isOnline) {
+                reloadQueue()
+                if (_queue.value.none { it.isActive } && _jobs.value.values.all { it.isDone }) break
+                delay(3000)
+            }
+        }
     }
 
     fun clearMessage() {

@@ -2,6 +2,7 @@ package app.grail.android.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -240,8 +241,24 @@ data class DownloadItem(
     val status: String = "",
     @SerialName("progress_pct") val progress: Double? = null,
     @SerialName("error_message") val error: String? = null,
+    val format: String? = null,
+    val source: String? = null,
+    @SerialName("download_url") val downloadUrl: String? = null,
+    /** What was asked for, before the file's own name and tags (newer servers). */
+    @SerialName("wanted_title") val wantedTitle: String? = null,
+    @SerialName("wanted_artist") val wantedArtist: String? = null,
 ) {
     val isActive: Boolean get() = status in setOf("queued", "downloading", "processing", "importing", "pending")
+    val isSoulseek: Boolean get() = source == "soulseek"
+    /** Who it was asked from on Soulseek. */
+    val person: String? get() = downloadUrl?.takeIf { it.startsWith("soulseek://") }
+        ?.removePrefix("soulseek://")?.substringBefore('/')?.takeIf { it.isNotEmpty() }
+    /** As a catalog track, to look for copies of it: the title without the number a file name puts in front. */
+    val asTrack: CatalogTrack get() {
+        if (!wantedTitle.isNullOrEmpty()) return CatalogTrack(title = wantedTitle, artist = wantedArtist ?: artist ?: "")
+        val name = (title ?: "").replace(Regex("^\\d{1,2}(-\\d{1,2})?\\s*[-._)]+\\s*(?=\\D)"), "")
+        return CatalogTrack(title = name.ifEmpty { title ?: "" }, artist = artist ?: "")
+    }
 }
 
 /** /api/server/info, when the server has it (newer servers). */
@@ -266,4 +283,50 @@ fun formatTime(seconds: Double): String {
 fun foldName(s: String): String {
     val n = java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
     return n.replace(Regex("\\p{Mn}+"), "").replace('ё', 'е').replace('ї', 'і')
+}
+
+private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
+private fun JsonObject.num(k: String): Double? = (this[k] as? JsonPrimitive)?.content?.toDoubleOrNull()
+private fun JsonObject.obj(k: String): JsonObject? = this[k] as? JsonObject
+
+/** One copy of a track on Soulseek or YouTube (/api/search); sent back as is to download it. */
+class SourceResult(val raw: JsonObject) {
+    val source: String get() = raw.str("source") ?: ""
+    val title: String get() = raw.str("title") ?: ""
+    val format: String get() = raw.str("format") ?: ""
+    val bitrate: Int? get() = raw.num("bitrate_kbps")?.toInt()
+    val sampleRate: Int? get() = raw.num("sample_rate_hz")?.toInt()
+    val bitDepth: Int? get() = raw.num("bit_depth")?.toInt()
+    val sizeMB: Double? get() = raw.num("file_size_mb")
+    val duration: Double? get() = raw.num("duration_seconds")
+    val quality: Int get() = raw.num("quality_rating")?.toInt() ?: 0
+    val score: Int get() = raw.obj("precise_score")?.num("total")?.toInt() ?: 0
+    val confidence: String? get() = raw.obj("precise_score")?.str("confidence")
+    val peer: String? get() = raw.obj("extra")?.str("username")
+    val availability: String? get() = raw.str("availability")
+    val wording: String? get() {
+        val extra = raw.obj("extra")
+        if ((extra?.get("censored") as? JsonPrimitive)?.content == "true") return tr("Censored")
+        return if ((extra?.get("explicit") as? JsonPrimitive)?.content == "true") tr("Explicit") else null
+    }
+    val fileName: String? get() = raw.obj("extra")?.str("remote_path")?.replace('\\', '/')?.substringAfterLast('/')
+}
+
+/** One copy of an album on Soulseek (a person's folder), /api/search/album. */
+class AlbumCopy(val raw: JsonObject) {
+    val username: String get() = raw.str("username") ?: ""
+    val folderName: String get() = raw.str("folder_name") ?: raw.str("folder") ?: ""
+    val files: JsonArray get() = raw["files"] as? JsonArray ?: JsonArray(emptyList())
+    val trackCount: Int get() = raw.num("track_count")?.toInt() ?: files.size
+    val format: String get() = raw.str("best_format") ?: ""
+    val availability: String? get() = raw.str("availability")
+    private val match: JsonObject? get() = raw.obj("match")
+    val matched: Int? get() = match?.num("matched")?.toInt()
+    val expected: Int? get() = match?.num("expected")?.toInt()
+    val missing: List<String> get() = (match?.get("missing") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
+    val exact: Boolean get() = (match?.get("exact") as? JsonPrimitive)?.content == "true"
+    val sizeMB: Double get() = files.sumOf { f ->
+        val o = f as? JsonObject
+        (o?.num("file_size_bytes") ?: o?.num("size") ?: 0.0)
+    } / 1_048_576
 }

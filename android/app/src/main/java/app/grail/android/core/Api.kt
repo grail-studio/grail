@@ -299,6 +299,48 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
 
     suspend fun downloadQueue(): List<DownloadItem> = get("/api/queue", ListSerializer(DownloadItem.serializer()))
 
+    /** Every copy Soulseek and YouTube have of a track, best first (/api/search). Slow: up to a minute. */
+    suspend fun sourceResults(artist: String, title: String, album: String?): List<SourceResult> {
+        var path = "/api/search?track=${query(title)}&artist=${query(artist)}&sources=soulseek&sources=youtube"
+        if (!album.isNullOrEmpty()) path += "&album=${query(album)}"
+        val arr = json(path, timeoutSec = 110) as? JsonArray ?: return emptyList()
+        return arr.mapNotNull { (it as? JsonObject)?.let(::SourceResult) }
+    }
+
+    /** Download one picked copy; answers a short note to show. */
+    suspend fun download(r: SourceResult): String {
+        val a = json("/api/download", "POST", r.raw, timeoutSec = 15) as? JsonObject
+        if ((a?.get("status") as? JsonPrimitive)?.content == "already_in_library") return tr("Already in the library")
+        return tr("Downloading {0} from {1}", r.format, if (r.source == "soulseek") r.peer ?: "Soulseek" else "YouTube")
+    }
+
+    /** Copies of an album on Soulseek (people's folders), closest to the tracklist first. */
+    suspend fun albumCopies(artist: String, album: String): List<AlbumCopy> {
+        val arr = json("/api/search/album?artist=${query(artist)}&album=${query(album)}", timeoutSec = 110) as? JsonArray
+            ?: return emptyList()
+        return arr.mapNotNull { (it as? JsonObject)?.let(::AlbumCopy) }
+    }
+
+    suspend fun download(c: AlbumCopy, artist: String, album: String, year: String?): String {
+        val body = buildJsonObject {
+            put("username", c.username); put("files", c.files); put("artist", artist); put("album", album)
+            year?.let { put("year", it) }
+        }
+        val a = json("/api/download/album", "POST", body, timeoutSec = 20) as? JsonObject
+        val n = (a?.get("enqueued") as? JsonPrimitive)?.content?.toIntOrNull() ?: 0
+        val skipped = (a?.get("skipped") as? JsonArray)?.size ?: 0
+        if (n == 0) return tr("Already in the library")
+        return tr("Downloading {0} tracks from {1}", n, c.username) + if (skipped > 0) tr(" ({0} already here)", skipped) else ""
+    }
+
+    suspend fun cancelDownload(id: Int) { raw("/api/download/$id/cancel", "POST") }
+    suspend fun retryDownload(id: Int) { raw("/api/downloads/$id/retry", "POST") }
+    suspend fun removeDownload(id: Int) { raw("/api/downloads/$id", "DELETE") }
+    suspend fun clearFinishedDownloads() { raw("/api/queue/clear_done", "POST") }
+    /** A failed or cancelled download: the server asks other people for it. */
+    suspend fun downloadElsewhere(id: Int): GetJob =
+        GrailJson.decodeFromString(GetJob.serializer(), raw("/api/downloads/$id/elsewhere", "POST"))
+
     /** 30-second preview from the catalog; null when there is none. */
     suspend fun previewUrl(artist: String, title: String): String? =
         (json("/api/preview?artist=${query(artist)}&title=${query(title)}", timeoutSec = 12)

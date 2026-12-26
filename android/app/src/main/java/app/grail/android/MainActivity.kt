@@ -64,6 +64,9 @@ import app.grail.android.ui.AlbumsScreen
 import app.grail.android.ui.ArtistScreen
 import app.grail.android.ui.ArtistsScreen
 import app.grail.android.ui.DiscoverScreen
+import app.grail.android.ui.DownloadsScreen
+import app.grail.android.ui.TrackCopyPicker
+import app.grail.android.ui.AlbumCopyPicker
 import app.grail.android.ui.Grail
 import app.grail.android.ui.GrailTheme
 import app.grail.android.ui.LocalGrail
@@ -148,6 +151,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         playlist = { nav.navigate("playlist/$it") },
         back = { nav.popBackStack() },
         admin = { nav.navigate("admin") },
+        downloads = { nav.navigate("downloads") },
     )
     val settingsButton: @Composable () -> Unit = {
         IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, tr("Settings")) }
@@ -166,7 +170,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
                         color = Grail.Ink, style = MaterialTheme.typography.labelMedium,
                     )
                 }
-                if (!isTab && route != null) {
+                if (!isTab && route != null && route != "downloads") {
                     IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) }
                 }
             }
@@ -203,6 +207,10 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
             composable("artists") { ArtistsScreen(navs, pad, settingsButton) }
             composable("settings") { SettingsScreen(pad, theme, onTheme) { nav.navigate("admin") } }
             composable("admin") { AdminScreen(pad) }
+            composable("downloads") {
+                DownloadsScreen(pad, { nav.popBackStack() },
+                    { GrailApp.graph.discover.pickTrack.value = it }, { GrailApp.graph.discover.pickAlbum.value = it })
+            }
             composable("album/{key}", listOf(navArgument("key") { type = NavType.StringType })) { e ->
                 AlbumScreen(e.arguments?.getString("key").orEmpty(), navs, pad) { addTo = it }
             }
@@ -216,5 +224,9 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     }
 
     if (nowPlaying) NowPlayingSheet(navs) { nowPlaying = false }
+    val pickTrack by GrailApp.graph.discover.pickTrack.collectAsState()
+    val pickAlbum by GrailApp.graph.discover.pickAlbum.collectAsState()
+    pickTrack?.let { TrackCopyPicker(it) { GrailApp.graph.discover.pickTrack.value = null } }
+    pickAlbum?.let { AlbumCopyPicker(it) { GrailApp.graph.discover.pickAlbum.value = null } }
     addTo?.let { t -> AddToPlaylistDialog(t) { addTo = null } }
 }
