@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
@@ -246,12 +247,18 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
     if (speakers) SpeakersDialog { speakers = false }
 }
 
-/** Speakers this person may use, and "This phone" to take the music back. */
+/**
+ * Where it plays (iOS OutputPicker): this phone, the speakers this person may
+ * use (in a jam, the host's too), each with what it's doing.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpeakersDialog(onDismiss: () -> Unit) {
     val g = GrailApp.graph
     val st by g.player.state.collectAsState()
-    // The app's scope, not the dialog's: picking closes the dialog, and that
+    val jam by g.jam.state.collectAsState()
+    // The app's scope, not the sheet's: picking closes the sheet, and that
     // cancelled the request half way (the music stayed on the phone).
     val scope = g.scope
     var list by remember { mutableStateOf<List<Speaker>?>(null) }
@@ -260,64 +267,76 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         runCatching { g.api.speakers(st.jamRoom ?: "me") }.onSuccess { list = it }.onFailure { error = it.message ?: tr("Speakers need the server") }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Play on")) },
-        text = {
-            Column {
-                Row(
-                    Modifier.fillMaxWidth().clickable { onDismiss(); scope.launch { g.player.playHere() } }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.PhoneAndroid, null); Spacer(Modifier.width(10.dp))
-                    Text(tr("This phone"), color = if (st.remote == null) Grail.Pink else MaterialTheme.colorScheme.onSurface)
+    val inJam = st.jamRoom != null
+    val canPick = !inJam || jam.joined?.canPick != false
+    fun detail(s: Speaker): String = when {
+        !s.online -> tr("Offline")
+        s.here == true && inJam -> tr("Playing this jam")
+        st.remoteId == s.id -> tr("Playing your music")
+        s.playingFor != null -> tr("Playing for {0}", s.playingFor)
+        else -> tr("Ready")
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalGrail.current.paper) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Play on"), fontFamily = Grail.Hand, fontSize = 24.sp, color = LocalGrail.current.text, modifier = Modifier.weight(1f))
+                GrailChip(tr("Done"), onDismiss)
+            }
+            if (inJam) {
+                Text(
+                    if (canPick) tr("Choose where it plays for everyone.")
+                    else tr("The host chooses where it plays. Leave the jam to play your own music here or on a speaker."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+            OutputRow(Icons.Filled.PhoneAndroid, if (inJam) tr("Leave the jam") else tr("This phone"), null, st.remote == null) {
+                onDismiss(); if (inJam) g.jam.leave() else scope.launch { g.player.playHere() }
+            }
+            PageSection(tr("Speakers"))
+            when {
+                error != null -> Text(error!!, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+                list == null -> Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Grail.Pink)
+                    Text(tr("Looking for speakers…"), modifier = Modifier.padding(start = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                when {
-                    error != null -> Text(error!!, style = MaterialTheme.typography.bodySmall)
-                    list == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    list!!.isEmpty() -> Text(tr("No speakers on your server."), style = MaterialTheme.typography.bodySmall)
-                }
-                list?.forEach { s ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable(enabled = s.online) {
-                            if (s.busyWith != null && s.here != true) busy = s
-                            else { onDismiss(); scope.launch { g.player.playOn(s) } }
-                        }.padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.Speaker, null); Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(s.name.ifEmpty { s.id }, color = if (st.remoteId == s.id) Grail.Pink else MaterialTheme.colorScheme.onSurface)
-                            val note = when {
-                                !s.online -> tr("Offline")
-                                s.busyWith != null -> tr("{0} is listening", s.busyWith)
-                                else -> null
-                            }
-                            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        }
-                    }
+                list!!.isEmpty() -> Text(tr("No speakers on your server."), style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp))
+            }
+            list?.forEach { s ->
+                OutputRow(Icons.Filled.Speaker, s.name.ifEmpty { s.id }, detail(s), st.remoteId == s.id || (inJam && s.here == true),
+                    enabled = s.online && canPick) {
+                    if (s.busyWith != null && s.here != true) busy = s
+                    else { onDismiss(); scope.launch { g.player.playOn(s) } }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
-    )
+        }
+    }
     busy?.let { s ->
-        AlertDialog(
-            onDismissRequest = { busy = null },
-            title = { Text(tr("{0} is listening on {1}", s.busyWith, s.name)) },
-            text = { Text(tr("In a jam you share one queue and both control it. Your own queue waits until you leave."), textAlign = TextAlign.Start) },
-            confirmButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    if (st.jamRoom == null) TextButton(onClick = { busy = null; onDismiss(); g.jam.join(s) }) {
-                        Text(s.busyWith?.let { tr("Join {0}'s jam", it) } ?: tr("Join their jam"))
-                    }
-                    TextButton(onClick = { busy = null; onDismiss(); scope.launch { g.player.playOn(s, take = true) } }) {
-                        Text(tr("Stop their music, play mine"))
-                    }
-                }
-            },
-            dismissButton = { TextButton(onClick = { busy = null }) { Text(tr("Cancel")) } },
-        )
+        ChoiceSheet(
+            tr("{0} is listening on {1}", s.busyWith ?: tr("Someone"), s.name),
+            tr("In a jam you share one queue and both control it. Your own queue waits until you leave."),
+            listOfNotNull(
+                if (!inJam) Choice(s.busyWith?.let { tr("Join {0}'s jam", it) } ?: tr("Join their jam")) { onDismiss(); g.jam.join(s) } else null,
+                Choice(tr("Stop their music, play mine"), destructive = true) { onDismiss(); scope.launch { g.player.playOn(s, take = true) } },
+            ),
+        ) { busy = null }
+    }
+}
+
+@Composable
+private fun OutputRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, detail: String?, selected: Boolean,
+                      enabled: Boolean = true, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (selected) Grail.Pink else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(name, color = if (enabled) LocalGrail.current.text else MaterialTheme.colorScheme.onSurfaceVariant)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (selected) Icon(Icons.Filled.Check, null, tint = Grail.Pink)
     }
 }
 

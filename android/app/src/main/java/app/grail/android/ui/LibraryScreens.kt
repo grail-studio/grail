@@ -154,6 +154,43 @@ fun PlayButtons(tracks: List<Track>, save: Boolean = true) {
     }
 }
 
+// ── Sorting (as iOS TrackSort / AlbumSort) ────────────────────────────────
+
+private val byText = Comparator<String> { a, b -> a.compareTo(b, ignoreCase = true) }
+
+private val trackSorts: List<Pair<String, (List<Track>) -> List<Track>>> = listOf(
+    "Recently added" to { l -> l.sortedByDescending { it.added ?: 0.0 } },
+    "Title" to { l -> l.sortedWith(compareBy(byText) { it.displayTitle }) },
+    "Artist" to { l -> l.sortedWith(compareBy<Track, String>(byText) { it.artist }.thenBy(byText) { it.album }
+        .thenBy { it.disc ?: 0 }.thenBy { it.trackNumber ?: 0 }) },
+    "Album" to { l -> l.sortedWith(compareBy<Track, String>(byText) { it.album }.thenBy { it.disc ?: 0 }.thenBy { it.trackNumber ?: 0 }) },
+    "Year" to { l -> l.sortedWith(compareByDescending<Track> { it.year ?: 0 }.thenBy(byText) { it.artist }) },
+)
+
+private val albumSorts: List<Pair<String, (List<Album>) -> List<Album>>> = listOf(
+    "Recently added" to { l -> l.map { it to (it.tracks.mapNotNull { t -> t.added }.maxOrNull() ?: 0.0) }.sortedByDescending { it.second }.map { it.first } },
+    "Title" to { l -> l.sortedWith(compareBy(byText) { it.title }) },
+    "Artist" to { l -> l.sortedWith(compareBy<Album, String>(byText) { it.artist }.thenBy { it.year ?: 0 }) },
+    "Year" to { l -> l.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy(byText) { it.artist }) },
+)
+
+/** The sort key: shows the order in use; tap to pick another. */
+@Composable
+private fun SortChip(names: List<String>, picked: Int, onPick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        GrailChip(androidx.compose.material.icons.Icons.Filled.Sort, tr("Sort"), { open = true })
+        androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = LocalGrail.current.card) {
+            names.forEachIndexed { i, n ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text((if (i == picked) "✓ " else "") + tr(n)) },
+                    onClick = { open = false; onPick(i) },
+                )
+            }
+        }
+    }
+}
+
 // ── Tracks ─────────────────────────────────────────────────────────────────
 
 @Composable
@@ -164,7 +201,11 @@ fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> U
     val player by g.player.state.collectAsState()
     var q by rememberSaveable { mutableStateOf("") }
     var likedOnly by rememberSaveable { mutableStateOf(false) }
-    val list = remember(snap, q, likedOnly) { snap.search(q).let { l -> if (likedOnly) l.filter { it.id in snap.liked } else l } }
+    var sort by rememberSaveable { mutableStateOf(-1) }
+    val list = remember(snap, q, likedOnly, sort) {
+        snap.search(q).let { l -> if (likedOnly) l.filter { it.id in snap.liked } else l }
+            .let { l -> trackSorts.getOrNull(sort)?.second?.invoke(l) ?: l }
+    }
     val actions = nav.actions(onAddToPlaylist)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item { ScreenTitle(tr("Tracks")) { onSettings() } }
@@ -172,6 +213,7 @@ fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> U
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GrailChip(tr("Liked"), { likedOnly = !likedOnly }, active = likedOnly)
+                SortChip(trackSorts.map { it.first }, sort) { sort = it }
                 Text(tr("{0} tracks", list.size), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -190,10 +232,14 @@ fun AlbumsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () ->
     val g = GrailApp.graph
     val snap by g.library.snapshot.collectAsState()
     var q by rememberSaveable { mutableStateOf("") }
-    val list = remember(snap, q) { snap.searchAlbums(q) }
+    var sort by rememberSaveable { mutableStateOf(-1) }
+    val list = remember(snap, q, sort) { snap.searchAlbums(q).let { l -> albumSorts.getOrNull(sort)?.second?.invoke(l) ?: l } }
     LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = padding) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Column { ScreenTitle(tr("Albums")) { onSettings() }; SearchField(q, { q = it }, tr("Search albums")) }
+            Column {
+                ScreenTitle(tr("Albums")) { SortChip(albumSorts.map { it.first }, sort) { sort = it }; onSettings() }
+                SearchField(q, { q = it }, tr("Search albums"))
+            }
         }
         items(list, key = { it.id }) { a ->
             Column(Modifier.clickable { nav.album(a.id) }.padding(10.dp)) {
