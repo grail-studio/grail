@@ -1,7 +1,7 @@
 """Release notes from the commits since the previous release, grouped by what
 they touch: the subject's "iOS:" / "Web:" / "Android:" in front says where;
 the rest is the server. Commits about the build itself (Mirror:, Image:,
-CI:) are left out. Usage: python3 .github/release-notes.py v1.2.3 > notes.md
+CI:, Build:, or "Android: build fix …") are left out. Usage: python3 .github/release-notes.py v1.2.3 > notes.md
 """
 import re
 import subprocess
@@ -22,7 +22,9 @@ subjects = [s for s in git("log", "--no-merges", "--format=%s", span).splitlines
             and "[skip ci]" not in s and "readme" not in s.casefold()]   # build and docs only
 
 GROUPS = [("iPhone", ("ios",)), ("Android", ("android",)), ("Web", ("web",)), ("Server", ())]
-SKIP = ("mirror", "image", "ci", "readme", "release")
+SKIP = ("mirror", "image", "ci", "readme", "release", "build")
+# A fix that only makes the build pass says nothing to people using Grail.
+BUILD_ONLY = re.compile(r"^(build fix|fix the build|import |so it compiles)|\bso it compiles$|\bcompiles? again$", re.I)
 out: dict[str, list[str]] = {g: [] for g, _ in GROUPS}
 # "iOS: …; Server: …; CI: …" is several notes: split where an area starts.
 AREA_AT = re.compile(r";\s+(?=(?:iOS|Android|Web|Server|CI|Image|Mirror)(?:, ?\w+)*:\s)")
@@ -31,7 +33,7 @@ for s in parts:
     s = re.sub(r"^Server:\s+", "", s)     # Server is where a note goes by default
     m = re.match(r"^([A-Za-z][\w ,/+-]{0,24}):\s+(.*)$", s)
     area, text = (m.group(1).lower(), m.group(2)) if m else ("", s)
-    if area in SKIP:
+    if area in SKIP or BUILD_ONLY.search(text):
         continue
     areas = [x.strip() for x in area.split(",")]       # "iOS, Android: …" goes in both
     groups = [g for g, keys in GROUPS if any(x in keys for x in areas)] or ["Server"]
