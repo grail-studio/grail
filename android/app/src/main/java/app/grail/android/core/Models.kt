@@ -360,3 +360,51 @@ data class JamState(
     @Serializable
     data class User(val id: Int, val username: String = "")
 }
+
+/** /api/artist/<name>: the catalog's page of an artist. */
+@Serializable
+data class ArtistPage(
+    val info: Info = Info(),
+    @SerialName("top_tracks") val topTracks: List<CatalogTrack> = emptyList(),
+    @SerialName("top_albums") val topAlbums: List<CatalogAlbum> = emptyList(),
+    /** From a blocked country: nothing of it is shown, only [message]. */
+    val blocked: Boolean = false,
+    val message: String? = null,
+) {
+    @Serializable
+    data class Info(
+        val name: String = "",
+        @SerialName("image_url") val imageUrl: String? = null,
+        val fans: Int? = null,
+        val bio: String? = null,
+        val similar: List<CatalogArtist>? = null,
+        val tags: List<String>? = null,
+    )
+}
+
+/** /api/album/tracks: a catalog album's tracklist. */
+@Serializable
+data class CatalogAlbumDetail(
+    val name: String = "",
+    val artist: String = "",
+    @SerialName("image_url") val imageUrl: String? = null,
+    val tracks: List<Entry> = emptyList(),
+    val blocked: Boolean? = null,
+    val message: String? = null,
+) {
+    @Serializable
+    data class Entry(val title: String = "", val artist: String? = null, val duration: Double? = null, val rank: Int? = null)
+}
+
+/** One section of /api/discover/home (the web's Discover feed). */
+data class FeedSection(
+    val id: String,
+    /** tracks | artists | library */
+    val kind: String,
+    val title: String,
+    val subtitle: String?,
+    val tracks: List<CatalogTrack> = emptyList(),
+    val artists: List<CatalogArtist> = emptyList(),
+    /** Library track ids the feed suggests playing again. */
+    val library: List<Int> = emptyList(),
+)

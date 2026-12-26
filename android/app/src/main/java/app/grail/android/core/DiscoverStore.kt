@@ -184,6 +184,27 @@ class DiscoverStore(
         val found: Int get() = results?.size ?: copies?.size ?: 0
     }
 
+    // ── Home: the feed and new releases ───────────────────────────────────
+
+    private val _feed = MutableStateFlow<List<FeedSection>>(emptyList())
+    val feed: StateFlow<List<FeedSection>> = _feed.asStateFlow()
+    private val _releases = MutableStateFlow<List<CatalogAlbum>>(emptyList())
+    val releases: StateFlow<List<CatalogAlbum>> = _releases.asStateFlow()
+    private var homeLoadedAt = 0L
+
+    /** At most every 10 minutes (the server works hard on it). */
+    fun loadHome(force: Boolean = false) {
+        if (!connectivity.isOnline) return
+        val now = System.currentTimeMillis()
+        if (!force && now - homeLoadedAt < 10 * 60_000) return
+        homeLoadedAt = now
+        scope.launch { runCatching { api.discoverHome(force) }.onSuccess { _feed.value = it } }
+        scope.launch { runCatching { api.newReleases() }.onSuccess { _releases.value = it.distinctBy { a -> a.key } } }
+    }
+
+    /** The catalog album whose page is open. */
+    var shownAlbum: CatalogAlbum? = null
+
     /** The copy picker to show (any screen can open it; MainActivity shows it). */
     val pickTrack = MutableStateFlow<CatalogTrack?>(null)
     val pickAlbum = MutableStateFlow<CatalogAlbum?>(null)

@@ -65,6 +65,9 @@ import app.grail.android.ui.ArtistScreen
 import app.grail.android.ui.ArtistsScreen
 import app.grail.android.ui.DiscoverScreen
 import app.grail.android.ui.DownloadsScreen
+import app.grail.android.ui.CatalogArtistScreen
+import app.grail.android.ui.CatalogAlbumScreen
+import app.grail.android.ui.JamInvitePrompt
 import app.grail.android.ui.GrailChip
 import app.grail.android.ui.RecorderDeck
 import app.grail.android.ui.DeckKey
@@ -156,6 +159,8 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         back = { nav.popBackStack() },
         admin = { nav.navigate("admin") },
         downloads = { nav.navigate("downloads") },
+        catalogArtist = { if (it.isNotBlank()) nav.navigate("catalog-artist/${Uri.encode(it)}") },
+        catalogAlbum = { GrailApp.graph.discover.shownAlbum = it; nav.navigate("catalog-album") },
     )
     val settingsButton: @Composable () -> Unit = {
         GrailChip(Icons.Filled.Settings, tr("Settings"), { nav.navigate("settings") })
@@ -197,6 +202,12 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
             composable("artists") { ArtistsScreen(navs, pad, settingsButton) }
             composable("settings") { SettingsScreen(pad, theme, onTheme) { nav.navigate("admin") } }
             composable("admin") { AdminScreen(pad) }
+            composable("catalog-artist/{name}", listOf(navArgument("name") { type = NavType.StringType })) { e ->
+                CatalogArtistScreen(e.arguments?.getString("name").orEmpty(), navs, pad)
+            }
+            composable("catalog-album") {
+                GrailApp.graph.discover.shownAlbum?.let { CatalogAlbumScreen(it, navs, pad) }
+            }
             composable("downloads") {
                 DownloadsScreen(pad, { nav.popBackStack() },
                     { GrailApp.graph.discover.pickTrack.value = it }, { GrailApp.graph.discover.pickAlbum.value = it })
@@ -217,7 +228,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
     val pickTrack by GrailApp.graph.discover.pickTrack.collectAsState()
     val pickAlbum by GrailApp.graph.discover.pickAlbum.collectAsState()
     pickTrack?.let { TrackCopyPicker(it) { GrailApp.graph.discover.pickTrack.value = null } }
-    app.grail.android.ui.JamInvitePrompt()
+    JamInvitePrompt()
     pickAlbum?.let { AlbumCopyPicker(it) { GrailApp.graph.discover.pickAlbum.value = null } }
     addTo?.let { t -> AddToPlaylistDialog(t) { addTo = null } }
 }

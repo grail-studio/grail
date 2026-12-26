@@ -20,6 +20,7 @@ import app.grail.android.core.Updates
 import app.grail.android.core.Uploads
 import app.grail.android.core.LyricsStore
 import app.grail.android.player.JamStore
+import app.grail.android.player.Previewer
 import app.grail.android.player.PlayerController
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -52,6 +53,7 @@ class Graph(app: Application) {
     val uploads = Uploads(app, api, scope)
     val lyrics = LyricsStore(app, api, connectivity, scope)
     val jam = JamStore(api, player, connectivity, scope)
+    val previews = Previewer(api, player, scope)
 
     init {
         // Whenever the server comes back: sync, send listens, resume saving.

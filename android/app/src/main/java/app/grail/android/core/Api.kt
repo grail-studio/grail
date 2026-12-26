@@ -362,6 +362,39 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
         GrailJson.decodeFromString(GetJob.serializer(), raw("/api/downloads/$id/elsewhere", "POST"))
 
     /** 30-second preview from the catalog; null when there is none. */
+    suspend fun discoverHome(refresh: Boolean = false): List<FeedSection> {
+        val o = json("/api/discover/home?scope=me" + if (refresh) "&refresh=1" else "", timeoutSec = 60) as? JsonObject ?: return emptyList()
+        return (o["sections"] as? JsonArray).orEmpty().mapNotNull { el ->
+            val s = el as? JsonObject ?: return@mapNotNull null
+            fun str(k: String) = (s[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val kind = str("kind") ?: "tracks"
+            val items = s["items"] as? JsonArray ?: JsonArray(emptyList())
+            FeedSection(
+                id = str("id") ?: return@mapNotNull null, kind = kind, title = str("title") ?: "", subtitle = str("subtitle"),
+                tracks = if (kind == "tracks") items.mapNotNull { runCatching { GrailJson.decodeFromJsonElement(CatalogTrack.serializer(), it) }.getOrNull() } else emptyList(),
+                artists = if (kind == "artists") items.mapNotNull { runCatching { GrailJson.decodeFromJsonElement(CatalogArtist.serializer(), it) }.getOrNull() } else emptyList(),
+                library = if (kind == "library") items.mapNotNull { ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.content?.toIntOrNull() } else emptyList(),
+            )
+        }
+    }
+
+    suspend fun newReleases(): List<CatalogAlbum> =
+        get("/api/discover/releases?scope=me", CatalogPage.serializer(CatalogAlbum.serializer()), 120).items
+
+    suspend fun artistPage(name: String): ArtistPage {
+        val p = get("/api/artist/${pathPart(name)}", ArtistPage.serializer(), 25)
+        return p.copy(topAlbums = p.topAlbums.map { if (it.artist.isEmpty()) it.copy(artist = p.info.name.ifEmpty { name }) else it })
+    }
+
+    suspend fun artistAlbums(name: String): List<CatalogAlbum> =
+        get("/api/artist/${pathPart(name)}/albums?limit=100", CatalogPage.serializer(CatalogAlbum.serializer()), 25).items
+            .map { if (it.artist.isEmpty()) it.copy(artist = name) else it }
+
+    suspend fun catalogAlbum(a: CatalogAlbum): CatalogAlbumDetail = get(
+        a.deezerId?.let { "/api/album/tracks?dz=$it" } ?: "/api/album/tracks?artist=${query(a.artist)}&album=${query(a.name)}",
+        CatalogAlbumDetail.serializer(), 20,
+    )
+
     suspend fun previewUrl(artist: String, title: String): String? =
         (json("/api/preview?artist=${query(artist)}&title=${query(title)}", timeoutSec = 12)
             .jsonObject["preview_url"] as? JsonPrimitive)?.takeIf { it.isString }?.content

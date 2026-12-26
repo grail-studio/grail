@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Box
@@ -110,6 +111,9 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
     val scope = rememberCoroutineScope()
     val actions = nav.actions({ g.player.say(tr("Add it to a playlist from Tracks")) })
     LaunchedEffect(Unit) { runCatching { g.api.moods() }.onSuccess { moods = it } }
+    val feed by g.discover.feed.collectAsState()
+    val releases by g.discover.releases.collectAsState()
+    LaunchedEffect(Unit) { g.discover.loadHome() }
     var q by rememberSaveable { mutableStateOf(results.query) }
     LaunchedEffect(Unit) { g.discover.refreshQueue() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
@@ -187,6 +191,31 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                     }
                 }
             }
+            if (releases.isNotEmpty()) {
+                item { PageSection(tr("New releases"), tr("From artists in your library")) }
+                item { AlbumShelf(releases, nav) }
+            }
+            feed.forEach { sec ->
+                when {
+                    sec.kind == "artists" && sec.artists.isNotEmpty() -> {
+                        item(key = "fh${sec.id}") { PageSection(sec.title, sec.subtitle) }
+                        item(key = "fs${sec.id}") { ArtistShelf(sec.artists, nav) }
+                    }
+                    sec.kind == "library" && sec.library.isNotEmpty() -> {
+                        val list = sec.library.mapNotNull { snap.byId[it] }
+                        if (list.isNotEmpty()) {
+                            item(key = "fh${sec.id}") { PageSection(sec.title, sec.subtitle) }
+                            itemsIndexed(list.take(8), key = { i, t -> "f${sec.id}|$i|${t.id}" }) { i, t ->
+                                TrackRow(t, player.current?.id == t.id, actions) { g.player.play(list, i) }
+                            }
+                        }
+                    }
+                    sec.tracks.isNotEmpty() -> {
+                        item(key = "fh${sec.id}") { PageSection(sec.title, sec.subtitle) }
+                        itemsIndexed(sec.tracks.take(8), key = { i, t -> "f${sec.id}|$i|${t.key}" }) { _, t -> CatalogTrackRow(t, jobs[t.key], nav) }
+                    }
+                }
+            }
             val recent = snap.tracks.sortedByDescending { it.added ?: 0.0 }.take(12)
             if (recent.isNotEmpty()) {
                 item { Section(tr("Recently added")) }
@@ -212,7 +241,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                     itemsIndexed(results.artists, key = { i, a -> "ar$i|${a.name}" }) { _, a ->
                         Column(
-                            Modifier.width(96.dp).clickable { q = a.name; g.discover.search(a.name) }.padding(4.dp),
+                            Modifier.width(96.dp).clickable { nav.catalogArtist(a.name) }.padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Cover(a.imageUrl, 80.dp, corner = 40.dp)
@@ -224,11 +253,11 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
         }
         if (results.albums.isNotEmpty()) {
             item { Section(tr("Albums")) }
-            itemsIndexed(results.albums, key = { i, a -> "a$i|${a.key}" }) { _, a -> CatalogAlbumRow(a, jobs[a.key]) }
+            itemsIndexed(results.albums, key = { i, a -> "a$i|${a.key}" }) { _, a -> CatalogAlbumRow(a, jobs[a.key], nav) }
         }
         if (results.tracks.isNotEmpty()) {
             item { Section(tr("Songs")) }
-            itemsIndexed(results.tracks, key = { i, t -> "t$i|${t.key}" }) { _, t -> CatalogTrackRow(t, jobs[t.key]) }
+            itemsIndexed(results.tracks, key = { i, t -> "t$i|${t.key}" }) { _, t -> CatalogTrackRow(t, jobs[t.key], nav) }
         }
     }
 }
@@ -238,12 +267,21 @@ private fun Section(text: String) {
     PageSection(text)
 }
 
+/** A catalog song: tap the cover for a 30-second preview, the row for the artist's page. */
 @Composable
-private fun CatalogTrackRow(t: CatalogTrack, job: GetJob?) {
+fun CatalogTrackRow(t: CatalogTrack, job: GetJob?, nav: Nav) {
     val g = GrailApp.graph
     val have = g.discover.inLibrary(t)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(t.coverUrl, 48.dp)
+    val previewing by g.previews.playing.collectAsState()
+    Row(Modifier.fillMaxWidth().clickable { nav.catalogArtist(t.artist) }.padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.clickable { g.previews.toggle(t) }, contentAlignment = Alignment.Center) {
+            Cover(t.coverUrl, 48.dp)
+            Box(Modifier.size(24.dp).background(Grail.Window.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center) {
+                Icon(if (previewing == t.key) Icons.Filled.Stop else Icons.Filled.PlayArrow, tr("Preview"), tint = Grail.Ink, modifier = Modifier.size(16.dp))
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -260,10 +298,12 @@ private fun CatalogTrackRow(t: CatalogTrack, job: GetJob?) {
     }
 }
 
+/** A catalog album: tap for its tracklist. */
 @Composable
-private fun CatalogAlbumRow(a: CatalogAlbum, job: GetJob?) {
+fun CatalogAlbumRow(a: CatalogAlbum, job: GetJob?, nav: Nav) {
     val g = GrailApp.graph
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable { nav.catalogAlbum(a) }.padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Cover(a.imageUrl, 56.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -281,7 +321,7 @@ private fun CatalogAlbumRow(a: CatalogAlbum, job: GetJob?) {
 
 /** ⋯ beside the Get key: pick the copy yourself instead of the best one. */
 @Composable
-private fun CopyMenu(onChoose: () -> Unit) {
+fun CopyMenu(onChoose: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, tr("More")) }
@@ -292,7 +332,7 @@ private fun CopyMenu(onChoose: () -> Unit) {
 }
 
 @Composable
-private fun GetButton(job: GetJob?, onGet: () -> Unit) {
+fun GetButton(job: GetJob?, onGet: () -> Unit) {
     when {
         job == null || job.status in setOf("not_found", "failed", "blocked") ->
             IconButton(onClick = onGet) { Icon(Icons.Filled.Download, tr("Get")) }
