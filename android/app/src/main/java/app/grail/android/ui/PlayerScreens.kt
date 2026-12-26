@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +21,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
@@ -113,13 +118,21 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var seeking by remember { mutableStateOf<Float?>(null) }
     var speakers by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = LocalGrail.current.paper) {
         val t = st.current
         LazyColumn(Modifier.fillMaxWidth()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Cassette(st.isPlaying, if (clock.duration > 0) (clock.position / clock.duration).toFloat() else 0f, Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GrailChip(Icons.Filled.KeyboardArrowDown, tr("Minimize"), onDismiss)
+                        Spacer(Modifier.weight(1f))
+                        if (t != null) GrailChip(Icons.Filled.Lyrics, tr("Lyrics"), { showLyrics = !showLyrics }, active = showLyrics)
+                        GrailChip(Icons.Filled.Speaker, tr("Play on a speaker"), { speakers = true }, active = st.remote != null)
+                    }
+                    if (showLyrics && t != null) LyricsPanel(t.id, clock.position, Modifier.fillMaxWidth())
+                    else Cassette(st.isPlaying, if (clock.duration > 0) (clock.position / clock.duration).toFloat() else 0f, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
                     if (t == null) {
                         Text(tr("Nothing playing"), style = MaterialTheme.typography.titleLarge)
@@ -182,9 +195,13 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                     }
                     if (st.remote != null) {
                         Text(tr("Playing on {0}", st.remote), color = Grail.Pink)
+                        // Sent when the finger lifts: one command per movement
+                        // flooded the server and the phone with snapshots.
+                        var level by remember { mutableStateOf<Float?>(null) }
                         Slider(
-                            value = st.volume.toFloat(),
-                            onValueChange = { g.player.setRemoteVolume(it.toDouble()) },
+                            value = level ?: st.volume.toFloat(),
+                            onValueChange = { level = it },
+                            onValueChangeFinished = { level?.let { g.player.setRemoteVolume(it.toDouble()) }; level = null },
                             valueRange = 0f..1f,
                         )
                     }
@@ -196,7 +213,10 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
             }
             if (st.upNext.isNotEmpty()) {
                 item {
-                    Text(tr("Up next"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
+                    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PageSection(tr("Up next"), modifier = Modifier.weight(1f))
+                        GrailChip(tr("Clear"), { g.player.clearUpNext() })
+                    }
                 }
                 itemsIndexed(st.upNext, key = { i, q -> "n$i-${q.id}" }) { i, q ->
                     val index = st.index + 1 + i
@@ -209,6 +229,9 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(q.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(q.artist, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (i > 0) IconButton(onClick = { g.player.move(index, index - 1) }) {
+                            Icon(Icons.Filled.KeyboardArrowUp, tr("Move up"))
                         }
                         IconButton(onClick = { g.player.removeAt(index) }) { Icon(Icons.Filled.Close, tr("Remove")) }
                     }
@@ -261,7 +284,7 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
                     ) {
                         Icon(Icons.Filled.Speaker, null); Spacer(Modifier.width(10.dp))
                         Column {
-                            Text(s.name.ifEmpty { s.id }, color = if (st.remote == s.name) Grail.Pink else MaterialTheme.colorScheme.onSurface)
+                            Text(s.name.ifEmpty { s.id }, color = if (st.remoteId == s.id) Grail.Pink else MaterialTheme.colorScheme.onSurface)
                             val note = when {
                                 !s.online -> tr("Offline")
                                 s.busyWith != null -> tr("{0} is listening", s.busyWith)
@@ -285,5 +308,73 @@ fun SpeakersDialog(onDismiss: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { busy = null }) { Text(tr("Cancel")) } },
         )
+    }
+}
+
+/**
+ * The words of what's playing, where the cassette was (iOS LyricsView): the
+ * sung line inked and kept in view; − / + nudge them when they come early or
+ * late, and "Search again" looks everywhere once more.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+fun LyricsPanel(trackId: Int, position: Double, modifier: Modifier = Modifier) {
+    val g = GrailApp.graph
+    val entries by g.lyrics.entries.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(trackId) { g.lyrics.load(trackId) }
+    val l = entries[trackId]
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val current = l?.currentLine(position)
+    androidx.compose.runtime.LaunchedEffect(current) {
+        if (current != null) list.animateScrollToItem((current - 2).coerceAtLeast(0))
+    }
+    Column(modifier) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(340.dp)) {
+            when {
+                l == null || (!l.hasText && !l.isFinal) -> Column(
+                    Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(color = Grail.Pink)
+                    Text(tr("Looking for the words…"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                }
+                l.status == "instrumental" -> Empty(tr("Instrumental"), tr("No words in this one."))
+                !l.hasText -> Empty(tr("No lyrics found"), tr("Try Search again: it looks everywhere, Soulseek too."))
+                else -> LazyColumn(Modifier.fillMaxSize(), state = list) {
+                    itemsIndexed(l.lines) { i, line ->
+                        val sung = current != null && i <= current
+                        Text(
+                            line.text.ifEmpty { "♪" },
+                            fontFamily = Grail.Hand,
+                            fontSize = if (i == current) 24.sp else 20.sp,
+                            color = when {
+                                !l.synced -> LocalGrail.current.text
+                                i == current -> Grail.Pink
+                                sung -> LocalGrail.current.text
+                                else -> LocalGrail.current.text.copy(alpha = 0.45f)
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                .clickable(enabled = l.synced && line.t != null) {
+                                    line.t?.let { g.player.seek((it + l.userOffsetMs / 1000.0).coerceAtLeast(0.0)) }
+                                },
+                        )
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (l?.synced == true) {
+                GrailChip(tr("−0.25 s"), { g.lyrics.nudge(trackId, -250) })
+                Text("%+.2f s".format((l.userOffsetMs) / 1000.0), style = MaterialTheme.typography.bodySmall)
+                GrailChip(tr("+0.25 s"), { g.lyrics.nudge(trackId, 250) })
+            }
+            Spacer(Modifier.weight(1f))
+            GrailChip(tr("Search again"), { g.lyrics.refresh(trackId) })
+        }
+        l?.source?.let {
+            Text(tr("Words from {0}", it), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
     }
 }

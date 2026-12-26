@@ -18,6 +18,7 @@ import app.grail.android.core.SaveStore
 import app.grail.android.core.Settings
 import app.grail.android.core.Updates
 import app.grail.android.core.Uploads
+import app.grail.android.core.LyricsStore
 import app.grail.android.player.PlayerController
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -48,6 +49,7 @@ class Graph(app: Application) {
     val player = PlayerController(app, api, library, saves, storage, connectivity, scope)
     val updates = Updates(app, api.http, settings)
     val uploads = Uploads(app, api, scope)
+    val lyrics = LyricsStore(app, api, connectivity, scope)
 
     init {
         // Whenever the server comes back: sync, send listens, resume saving.
@@ -59,6 +61,7 @@ class Graph(app: Application) {
                         launch { runCatching { playlists.sync() } }
                         launch { journal.sync() }
                         saves.retryFailed()
+                        launch { runCatching { player.reattachToPlayingSpeaker() } }
                     }
                     Connectivity.State.Offline -> player.onOffline()
                     else -> Unit

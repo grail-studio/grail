@@ -1515,5 +1515,11 @@
  "{0} tracks wait for {1} to send them.": "Чекаємо, поки {1} почне віддавати (треків: {0}).",
  "Tap one to cancel it or choose another copy": "Торкнись, щоб скасувати або вибрати іншу копію",
  "Tap to see all downloads": "Торкнись, щоб побачити всі завантаження",
- "You can close this: the search keeps going, and its results wait under Downloads.": "Можна закрити: пошук триває, а результати чекатимуть у «Завантаженнях»."
+ "You can close this: the search keeps going, and its results wait under Downloads.": "Можна закрити: пошук триває, а результати чекатимуть у «Завантаженнях».",
+ "+0.25 s": "+0,25 с",
+ "−0.25 s": "−0,25 с",
+ "Looking for the words…": "Шукаємо слова…",
+ "No words in this one.": "У цьому треку немає слів.",
+ "Try Search again: it looks everywhere, Soulseek too.": "Спробуй «Шукати знову»: пошук іде всюди, і в Soulseek теж.",
+ "Words from {0}": "Слова з {0}"
 }

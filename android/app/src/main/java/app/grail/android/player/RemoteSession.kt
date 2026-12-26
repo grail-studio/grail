@@ -45,6 +45,7 @@ class RemoteSession(
     @Volatile private var call: okhttp3.Call? = null
 
     val name: String get() = speaker.name
+    val speakerId: String get() = speaker.id
 
     /** Position now, counted from the last snapshot while it plays. */
     fun position(): Double {

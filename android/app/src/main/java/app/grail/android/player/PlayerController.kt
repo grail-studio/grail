@@ -55,6 +55,7 @@ class PlayerController(
         val repeat: Int = Player.REPEAT_MODE_OFF,
         /** The speaker being remote-controlled, if any. */
         val remote: String? = null,
+        val remoteId: String? = null,
         val volume: Double = 1.0,
     ) {
         val current: Track? get() = queue.getOrNull(index)
@@ -174,7 +175,7 @@ class PlayerController(
                 "position" to JsonPrimitive(0),
                 "play" to JsonPrimitive(true),
             ))
-            if (shuffle) r.send("shuffle")
+            if (shuffle) r.send("shuffle", mapOf("on" to JsonPrimitive(true)))
             return
         }
         withController { c ->
@@ -242,13 +243,51 @@ class PlayerController(
         _message.value = if (list.size == 1) tr("Added to the queue") else tr("Added {0} tracks to the queue", list.size)
     }
 
+    /** Everything after the current track goes. */
+    fun clearUpNext() {
+        remote?.let { it.send("clear"); return }
+        withController { c ->
+            val from = c.currentMediaItemIndex + 1
+            if (from < c.mediaItemCount) c.removeMediaItems(from, c.mediaItemCount)
+        }
+    }
+
+    /** Move a queued track from [from] to [to] (both queue indices). */
+    fun move(from: Int, to: Int) {
+        remote?.let { it.send("reorder", mapOf("from_idx" to JsonPrimitive(from), "to_idx" to JsonPrimitive(to))); return }
+        withController { c -> if (from in 0 until c.mediaItemCount && to in 0 until c.mediaItemCount) c.moveMediaItem(from, to) }
+    }
+
+    /**
+     * Back online (or the app opened) with the phone idle while a speaker plays
+     * this person's music: become its remote again, as before (iOS
+     * reattachToPlayingSpeaker).
+     */
+    suspend fun reattachToPlayingSpeaker() {
+        if (!connectivity.isOnline || remote != null || _state.value.isPlaying) return
+        val snap = runCatching { api.playerState() }.getOrNull() ?: return
+        val dev = snap.activeDeviceId
+        if (snap.status != "playing" || dev == null) return
+        val device = runCatching { api.devices() }.getOrNull()?.firstOrNull { it.deviceId == dev }
+        // Only a speaker: another phone or a browser playing is not ours to follow.
+        if (device == null || (!device.isCastClient && device.sharedId == null)) return
+        if (remote != null || _state.value.isPlaying) return
+        val name = device.name.ifEmpty { tr("Speaker") }
+        val target = Speaker(id = device.sharedId ?: "device:$dev", name = name, online = true)
+        val session = RemoteSession(target, snap, api, scope) { reason -> endRemote(reason) }
+        remote = session
+        session.start()
+        watchRemote(session)
+        _message.value = tr("Back on {0}", name)
+    }
+
     fun removeAt(index: Int) {
         remote?.let { it.send("remove", mapOf("idx" to JsonPrimitive(index))); return }
         withController { if (index in 0 until it.mediaItemCount) it.removeMediaItem(index) }
     }
 
     fun toggleShuffle() {
-        remote?.let { it.send("shuffle"); return }
+        remote?.let { r -> r.send("shuffle", mapOf("on" to JsonPrimitive(!r.snapshot.value.shuffle))); return }
         withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
     }
 
@@ -351,8 +390,9 @@ class PlayerController(
                     queue = queue,
                     index = if (queue.isEmpty()) -1 else snap.currentIdx.coerceIn(0, queue.size - 1),
                     isPlaying = snap.isPlaying,
-                    shuffle = false,
+                    shuffle = snap.shuffle,
                     remote = session.name,
+                    remoteId = session.speakerId,
                     volume = snap.volume,
                 )
             }
