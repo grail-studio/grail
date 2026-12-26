@@ -81,6 +81,20 @@ def _load_or_create_device_id(path: Path) -> str:
     return new_id
 
 
+
+def _level_db(track: dict) -> float:
+    """How much to turn this track up or down so tracks sound equally loud,
+    never so far up that its peak clips. 0 when the server hasn't measured it."""
+    import math
+    try:
+        g = float(track.get("gain_db") or 0)
+        peak = float(track.get("peak") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if peak > 0:
+        g = min(g, -20 * math.log10(peak))
+    return max(-20.0, min(g, 12.0))
+
 class AlsaMixer:
     """The machine's own volume (an ALSA simple mixer control, via `amixer`).
 
@@ -402,6 +416,10 @@ class CastClient:
             f"--http-header-fields=X-Device-Token: {self.token}",
             f"--volume={int(self._volume * 100)}",
         ]
+        level = _level_db(track)
+        if level:
+            # Loudness levelling (server loudness.py): every track about as loud.
+            args.append(f"--af=lavfi=[volume={level:.2f}dB]")
         if self._audio_device:
             args.append(f"--audio-device={self._audio_device}")
         if self._muted:

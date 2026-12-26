@@ -225,6 +225,10 @@ import sound as _sound
 if __import__("os").environ.get("SOUND_ANALYSIS", "1") != "0":
     _sound.start()
 
+# Measure how loud each track is (loudness.py): players even the tracks out.
+import loudness as _loudness
+_loudness.start()
+
 
 def _run(coro, timeout: int = 60) -> Any:
     future = asyncio.run_coroutine_threadsafe(coro, _loop)

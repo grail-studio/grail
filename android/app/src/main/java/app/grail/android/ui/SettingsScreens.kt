@@ -221,6 +221,18 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
             }
         }
 
+        Group(tr("Playback")) {
+            var level by remember { mutableStateOf(g.settings.levelLoudness) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Even out loudness"))
+                    Text(tr("Loud recordings are turned down so one track isn't much louder than the next."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                GrailSwitch(level, { level = it; g.settings.levelLoudness = it; g.player.applyLevel() })
+            }
+        }
+
         Group(tr("Language")) {
             val activity = LocalContext.current as? android.app.Activity
             var picked by remember { mutableStateOf(I18n.choice) }

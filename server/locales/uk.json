@@ -1541,5 +1541,8 @@
  "ARTIST": "АРТИСТ",
  "No albums yet": "Альбомів ще немає",
  "Find some in Discover.": "Знайдіть їх в Огляді.",
- "for {0}": "для {0}"
+ "for {0}": "для {0}",
+ "Even out loudness": "Вирівнювати гучність",
+ "Loud recordings are turned down so one track isn't much louder than the next.": "Гучні записи стишуються, щоб один трек не звучав набагато голосніше за наступний.",
+ "Playback": "Відтворення"
 }

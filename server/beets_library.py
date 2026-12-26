@@ -361,6 +361,8 @@ def _item_to_dict(row: sqlite3.Row, quality: dict[str, Any] | None = None) -> di
     bitrate_bps = d.get("bitrate") or 0
     quality = quality or {}
     cutoff_hz = quality.get("quality_cutoff_hz")
+    from loudness import gain_for_player
+    gain_db, peak = gain_for_player(d.get("rg_track_gain"), d.get("rg_track_peak"))
     return {
         "id": item_id,
         "title": d.get("title") or "",
@@ -398,6 +400,9 @@ def _item_to_dict(row: sqlite3.Row, quality: dict[str, Any] | None = None) -> di
         "album_id": d.get("album_id"),
         "quality_verdict": quality.get("quality_verdict"),
         "quality_cutoff_hz": int(cutoff_hz) if cutoff_hz is not None else None,
+        # Loudness levelling (loudness.py): add gain_db to reach the same loudness; peak keeps it from clipping.
+        "gain_db": gain_db,
+        "peak": peak,
     }
 
 

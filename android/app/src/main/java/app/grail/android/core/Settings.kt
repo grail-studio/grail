@@ -26,6 +26,11 @@ class Settings(context: Context) {
         get() = prefs.getString(KEY_THEME, "system") ?: "system"
         set(value) = prefs.edit { putString(KEY_THEME, value) }
 
+    /** Turn loud masters down so tracks sound equally loud (on by default). */
+    var levelLoudness: Boolean
+        get() = prefs.getBoolean("level_loudness", true)
+        set(value) = prefs.edit { putBoolean("level_loudness", value) }
+
     var lastUpdateCheck: Long
         get() = prefs.getLong(KEY_UPDATE_CHECK, 0)
         set(value) = prefs.edit { putLong(KEY_UPDATE_CHECK, value) }

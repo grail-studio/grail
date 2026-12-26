@@ -878,6 +878,11 @@ final class LocalPlayer: ObservableObject {
 
     /// Hand the current track to AVPlayer. False if it can't play right now.
     @discardableResult
+    /// Settings → Even out loudness changed: the playing track follows at once.
+    func applyLevel() {
+        player.volume = current?.levelVolume ?? 1
+    }
+
     private func loadCurrent(autoplay: Bool, at start: Double) -> Bool {
         guard let track = current else { return false }
         if rescueID != track.id { endRescue() }
@@ -900,6 +905,7 @@ final class LocalPlayer: ObservableObject {
             Task { @MainActor in self?.itemStatusChanged(item) }
         }
         player.replaceCurrentItem(with: item)
+        player.volume = track.levelVolume
         needsLoad = false
         listened = 0
         lastTick = nil

@@ -446,6 +446,7 @@ function _initAudio() {
   if (!audio || audio._playerInited) return;
   audio._playerInited = true;
   audio.addEventListener('playing', _applyRestorePos);
+  audio.addEventListener('playing', _applyStreamVolumeToAudio);
 
   ['play', 'playing', 'pause', 'ended', 'waiting', 'stalled', 'error', 'emptied', 'abort', 'suspend', 'seeked', 'loadedmetadata']
     .forEach(ev => audio.addEventListener(ev, () => pbLog(`audio:${ev} ${_audioState()}${ev === 'error' ? ' err=' + (audio.error?.code || '?') : ''}`)));
@@ -1213,7 +1214,17 @@ function _applyStreamVolumeToAudio() {
     return;
   }
   audio.muted = _streamMuted;
-  audio.volume = _streamMuted ? 0 : _streamVolume;
+  audio.volume = _streamMuted ? 0 : Math.min(1, _streamVolume * _levelFactor(_snapshot?.current_track));
+}
+
+// Loudness levelling: a loud master is turned down, a quiet one up while the
+// slider leaves room, never past a clip (server loudness.py gives gain_db).
+function _levelFactor(track) {
+  const g = track && typeof track.gain_db === 'number' ? track.gain_db : null;
+  if (g === null || localStorage.getItem('grail_level') === 'off') return 1;
+  let f = Math.pow(10, g / 20);
+  if (track.peak > 0) f = Math.min(f, 1 / track.peak);
+  return Math.max(0.05, Math.min(f, 4));
 }
 
 function _applyVolume(vol) {
@@ -2128,6 +2139,7 @@ function _reconcileActiveAudio(snap) {
   const track = snap.current_track;
   const trackId = track ? track.id : null;
   const trackChanged = trackId !== _lastAudioTrackId;
+  if (trackChanged) _applyStreamVolumeToAudio();
   const justBecameActive = !_wasActiveDevice;
 
   if (trackChanged || justBecameActive) {

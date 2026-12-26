@@ -19,9 +19,13 @@ struct Track: Codable, Identifiable, Hashable {
     var added: Double?
     /// By an artist from a blocked country: shown with a sign, never played.
     var blocked: Bool = false
+    /// Loudness levelling (server loudness.py): dB to add to sound as loud as the rest, and the peak (linear).
+    var gainDB: Double? = nil
+    var peak: Double? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, title, artist, album, year, disc, duration, format, path, added, blocked
+        case id, title, artist, album, year, disc, duration, format, path, added, blocked, peak
+        case gainDB = "gain_db"
         case albumArtist = "albumartist"
         case trackNumber = "track"
         case coverPath = "cover_url"
@@ -48,6 +52,17 @@ struct Track: Codable, Identifiable, Hashable {
         coverPath = (try? c.decodeIfPresent(String.self, forKey: .coverPath)) ?? nil
         added = (try? c.decodeIfPresent(Double.self, forKey: .added)) ?? nil
         blocked = (try? c.decodeIfPresent(Bool.self, forKey: .blocked)) ?? false
+        gainDB = (try? c.decodeIfPresent(Double.self, forKey: .gainDB)) ?? nil
+        peak = (try? c.decodeIfPresent(Double.self, forKey: .peak)) ?? nil
+    }
+
+    /// The player's level for this track: a loud master turned down so tracks
+    /// sound alike (never up: the player's volume can't go past 1).
+    var levelVolume: Float {
+        guard let g = gainDB, UserDefaults.standard.object(forKey: "levelLoudness") as? Bool != false else { return 1 }
+        var f = pow(10, g / 20)
+        if let p = peak, p > 0 { f = min(f, 1 / p) }
+        return Float(max(0.05, min(f, 1)))
     }
 
     var displayTitle: String { title.isEmpty ? (path as NSString).lastPathComponent : title }

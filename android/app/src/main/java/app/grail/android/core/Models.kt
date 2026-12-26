@@ -36,7 +36,17 @@ data class Track(
     val added: Double? = null,
     /** By an artist from a blocked country: shown with a sign, never played. */
     val blocked: Boolean = false,
+    /** Loudness levelling (server loudness.py): dB to add to sound as loud as the rest, and the peak (linear). */
+    @SerialName("gain_db") val gainDb: Double? = null,
+    val peak: Double? = null,
 ) {
+    /** The player's level for this track: a loud master turned down so tracks sound alike (never up past 1). */
+    val levelVolume: Float get() {
+        val g = gainDb ?: return 1f
+        var f = Math.pow(10.0, g / 20)
+        peak?.takeIf { it > 0 }?.let { f = minOf(f, 1 / it) }
+        return f.coerceIn(0.05, 1.0).toFloat()
+    }
     val displayTitle: String get() = title.ifEmpty { path.substringAfterLast('/') }
     val displayAlbumArtist: String get() = albumArtist.ifEmpty { artist }
     val albumKey: String get() = "${displayAlbumArtist.lowercase()}\u001F${album.lowercase()}"

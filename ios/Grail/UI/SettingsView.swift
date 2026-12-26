@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage(SilentCarrier.settingKey) private var lockScreen = true
     @AppStorage(VolumeButtons.settingKey) private var volumeButtons = false
     @AppStorage(AppTheme.settingKey) private var theme: AppTheme = .system
+    @AppStorage("levelLoudness") private var levelLoudness = true
 
     @State private var serverText = AppConfig.serverURL?.absoluteString ?? ""
     @State private var username = ""
@@ -159,6 +160,13 @@ struct SettingsView: View {
                         Text(L("As the phone")).tag("")
                         ForEach(I18n.shared.languages) { Text($0.name).tag($0.code) }
                     }
+                }
+
+                Section {
+                    Toggle(L("Even out loudness"), isOn: $levelLoudness)
+                        .onChange(of: levelLoudness) { player.applyLevel() }
+                } footer: {
+                    Text(L("Loud recordings are turned down so one track isn't much louder than the next."))
                 }
 
                 Section {

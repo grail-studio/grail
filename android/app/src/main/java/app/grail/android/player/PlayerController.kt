@@ -236,6 +236,15 @@ class PlayerController(
         tick()
         radioFill(c)
         mirrorToServer(_state.value)
+        applyLevel(c)
+    }
+
+    /** Loudness levelling: each track at its own level (Settings → Even out loudness). */
+    fun applyLevel(c: MediaController? = controller) {
+        c ?: return
+        val on = context.getSharedPreferences("grail", Context.MODE_PRIVATE).getBoolean("level_loudness", true)
+        val level = if (on) _state.value.current?.levelVolume ?: 1f else 1f
+        if (c.volume != level) c.volume = level
     }
 
     // ── Radio ──────────────────────────────────────────────────────────────
