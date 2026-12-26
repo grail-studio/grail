@@ -126,7 +126,7 @@ function _queueItemHtml(item) {
       <span class="source-badge source-${item.source}">${item.source}</span>
       ${item.format ? `· ${escHtml(item.format)}` : ''}
       ${item.bitrate_kbps ? `${item.bitrate_kbps}kbps` : ''}
-      ${item.added_by ? `· <span class="track-added-by">by ${escHtml(item.added_by)}</span>` : ''}
+      ${item.added_by ? `· <span class="track-added-by">${tr('for {0}', escHtml(item.added_by))}</span>` : ''}
     </div>
     ${showProgress ? `<div class="progress-bar"><div class="progress-fill" style="width:${item.progress_pct || 0}%"></div></div>` : ''}
     ${errMsg}

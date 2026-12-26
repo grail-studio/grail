@@ -241,6 +241,7 @@ fun DownloadsScreen(
 @Composable
 private fun AlbumDownloadHeader(items: List<DownloadItem>, onClick: () -> Unit) {
     val first = items[0]
+    val me = GrailApp.graph.connectivity.user.collectAsState().value?.username
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -251,7 +252,7 @@ private fun AlbumDownloadHeader(items: List<DownloadItem>, onClick: () -> Unit) 
             Text(first.album ?: "—", fontFamily = Grail.Hand, fontSize = 19.sp, color = LocalGrail.current.text, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(first.artist, tr("Album"), tr("{0} tracks", items.size), first.person?.let { tr("from {0}", it) })
+                listOfNotNull(first.artist, tr("Album"), tr("{0} tracks", items.size), first.person?.let { tr("from {0}", it) }, first.askedBy(me))
                     .joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -279,7 +280,8 @@ private fun DownloadRow(
         Column(Modifier.weight(1f)) {
             Text(d.title ?: "—", fontFamily = Grail.Hand, fontSize = 17.sp, color = LocalGrail.current.text, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
-            val line = (if (inAlbum) listOf(d.format) else listOf(d.artist, d.album, d.format)).filterNotNull().joinToString(" · ")
+            val me = GrailApp.graph.connectivity.user.collectAsState().value?.username
+            val line = (if (inAlbum) listOf(d.format) else listOf(d.artist, d.album, d.format, d.askedBy(me))).filterNotNull().joinToString(" · ")
             if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (d.status == "failed") d.error?.let {

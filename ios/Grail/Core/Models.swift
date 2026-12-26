@@ -511,9 +511,12 @@ struct DownloadItem: Decodable, Identifiable, Equatable {
     /// What was asked for, before the file's own name and tags (newer servers).
     let wantedTitle: String?
     let wantedArtist: String?
+    /// The person in Grail who asked for it.
+    let addedBy: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, artist, album, status, format, source
+        case addedBy = "added_by"
         case downloadURL = "download_url"
         case wantedTitle = "wanted_title"
         case wantedArtist = "wanted_artist"

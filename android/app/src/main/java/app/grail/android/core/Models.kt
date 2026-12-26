@@ -251,7 +251,11 @@ data class DownloadItem(
     /** What was asked for, before the file's own name and tags (newer servers). */
     @SerialName("wanted_title") val wantedTitle: String? = null,
     @SerialName("wanted_artist") val wantedArtist: String? = null,
+    /** The person in Grail who asked for it. */
+    @SerialName("added_by") val addedBy: String? = null,
 ) {
+    /** "for Anna" when someone else in Grail asked for it. */
+    fun askedBy(me: String?): String? = addedBy?.takeIf { it.isNotEmpty() && it != me }?.let { tr("for {0}", it) }
     val isActive: Boolean get() = status in setOf("queued", "downloading", "processing", "importing", "pending")
     val isSoulseek: Boolean get() = source == "soulseek"
     /** Who it was asked from on Soulseek. */

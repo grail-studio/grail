@@ -1845,8 +1845,15 @@ private struct ActiveChoices: ViewModifier {
 
 /// The album a group of downloads belongs to: its name, artist, how many
 /// tracks and from whom; tapping it opens the album's choices.
+/// "For Anna" when someone else in Grail asked for it.
+private func askedBy(_ item: DownloadItem, _ me: String?) -> String? {
+    guard let who = item.addedBy, !who.isEmpty, who != me else { return nil }
+    return L("for {0}", who)
+}
+
 private struct AlbumDownloadHeader: View {
     let items: [DownloadItem]
+    @EnvironmentObject private var connectivity: Connectivity
 
     var body: some View {
         let first = items[0]
@@ -1854,7 +1861,8 @@ private struct AlbumDownloadHeader: View {
             Image(systemName: "square.stack").foregroundStyle(Color.grailPink).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(first.album ?? "—").font(.grailHand(19)).foregroundStyle(Color.grailText).lineLimit(1)
-                Text([first.artist, L("Album"), L("{0} tracks", items.count), first.person.map { L("from {0}", $0) }]
+                Text([first.artist, L("Album"), L("{0} tracks", items.count), first.person.map { L("from {0}", $0) },
+                      askedBy(first, connectivity.user?.username)]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -1872,12 +1880,13 @@ private struct DownloadRow: View {
     var looking = false
     /// Under its album's header: artist and album are said there.
     var inAlbum = false
+    @EnvironmentObject private var connectivity: Connectivity
 
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title ?? "—").font(.grailHand(17)).foregroundStyle(Color.grailText).lineLimit(1)
-                Text((inAlbum ? [item.format] : [item.artist, item.album, item.format]).compactMap { $0 }
+                Text((inAlbum ? [item.format] : [item.artist, item.album, item.format, askedBy(item, connectivity.user?.username)]).compactMap { $0 }
                         .joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let err = item.error, item.status == "failed" {
