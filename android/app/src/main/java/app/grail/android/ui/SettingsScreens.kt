@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -214,9 +216,9 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
         }
 
         Group(tr("Theme")) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("System", "Light", "Dark").forEach { t ->
-                    FilterChip(theme.equals(t, ignoreCase = true), { onTheme(t.lowercase()) }, label = { Text(tr(t)) })
+                    GrailChip(tr(t), { onTheme(t.lowercase()) }, active = theme.equals(t, ignoreCase = true))
                 }
             }
         }
@@ -224,16 +226,18 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
         Group(tr("Language")) {
             val activity = LocalContext.current as? android.app.Activity
             var picked by remember { mutableStateOf(I18n.choice) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Scrolls sideways: room for more languages later.
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(end = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (listOf(I18n.Language("", tr("As the phone"))) + I18n.languages).forEach { l ->
-                    FilterChip(picked == l.code, {
+                    GrailChip(l.name, {
                         if (picked != l.code) {
                             picked = l.code
                             I18n.choice = l.code
                             // Every screen is drawn again in the new language.
                             activity?.recreate()
                         }
-                    }, label = { Text(l.name) })
+                    }, active = picked == l.code)
                 }
             }
         }
@@ -364,8 +368,8 @@ private fun tint(status: String): Color = when (status) {
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Grail.Pink)
-        Spacer(Modifier.height(4.dp))
+        Text(title, fontFamily = Grail.Hand, fontSize = 22.sp, color = LocalGrail.current.text)
+        Spacer(Modifier.height(6.dp))
         content()
     }
     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))

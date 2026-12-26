@@ -183,11 +183,15 @@ fun TrackRow(
  */
 @Composable
 fun Cassette(playing: Boolean, progress: Float, modifier: Modifier = Modifier, blank: Boolean = false) {
-    val spin = rememberInfiniteTransition(label = "reels")
-    val angle by spin.animateFloat(
-        0f, -360f,
-        infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "angle",
-    )
+    // Only while it plays: an endless animation on every cassette in a list
+    // redrew each row every frame.
+    val angle = if (playing) {
+        val spin = rememberInfiniteTransition(label = "reels")
+        spin.animateFloat(
+            0f, -360f,
+            infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "angle",
+        ).value
+    } else 0f
     BoxWithConstraints(modifier.aspectRatio(ART_W / ART_H)) {
         val k = maxWidth / ART_W
         val p = progress.coerceIn(0f, 1f)
@@ -204,7 +208,7 @@ fun Cassette(playing: Boolean, progress: Float, modifier: Modifier = Modifier, b
                 tape(763f, 318f, TAPE_MIN + (TAPE_MAX - TAPE_MIN) * p)
             },
         )
-        val a = if (playing) angle else 0f
+        val a = angle
         Reel(R.drawable.reel_left, 322.8f, 320f, 109.4f, a, k)
         Reel(R.drawable.reel_right, 763f, 318f, 107.5f, a, k)
         Image(

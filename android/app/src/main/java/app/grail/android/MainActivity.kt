@@ -65,6 +65,10 @@ import app.grail.android.ui.ArtistScreen
 import app.grail.android.ui.ArtistsScreen
 import app.grail.android.ui.DiscoverScreen
 import app.grail.android.ui.DownloadsScreen
+import app.grail.android.ui.GrailChip
+import app.grail.android.ui.RecorderDeck
+import app.grail.android.ui.DeckKey
+import app.grail.android.ui.grailPaper
 import app.grail.android.ui.TrackCopyPicker
 import app.grail.android.ui.AlbumCopyPicker
 import app.grail.android.ui.Grail
@@ -154,52 +158,38 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         downloads = { nav.navigate("downloads") },
     )
     val settingsButton: @Composable () -> Unit = {
-        IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, tr("Settings")) }
+        GrailChip(Icons.Filled.Settings, tr("Settings"), { nav.navigate("settings") })
     }
     val isTab = tabs.any { it.route == route }
 
     Scaffold(
-        containerColor = LocalGrail.current.paper,
+        modifier = Modifier.grailPaper(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Column(Modifier.statusBarsPadding()) {
-                if (state == Connectivity.State.Offline) {
-                    Text(
-                        tr("Offline: playing what's saved on this phone"),
-                        Modifier.fillMaxWidth().background(Grail.Yellow).padding(horizontal = 16.dp, vertical = 4.dp),
-                        color = Grail.Ink, style = MaterialTheme.typography.labelMedium,
-                    )
-                }
                 if (!isTab && route != null && route != "downloads") {
-                    IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) }
+                    GrailChip(Icons.AutoMirrored.Filled.ArrowBack, tr("Back"), { nav.popBackStack() },
+                        Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp))
                 }
             }
         },
         bottomBar = {
-            Column {
-                MiniPlayer { nowPlaying = true }
-                NavigationBar(containerColor = LocalGrail.current.card) {
-                    tabs.forEach { t ->
-                        NavigationBarItem(
-                            selected = route == t.route,
-                            onClick = {
-                                nav.navigate(t.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(t.icon, null) },
-                            label = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
-                            colors = NavigationBarItemDefaults.colors(indicatorColor = Grail.Pink.copy(alpha = 0.35f)),
-                        )
+            RecorderDeck(
+                tabs.map { t ->
+                    DeckKey(t.label, t.icon, route == t.route) {
+                        nav.navigate(t.route) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                }
-            }
+                },
+            ) { nowPlaying = true }
         },
     ) { inner ->
         val pad = PaddingValues(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding())
-        NavHost(nav, startDestination = "tracks", modifier = Modifier.fillMaxSize()) {
+        NavHost(nav, startDestination = "discover", modifier = Modifier.fillMaxSize()) {
             composable("discover") { DiscoverScreen(navs, pad, settingsButton) }
             composable("tracks") { TracksScreen(navs, pad, { addTo = it }, settingsButton) }
             composable("playlists") { PlaylistsScreen(navs, pad, settingsButton) }

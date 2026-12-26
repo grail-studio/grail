@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -83,24 +86,50 @@ class Nav(
     }
 }
 
+/** The search field: a cream card with an ink outline and a hard shadow (iOS grailHeader search). */
 @Composable
 fun SearchField(value: String, onChange: (String) -> Unit, hint: String) {
-    OutlinedTextField(
-        value, onChange,
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder = { Text(hint) },
-        leadingIcon = { Icon(Icons.Filled.Search, null) },
-        trailingIcon = { if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, tr("Clear")) } },
-        singleLine = true,
-        shape = MaterialTheme.shapes.large,
-    )
+    GrailCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 18.dp, top = 8.dp, bottom = 10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                if (value.isEmpty()) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                androidx.compose.foundation.text.BasicTextField(
+                    value, onChange, singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = LocalGrail.current.text),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Grail.Pink),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (value.isNotEmpty()) Icon(
+                Icons.Filled.Clear, tr("Clear"), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).clickable { onChange("") },
+            )
+        }
+    }
 }
 
+/**
+ * The top of a tab, as on iOS (grailHeader): the connection badge on the
+ * left, the title in handwriting in the middle, the screen's keys on the right.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun ScreenTitle(text: String, trailing: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-        trailing?.invoke()
+    val state by GrailApp.graph.connectivity.state.collectAsState()
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).heightIn(min = 40.dp)) {
+        Row(Modifier.align(Alignment.CenterStart)) {
+            if (state == app.grail.android.core.Connectivity.State.Offline) {
+                GrailChip(Icons.Filled.CloudOff, tr("Offline: playing what's saved on this phone"), {
+                    GrailApp.graph.player.say(tr("Offline: playing what's saved on this phone"))
+                }, active = true)
+            }
+        }
+        Text(text, fontFamily = Grail.Hand, fontSize = 22.sp, color = LocalGrail.current.text, maxLines = 1,
+            modifier = Modifier.align(Alignment.Center))
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) { trailing?.invoke() }
     }
 }
 
@@ -109,12 +138,8 @@ fun ScreenTitle(text: String, trailing: (@Composable () -> Unit)? = null) {
 fun PlayButtons(tracks: List<Track>, save: Boolean = true) {
     val g = GrailApp.graph
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { g.player.play(tracks) }, Modifier.weight(1f)) {
-            Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(tr("Play"))
-        }
-        OutlinedButton(onClick = { g.player.play(tracks, shuffle = true) }, Modifier.weight(1f)) {
-            Icon(Icons.Filled.Shuffle, null); Spacer(Modifier.width(4.dp)); Text(tr("Shuffle"))
-        }
+        GrailButton(tr("Play"), { g.player.play(tracks) }, Modifier.weight(1f), icon = Icons.Filled.PlayArrow, prominent = true)
+        GrailButton(tr("Shuffle"), { g.player.play(tracks, shuffle = true) }, Modifier.weight(1f), icon = Icons.Filled.Shuffle)
         if (save) {
             IconButton(onClick = { g.saves.save(tracks); g.player.say(tr("Saving {0} tracks on this phone", tracks.size)) }) {
                 Icon(Icons.Filled.Download, tr("Save on phone"))
@@ -140,7 +165,7 @@ fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> U
         item { SearchField(q, { q = it }, tr("Search your library")) }
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilterChip(likedOnly, { likedOnly = !likedOnly }, label = { Text(tr("Liked")) })
+                GrailChip(tr("Liked"), { likedOnly = !likedOnly }, active = likedOnly)
                 Text(tr("{0} tracks", list.size), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -258,7 +283,7 @@ fun ArtistScreen(name: String, nav: Nav, padding: PaddingValues, onAddToPlaylist
         }
         item { PlayButtons(artist.tracks) }
         if (albums.isNotEmpty()) {
-            item { Text(tr("Albums"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+            item { PageSection(tr("Albums")) }
             item {
                 androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                     items(albums, key = { it.id }) { a ->
@@ -270,7 +295,7 @@ fun ArtistScreen(name: String, nav: Nav, padding: PaddingValues, onAddToPlaylist
                 }
             }
         }
-        item { Text(tr("Tracks"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+        item { PageSection(tr("Tracks")) }
         itemsIndexed(artist.tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(artist.tracks, i) }
         }
