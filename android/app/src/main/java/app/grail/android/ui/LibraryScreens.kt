@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grail.android.GrailApp
+import androidx.compose.material.icons.automirrored.filled.Sort
 import app.grail.android.core.Album
 import app.grail.android.core.Track
 import kotlinx.coroutines.launch
@@ -180,7 +181,7 @@ private val albumSorts: List<Pair<String, (List<Album>) -> List<Album>>> = listO
 private fun SortChip(names: List<String>, picked: Int, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        GrailChip(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Sort, tr("Sort"), { open = true })
+        GrailChip(Icons.AutoMirrored.Filled.Sort, tr("Sort"), { open = true })
         androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = LocalGrail.current.card) {
             names.forEachIndexed { i, n ->
                 androidx.compose.material3.DropdownMenuItem(
