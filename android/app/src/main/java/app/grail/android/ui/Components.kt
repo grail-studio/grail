@@ -85,6 +85,8 @@ fun Cover(url: String?, size: Dp, modifier: Modifier = Modifier, corner: Dp = 6.
         if (url != null) {
             AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
+        // The ink line round every cover (iOS CoverView).
+        if (corner > 0.dp) Box(Modifier.fillMaxSize().border(1.dp, Grail.Ink.copy(alpha = 0.85f), RoundedCornerShape(corner)))
     }
 }
 

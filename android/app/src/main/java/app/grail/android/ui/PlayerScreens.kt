@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -182,14 +184,14 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                         IconButton(onClick = g.player::toggleShuffle) {
                             Icon(Icons.Filled.Shuffle, tr("Shuffle"), tint = if (st.shuffle) Grail.Pink else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = g.player::previous) { Icon(Icons.Filled.SkipPrevious, tr("Previous"), Modifier.size(32.dp)) }
+                        IconButton(onClick = g.player::previous) { Icon(Icons.Filled.FastRewind, tr("Previous"), Modifier.size(34.dp), tint = LocalGrail.current.text) }
                         Key(onClick = g.player::toggle, size = 68.dp) {
                             Icon(
                                 if (st.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                 if (st.isPlaying) tr("Pause") else tr("Play"), tint = Grail.Ink, modifier = Modifier.size(36.dp),
                             )
                         }
-                        IconButton(onClick = g.player::next) { Icon(Icons.Filled.SkipNext, tr("Next"), Modifier.size(32.dp)) }
+                        IconButton(onClick = g.player::next) { Icon(Icons.Filled.FastForward, tr("Next"), Modifier.size(34.dp), tint = LocalGrail.current.text) }
                         IconButton(onClick = g.player::cycleRepeat, enabled = st.remote == null) {
                             Icon(
                                 if (st.repeat == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, tr("Repeat"),

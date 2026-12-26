@@ -1537,5 +1537,8 @@
  "Delete from server…": "Видалити з сервера…",
  "Delete “{0}” for good?": "Видалити «{0}» назавжди?",
  "The file is removed from the server's disk for everyone.": "Файл зникне з диска сервера для всіх.",
- "Playing on this phone": "Грає на цьому телефоні"
+ "Playing on this phone": "Грає на цьому телефоні",
+ "ARTIST": "АРТИСТ",
+ "No albums yet": "Альбомів ще немає",
+ "Find some in Discover.": "Знайдіть їх в Огляді."
 }

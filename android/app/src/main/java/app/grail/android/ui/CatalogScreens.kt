@@ -92,11 +92,7 @@ fun CatalogArtistScreen(name: String, nav: Nav, padding: PaddingValues) {
         val p = page
         item {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Cover(p?.info?.imageUrl, 160.dp, corner = 80.dp)
-                Text(p?.info?.name?.ifEmpty { null } ?: name, fontFamily = Grail.Hand, fontSize = 30.sp, color = LocalGrail.current.text,
-                    textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
-                p?.info?.fans?.let { Text(tr("{0} fans", it), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ArtistPass(p?.info?.name?.ifEmpty { null } ?: name, p?.info?.fans?.let { tr("{0} fans", it) } ?: "", p?.info?.imageUrl)
                 if (inLibrary) GrailButton(tr("In your library"), { nav.artist(name) }, Modifier.padding(top = 10.dp))
             }
         }

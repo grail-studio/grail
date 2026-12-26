@@ -63,7 +63,7 @@ fun Modifier.grailPaper(): Modifier {
 }
 
 /** Something with an ink outline and a hard ink shadow 2 dp down-right. */
-private fun Modifier.inkShadow(corner: Dp, shadow: Color, dx: Dp = 2.dp): Modifier = drawBehind {
+internal fun Modifier.inkShadow(corner: Dp, shadow: Color, dx: Dp = 2.dp): Modifier = drawBehind {
     val r = CornerRadius(corner.toPx(), corner.toPx())
     drawRoundRect(shadow, topLeft = Offset(dx.toPx(), dx.toPx()), size = size, cornerRadius = r)
 }

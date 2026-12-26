@@ -238,23 +238,17 @@ fun AlbumsScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () ->
     var q by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(-1) }
     val list = remember(snap, q, sort) { snap.searchAlbums(q).let { l -> albumSorts.getOrNull(sort)?.second?.invoke(l) ?: l } }
-    LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = padding) {
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+    // A shelf of cassette spines (iOS AlbumSpine).
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        item {
             Column {
                 ScreenTitle(tr("Albums")) { SortChip(albumSorts.map { it.first }, sort) { sort = it }; onSettings() }
                 SearchField(q, { q = it }, tr("Search albums"))
             }
         }
-        items(list, key = { it.id }) { a ->
-            Column(Modifier.clickable { nav.album(a.id) }.padding(10.dp)) {
-                Cover(coverOf(a.tracks.firstOrNull()), 150.dp, Modifier.fillMaxWidth(), corner = 8.dp)
-                Text(a.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                Text(
-                    listOfNotNull(a.artist, a.year?.toString()).joinToString(" · "),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        if (list.isEmpty() && q.isBlank()) item { Empty(tr("No albums yet"), tr("Find some in Discover.")) }
+        itemsIndexed(list, key = { i, a -> "$i-${a.id}" }) { _, a ->
+            AlbumSpine(a, { nav.album(a.id) }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
     }
 }
@@ -332,23 +326,20 @@ fun ArtistScreen(name: String, nav: Nav, padding: PaddingValues, onAddToPlaylist
     val albums = remember(snap, name) { snap.albums.filter { it.artist.equals(name, ignoreCase = true) } }
     val actions = nav.actions(onAddToPlaylist)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-        item { ScreenTitle(name) }
         if (artist == null) {
+            item { ScreenTitle(name) }
             item { Empty(tr("Not in the library"), tr("Nothing by {0} here any more.", name)) }
             return@LazyColumn
+        }
+        item {
+            ArtistPass(name, tr("{0} tracks", artist.tracks.size) + if (albums.isNotEmpty()) " · " + tr("{0} albums", albums.size) else "",
+                coverOf(artist.tracks.firstOrNull()))
         }
         item { PlayButtons(artist.tracks) }
         if (albums.isNotEmpty()) {
             item { PageSection(tr("Albums")) }
-            item {
-                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    items(albums, key = { it.id }) { a ->
-                        Column(Modifier.width(140.dp).clickable { nav.album(a.id) }.padding(4.dp)) {
-                            Cover(coverOf(a.tracks.firstOrNull()), 132.dp, corner = 8.dp)
-                            Text(a.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
+            itemsIndexed(albums, key = { i, a -> "a$i-${a.id}" }) { _, a ->
+                AlbumSpine(a, { nav.album(a.id) }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
         }
         item { PageSection(tr("Tracks")) }
