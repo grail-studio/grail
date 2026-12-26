@@ -1521,5 +1521,7 @@
  "Looking for the words…": "Шукаємо слова…",
  "No words in this one.": "У цьому треку немає слів.",
  "Try Search again: it looks everywhere, Soulseek too.": "Спробуй «Шукати знову»: пошук іде всюди, і в Soulseek теж.",
- "Words from {0}": "Слова з {0}"
+ "Words from {0}": "Слова з {0}",
+ "Radio off": "Радіо вимкнено",
+ "When the queue runs out, it keeps playing: what you haven't heard in a while first.": "Коли черга закінчиться, музика гратиме далі: спершу те, чого ти давно не чув."
 }

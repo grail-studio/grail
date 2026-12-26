@@ -56,6 +56,8 @@ class PlayerController(
         /** The speaker being remote-controlled, if any. */
         val remote: String? = null,
         val remoteId: String? = null,
+        /** The radio fills the queue from this when it runs low; null when off. */
+        val radio: RadioSource? = null,
         val volume: Double = 1.0,
     ) {
         val current: Track? get() = queue.getOrNull(index)
@@ -78,6 +80,9 @@ class PlayerController(
     private val pending = mutableListOf<(MediaController) -> Unit>()
     private var remote: RemoteSession? = null
     private var remoteWatch: Job? = null
+    private val radioPicker = RadioPicker(context)
+    private var radio: RadioSource? = null
+    private var lastHeard = -1
 
     init {
         scope.launch {
@@ -132,8 +137,53 @@ class PlayerController(
             buffering = c.playbackState == Player.STATE_BUFFERING,
             shuffle = c.shuffleModeEnabled,
             repeat = c.repeatMode,
+            radio = radio,
         )
         tick()
+        radioFill(c)
+    }
+
+    // ── Radio ──────────────────────────────────────────────────────────────
+
+    /** Radio on (from [source]) or off. On a speaker the server's radio does it. */
+    fun setRadio(source: RadioSource?) {
+        remote?.let { r ->
+            r.send("radio_mode", if (source == null) mapOf("enabled" to JsonPrimitive(false))
+                else mapOf("enabled" to JsonPrimitive(true), "source" to JsonPrimitive(source.serverSource)))
+            return
+        }
+        radio = source
+        _message.value = source?.let { tr("Radio: {0}", it.title) } ?: tr("Radio off")
+        val c = controller
+        if (c == null) { if (source != null) radioStart() } else if (c.mediaItemCount == 0 && source != null) radioStart() else publish()
+    }
+
+    /** Nothing playing: the radio starts from its own picks. */
+    private fun radioStart() {
+        val src = radio ?: return
+        val picks = radioPicker.pick(RadioPicker.LOOKAHEAD, radioPool(src), src, emptyList())
+        if (picks.isEmpty()) { _message.value = tr("Nothing here can play"); return }
+        play(picks)
+    }
+
+    private fun radioPool(src: RadioSource): List<Track> {
+        val snap = library.snapshot.value
+        val all = snap.tracks.filter(::canPlay)
+        return when (src) {
+            RadioSource.LIBRARY -> all
+            RadioSource.LIKED -> all.filter { it.id in snap.liked }
+            RadioSource.SAVED -> all.filter { saves.isSaved(it.id) }
+        }
+    }
+
+    /** Line up more when fewer than two are left ahead. */
+    private fun radioFill(c: MediaController) {
+        val st = _state.value
+        st.current?.let { if (it.id != lastHeard) { lastHeard = it.id; radioPicker.noteHeard(it.id) } }
+        val src = radio ?: return
+        if (st.queue.isEmpty() || st.upNext.size >= 2) return
+        val picks = radioPicker.pick(RadioPicker.LOOKAHEAD, radioPool(src), src, st.queue)
+        if (picks.isNotEmpty()) c.addMediaItems(picks.map { Items.of(it, api) })
     }
 
     private fun tick() {
@@ -391,6 +441,7 @@ class PlayerController(
                     index = if (queue.isEmpty()) -1 else snap.currentIdx.coerceIn(0, queue.size - 1),
                     isPlaying = snap.isPlaying,
                     shuffle = snap.shuffle,
+                    radio = if (snap.radioMode) (if (snap.radioSource == "liked") RadioSource.LIKED else RadioSource.LIBRARY) else null,
                     remote = session.name,
                     remoteId = session.speakerId,
                     volume = snap.volume,

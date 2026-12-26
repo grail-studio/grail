@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
@@ -127,6 +128,7 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GrailChip(Icons.Filled.KeyboardArrowDown, tr("Minimize"), onDismiss)
+                        RadioChip()
                         Spacer(Modifier.weight(1f))
                         if (t != null) GrailChip(Icons.Filled.Lyrics, tr("Lyrics"), { showLyrics = !showLyrics }, active = showLyrics)
                         GrailChip(Icons.Filled.Speaker, tr("Play on a speaker"), { speakers = true }, active = st.remote != null)
@@ -376,5 +378,25 @@ fun LyricsPanel(trackId: Int, position: Double, modifier: Modifier = Modifier) {
             Text(tr("Words from {0}", it), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
+    }
+}
+
+/** The radio key (iOS RadioMenu): pink while on; tap to pick what it plays from, or turn it off. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+fun RadioChip() {
+    val g = GrailApp.graph
+    val st by g.player.state.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    GrailChip(Icons.Filled.Radio, tr("Radio"), { open = true }, active = st.radio != null)
+    if (open) {
+        val sources = if (st.remote != null) listOf(app.grail.android.player.RadioSource.LIBRARY, app.grail.android.player.RadioSource.LIKED)
+            else app.grail.android.player.RadioSource.entries
+        ChoiceSheet(
+            tr("Radio"),
+            tr("When the queue runs out, it keeps playing: what you haven't heard in a while first."),
+            sources.map { s -> Choice((if (st.radio == s) "✓ " else "") + s.title) { g.player.setRadio(s) } } +
+                listOfNotNull(if (st.radio != null) Choice(tr("Radio off"), destructive = true) { g.player.setRadio(null) } else null),
+        ) { open = false }
     }
 }

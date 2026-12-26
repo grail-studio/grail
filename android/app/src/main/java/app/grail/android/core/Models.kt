@@ -117,6 +117,7 @@ data class PlayerSnapshot(
     val room: String?,
     val radioMode: Boolean,
     val shuffle: Boolean = false,
+    val radioSource: String? = null,
 ) {
     val current: Track? get() = queue.getOrNull(currentIdx)
     val isPlaying: Boolean get() = status == "playing"
@@ -137,6 +138,7 @@ data class PlayerSnapshot(
                 room = prim("room")?.takeIf { it.isString }?.content,
                 radioMode = prim("radio_mode")?.booleanOrNull ?: false,
                 shuffle = prim("shuffle")?.booleanOrNull ?: false,
+                radioSource = prim("radio_source")?.takeIf { it.isString }?.content,
             )
         }
     }

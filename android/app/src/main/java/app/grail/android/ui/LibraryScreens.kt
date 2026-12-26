@@ -119,7 +119,8 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String) {
 fun ScreenTitle(text: String, trailing: (@Composable () -> Unit)? = null) {
     val state by GrailApp.graph.connectivity.state.collectAsState()
     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).heightIn(min = 40.dp)) {
-        Row(Modifier.align(Alignment.CenterStart)) {
+        Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RadioChip()
             if (state == app.grail.android.core.Connectivity.State.Offline) {
                 GrailChip(Icons.Filled.CloudOff, tr("Offline: playing what's saved on this phone"), {
                     GrailApp.graph.player.say(tr("Offline: playing what's saved on this phone"))
