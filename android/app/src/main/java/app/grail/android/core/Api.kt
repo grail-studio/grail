@@ -264,6 +264,23 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
         return PlayerSnapshot.parse(state, ::decodeTrack)
     }
 
+    /** This phone in the server's eyes. */
+    val deviceId: String get() = settings.deviceId
+
+    /** "This phone is here": answers whether the server has the music on it. */
+    suspend fun heartbeat(position: Double?): Boolean {
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("device_id", JsonPrimitive(settings.deviceId))
+            put("device_name", JsonPrimitive(android.os.Build.MODEL ?: "Android"))
+            put("device_info", kotlinx.serialization.json.buildJsonObject {
+                put("kind", JsonPrimitive("phone")); put("app", JsonPrimitive("Grail Android"))
+            })
+            if (position != null) put("position_sec", JsonPrimitive(position))
+        }
+        val o = json("/api/player/heartbeat", "POST", body, timeoutSec = 6) as? JsonObject
+        return (o?.get("active") as? JsonPrimitive)?.content == "true"
+    }
+
     suspend fun playerState(room: String = "me"): PlayerSnapshot =
         PlayerSnapshot.parse(json("/api/player/state?room=$room", timeoutSec = 5), ::decodeTrack)
 

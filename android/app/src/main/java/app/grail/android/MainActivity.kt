@@ -111,6 +111,17 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        GrailApp.graph.player.foreground = true
+        GrailApp.graph.player.startPresence()
+    }
+
+    override fun onStop() {
+        GrailApp.graph.player.foreground = false
+        super.onStop()
+    }
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)

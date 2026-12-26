@@ -87,6 +87,95 @@ class PlayerController(
     private var remoteWatch: Job? = null
     private val radioPicker = RadioPicker(context)
     private var radio: RadioSource? = null
+
+    // ── This phone as a device (iOS startPresence) ─────────────────────────
+    /** Set by MainActivity: is the app on screen? */
+    @Volatile var foreground = false
+    private var presence: Job? = null
+    /** The server has the music on this phone: tell it of each track, pause and play. */
+    private var hosting = false
+    private var wasActive: Boolean? = null
+    private var mirrored: Pair<Int?, Boolean>? = null
+
+    /**
+     * Says "this phone is here" every few seconds while the app is open (and
+     * while it plays in the background), so the web lists it among the
+     * person's devices and can move the music to it. Moved here, the phone
+     * takes the server's queue and place and plays them itself, and keeps the
+     * server told until another device takes the music.
+     */
+    fun startPresence() {
+        if (presence != null) return
+        presence = scope.launch {
+            while (true) {
+                if (foreground || _state.value.isPlaying) {
+                    try { beat() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {}
+                }
+                delay(if (foreground) 4_000L else 10_000L)
+            }
+        }
+    }
+
+    private suspend fun beat() {
+        if (!connectivity.isOnline || jamHostId != null) return
+        val active = api.heartbeat(if (hosting && remote == null) _clock.value.position else null)
+        val was = wasActive
+        wasActive = active
+        if (remote != null) { hosting = false; return }
+        if (active && !hosting) {
+            // Only a move made while the app is open: the server still naming
+            // this phone from before never makes a sound; it lets go instead.
+            if (was == false) takeOver()
+            else if (was == null && !_state.value.isPlaying)
+                runCatching { api.playerCommand("release", mapOf("position" to JsonPrimitive(_clock.value.position))) }
+        } else if (!active && hosting) {
+            hosting = false
+            if (_state.value.isPlaying) {
+                withController { it.pause() }
+                _message.value = tr("Playing on another device now")
+            }
+        }
+    }
+
+    /** The music moved here: the server's queue and place, playing if it was. */
+    private suspend fun takeOver() {
+        val snap = runCatching { api.playerState() }.getOrNull() ?: return
+        if (snap.activeDeviceId != api.deviceId || snap.currentIdx !in snap.queue.indices) return
+        val tracks = snap.queue.map { library.track(it.id) ?: it }
+        val playing = snap.isPlaying
+        hosting = true
+        mirrored = tracks[snap.currentIdx].id to playing
+        if (!canPlay(tracks[snap.currentIdx])) {
+            _message.value = tr("Can't play it here: not saved on this phone")
+            return
+        }
+        withController { c ->
+            c.setMediaItems(tracks.map { Items.of(it, api) }, snap.currentIdx, (snap.position * 1000).toLong())
+            c.prepare()
+            c.playWhenReady = playing
+        }
+        _message.value = tr("Playing on this phone")
+    }
+
+    /** While the music is here: a new track, a pause or a play goes to the server too. */
+    private fun mirrorToServer(st: State) {
+        if (!hosting || remote != null || !connectivity.isOnline) return
+        val now = st.current?.id to st.isPlaying
+        val before = mirrored
+        if (now == before) return
+        mirrored = now
+        scope.launch {
+            runCatching {
+                if (now.first != before?.first) api.playerCommand("load", mapOf(
+                    "track_ids" to JsonArray(st.queue.map { JsonPrimitive(it.id) }),
+                    "index" to JsonPrimitive(st.index.coerceAtLeast(0)),
+                    "position" to JsonPrimitive(_clock.value.position),
+                    "play" to JsonPrimitive(now.second),
+                ))
+                else api.playerCommand(if (now.second) "resume" else "pause", mapOf("via" to JsonPrimitive("phone")))
+            }
+        }
+    }
     private var lastHeard = -1
 
     init {
@@ -146,6 +235,7 @@ class PlayerController(
         )
         tick()
         radioFill(c)
+        mirrorToServer(_state.value)
     }
 
     // ── Radio ──────────────────────────────────────────────────────────────
