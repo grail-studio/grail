@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grail.android.GrailApp
+import app.grail.android.core.Album
 import app.grail.android.core.Track
 import kotlinx.coroutines.launch
 import app.grail.android.core.tr
