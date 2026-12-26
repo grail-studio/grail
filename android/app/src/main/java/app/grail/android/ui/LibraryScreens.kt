@@ -180,7 +180,7 @@ private val albumSorts: List<Pair<String, (List<Album>) -> List<Album>>> = listO
 private fun SortChip(names: List<String>, picked: Int, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
-        GrailChip(androidx.compose.material.icons.Icons.Filled.Sort, tr("Sort"), { open = true })
+        GrailChip(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Sort, tr("Sort"), { open = true })
         androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = LocalGrail.current.card) {
             names.forEachIndexed { i, n ->
                 androidx.compose.material3.DropdownMenuItem(
