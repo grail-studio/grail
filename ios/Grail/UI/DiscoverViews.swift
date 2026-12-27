@@ -839,7 +839,7 @@ struct CatalogTrackRow: View {
         }
     }
 
-    private var catalogRow: some View {
+    @ViewBuilder private var catalogRow: some View {
         let local = libraryMatch(library, title: track.title, artist: track.artist)
         let previewing = preview.playingID == track.id
         HStack(spacing: 12) {
