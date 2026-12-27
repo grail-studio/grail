@@ -36,8 +36,7 @@ jobs:
   # takes a token that may read the repository's administration or the
   # organisation's self-hosted runners (RUNNER_CHECK_TOKEN); without it,
   # always GitHub's. The runner needs the label grail-mac, not only that name.
-  # Pull requests never go
-  # to your Mac: their code is anyone's.
+  # Pull requests never go to your Mac: their code is anyone's.
   pick:
     runs-on: ubuntu-24.04
     outputs:
