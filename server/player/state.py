@@ -396,7 +396,8 @@ class PlayerState:
                 self._cmd_play_next(self._signed(track, by))
             elif cmd == "load":
                 self._cmd_load(kwargs.get("track_ids") or [], kwargs.get("index", 0),
-                               float(kwargs.get("position", 0.0)), bool(kwargs.get("play", False)))
+                               float(kwargs.get("position", 0.0)), bool(kwargs.get("play", False)),
+                               keep_queued=bool(kwargs.get("keep_queued")))
             elif cmd == "jump":
                 idx = self._find(kwargs.get("idx"), kwargs.get("track_id"))
                 if idx is None:
@@ -511,9 +512,13 @@ class PlayerState:
                 out.append(song)
         return out
 
-    def _cmd_load(self, ids: list, index, position: float, play: bool) -> None:
+    def _cmd_load(self, ids: list, index, position: float, play: bool, keep_queued: bool = False) -> None:
         """Replace the queue (a phone handing its queue to a speaker): the
-        track at `index` of `ids` becomes current, at `position`."""
+        track at `index` of `ids` becomes current, at `position`.
+        `keep_queued`: a playlist or album started by tapping a track - what
+        the person queued by hand (Play next, Add to queue) and hasn't heard
+        yet stays first, right after the new track."""
+        queued = [t for t in self._queue[self._current_idx + 1:] if t.get("_qsrc") == "user"] if keep_queued else []
         try:
             want = int(ids[int(index)])
         except (TypeError, ValueError, IndexError):
@@ -524,6 +529,10 @@ class PlayerState:
         self._queue = [{**t, "_qsrc": "context"} for t in songs]
         self._shuffle_order = None
         self._current_idx = next((i for i, t in enumerate(songs) if t.get("id") == want), 0)
+        if queued:
+            here = self._queue[self._current_idx].get("id")
+            queued = [t for t in queued if t.get("id") != here]
+            self._queue[self._current_idx + 1:self._current_idx + 1] = queued
         self._position = max(0.0, position)
         self._position_ts = _time.time()
         self._status = "playing" if play else "paused"

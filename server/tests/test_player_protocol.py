@@ -275,6 +275,20 @@ class ByTrackId(PlayerTestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def test_starting_an_album_keeps_what_was_queued_by_hand(self):
+        st = self.new_state()
+        st.command("play", track=_track(1), by="ann")
+        st.command("enqueue", tracks=[_track(2)], by="ann")       # by hand
+        st.command("load", track_ids=[7, 8, 9], index=1, position=0, play=True, keep_queued=True)
+        self.assertEqual([t["id"] for t in st.get_state()["queue"]], [7, 8, 2, 9])
+
+    def test_a_handover_load_replaces_everything(self):
+        st = self.new_state()
+        st.command("play", track=_track(1), by="ann")
+        st.command("enqueue", tracks=[_track(2)], by="ann")
+        st.command("load", track_ids=[7, 8], index=0, position=0, play=True)
+        self.assertEqual([t["id"] for t in st.get_state()["queue"]], [7, 8])
+
     def test_load_hands_over_a_whole_queue(self):
         st = self.new_state()
         st.command("load", device_id="phone", track_ids=[3, 99, 4, 5], index=2, position=42)

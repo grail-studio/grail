@@ -99,6 +99,9 @@ class PlayerController(
     // While the music is here: the server's player version as last seen, and
     // the queue last sent (a jam guest's change shows as a newer version).
     private var serverRev: Long? = null
+    // Tracks put in Up next by hand (Play next, Add to queue): starting a
+    // playlist or album keeps the ones not heard yet, right after it.
+    private val userQueued = mutableSetOf<Int>()
     private var sentIds: List<Int> = emptyList()
 
     /**
@@ -402,17 +405,22 @@ class PlayerController(
             return
         }
         val first = if (shuffle) playable.indices.random() else playable.indexOfFirst { it.index >= startAt }.coerceAtLeast(0)
-        val list = playable.map { it.value }
+        var list = playable.map { it.value }
         remote?.let { r ->
             r.send("load", mapOf(
                 "track_ids" to JsonArray(list.map { JsonPrimitive(it.id) }),
                 "index" to JsonPrimitive(first),
                 "position" to JsonPrimitive(0),
                 "play" to JsonPrimitive(true),
+                "keep_queued" to JsonPrimitive(true),
             ))
             if (shuffle) r.send("shuffle", mapOf("on" to JsonPrimitive(true)))
             return
         }
+        val st = _state.value
+        val kept = if (st.index >= 0) st.queue.drop(st.index + 1).filter { it.id in userQueued && it.id != list[first].id } else emptyList()
+        userQueued.clear(); userQueued.addAll(kept.map { it.id })
+        if (kept.isNotEmpty()) list = list.take(first + 1) + kept + list.drop(first + 1)
         withController { c ->
             c.shuffleModeEnabled = shuffle
             c.setMediaItems(list.map { Items.of(it, api) }, first, 0L)
@@ -462,6 +470,7 @@ class PlayerController(
     fun playNext(t: Track) {
         if (!canPlay(t)) { _message.value = tr("Can't play that offline"); return }
         remote?.let { it.send("play_next", mapOf("track_id" to JsonPrimitive(t.id))); return }
+        userQueued += t.id
         withController { c ->
             if (c.mediaItemCount == 0) play(listOf(t)) else c.addMediaItem(c.currentMediaItemIndex + 1, Items.of(t, api))
         }
@@ -472,6 +481,7 @@ class PlayerController(
         val list = tracks.filter(::canPlay)
         if (list.isEmpty()) return
         remote?.let { it.send("enqueue", mapOf("track_ids" to JsonArray(list.map { t -> JsonPrimitive(t.id) }))); return }
+        userQueued += list.map { it.id }
         withController { c ->
             if (c.mediaItemCount == 0) play(list) else c.addMediaItems(list.map { Items.of(it, api) })
         }
@@ -481,6 +491,7 @@ class PlayerController(
     /** Everything after the current track goes. */
     fun clearUpNext() {
         remote?.let { it.send("clear"); return }
+        userQueued.clear()
         withController { c ->
             val from = c.currentMediaItemIndex + 1
             if (from < c.mediaItemCount) c.removeMediaItems(from, c.mediaItemCount)

@@ -1440,7 +1440,8 @@ async function playerPlayTracks(tracks, shuffle = false) {
   if (!tracks.length) return;
   const first = shuffle ? tracks[Math.floor(Math.random() * tracks.length)] : tracks[0];
   const list = [first, ...tracks.filter(t => t !== first)];
-  await _sendPlayerCommand('load', {track_ids: list.map(t => t.id), index: 0, position: 0, play: true});
+  // keep_queued: what was queued by hand (Play next, Add to queue) stays first.
+  await _sendPlayerCommand('load', {track_ids: list.map(t => t.id), index: 0, position: 0, play: true, keep_queued: true});
   playerPlay(first);
   if (shuffle || _playerShuffle) {
     await new Promise(r => setTimeout(r, 300));

@@ -46,6 +46,9 @@ final class LocalPlayer: ObservableObject {
     /// phone last saw it, and the queue it last sent (a jam guest's change
     /// shows as a newer version; a change made here as a different queue).
     private var serverRev: Int?
+    /// Tracks put in Up next by hand (Play next, Add to queue): starting a
+    /// playlist or album keeps the ones not heard yet, right after it.
+    private var userQueued: Set<Int> = []
     private var sentIDs: [Int] = []
     /// Tracks the radio lined up (not picked by the person), so turning it
     /// off takes back exactly those.
@@ -165,11 +168,16 @@ final class LocalPlayer: ObservableObject {
             return
         }
         if let remote {
-            remote.send("load", ["track_ids": tracks.map(\.id), "index": startAt, "position": 0, "play": true])
+            remote.send("load", ["track_ids": tracks.map(\.id), "index": startAt, "position": 0, "play": true,
+                                 "keep_queued": true])
             return
         }
         recordListen()
-        queue = tracks
+        let kept = index >= 0 ? queue.dropFirst(index + 1).filter { userQueued.contains($0.id) && $0.id != tracks[startAt].id } : []
+        userQueued = Set(kept.map(\.id))
+        var list = tracks
+        list.insert(contentsOf: kept, at: startAt + 1)
+        queue = list
         index = startAt
         shuffleOn = false
         unshuffled = nil
@@ -305,6 +313,7 @@ final class LocalPlayer: ObservableObject {
             return
         }
         guard index >= 0 else { return }
+        userQueued = []
         queue = Array(queue.prefix(index + 1))
         radioQueued = []
         unshuffled = nil
@@ -428,6 +437,7 @@ final class LocalPlayer: ObservableObject {
         }
         guard !queue.isEmpty else { play([track], startAt: 0); return }
         radioQueued.remove(track.id)
+        userQueued.insert(track.id)
         queue.insert(track, at: index + 1)
         persist()
     }
@@ -444,6 +454,7 @@ final class LocalPlayer: ObservableObject {
         // Before what the radio lined up: what you asked for comes first.
         let firstRadio = queue.indices.first { $0 > index && radioQueued.contains(queue[$0].id) } ?? queue.count
         radioQueued.subtract(tracks.map(\.id))
+        userQueued.formUnion(tracks.map(\.id))
         queue.insert(contentsOf: tracks, at: firstRadio)
         persist()
     }
