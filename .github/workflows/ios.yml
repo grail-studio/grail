@@ -33,8 +33,9 @@ concurrency:
 jobs:
   # A maintainer's Mac when it is on (a self-hosted runner labelled grail-mac:
   # no queue, no minutes), else GitHub's. Asking GitHub which runners are online
-  # takes a token that may read the repository's administration
-  # (RUNNER_CHECK_TOKEN); without it, always GitHub's. Pull requests never go
+  # takes a token that may read the repository's administration or the
+  # organisation's self-hosted runners (RUNNER_CHECK_TOKEN); without it,
+  # always GitHub's. Pull requests never go
   # to your Mac: their code is anyone's.
   pick:
     runs-on: ubuntu-24.04
@@ -51,9 +52,11 @@ jobs:
           # Intel one instead, which comes from another queue.
           if [ "${{ github.run_attempt }}" -gt 1 ]; then runner='"macos-15-intel"'; fi
           if [ -n "$GH_TOKEN" ] && [ "${{ github.event_name }}" != pull_request ]; then
-            online=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" \
-              --jq '[.runners[] | select(.status == "online" and ([.labels[].name] | index("grail-mac")))] | length' || echo 0)
-            if [ "${online:-0}" -gt 0 ]; then runner='["self-hosted", "grail-mac"]'; fi
+            q='[.runners[] | select(.status == "online" and ([.labels[].name] | index("grail-mac")))] | length'
+            # The repository's own runners, then the organisation's.
+            here=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" --jq "$q" 2>/dev/null || echo 0)
+            org=$(gh api "orgs/${GITHUB_REPOSITORY_OWNER}/actions/runners" --jq "$q" 2>/dev/null || echo 0)
+            if [ "${here:-0}" -gt 0 ] || [ "${org:-0}" -gt 0 ]; then runner='["self-hosted", "grail-mac"]'; fi
           fi
           echo "Building on: $runner"
           echo "runner=$runner" >> "$GITHUB_OUTPUT"
