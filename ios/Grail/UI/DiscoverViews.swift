@@ -407,7 +407,9 @@ private struct RefreshUnless: ViewModifier {
     let action: () async -> Void
 
     func body(content: Content) -> some View {
-        if off { content } else { content.refreshable { await action() } }
+        // Always the same view: switching it on the second letter rebuilt the
+        // page, the search field lost focus and the keyboard went away.
+        content.refreshable { if !off { await action() } }
     }
 }
 
