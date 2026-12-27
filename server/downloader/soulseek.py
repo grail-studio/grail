@@ -37,6 +37,8 @@ class SoulseekDownloader:
         self._active: dict[int, tuple[str, str]] = {}
         # (username, remote path) -> why its last transfer failed, in slskd's words.
         self.reasons: dict[tuple[str, str] | None, str] = {}
+        # Downloads waiting in the other person's upload queue: id → {"user", "place"}.
+        self.waiting: dict[int, dict] = {}
 
     def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
@@ -158,10 +160,11 @@ class SoulseekDownloader:
             self._active[download_id] = (username, transfer_id)
         try:
             completed, avg_speed_kbps = await self._poll_transfer(session, username, transfer_id, on_progress,
-                                                                  key=(username, remote_path))
+                                                                  key=(username, remote_path), download_id=download_id)
         finally:
             if download_id is not None:
                 self._active.pop(download_id, None)
+                self.waiting.pop(download_id, None)
         ext = filename.rsplit(".", 1)[-1].upper() if "." in filename else ""
         from database import record_peer_download
         record_peer_download(username, avg_speed_kbps, success=completed, fmt=ext)
@@ -237,6 +240,7 @@ class SoulseekDownloader:
         transfer_id: str,
         on_progress: callable | None,
         key: tuple[str, str] | None = None,
+        download_id: int | None = None,
     ) -> tuple[bool, float]:
         """Returns (succeeded, avg_speed_kbps).
 
@@ -282,6 +286,11 @@ class SoulseekDownloader:
 
             # slskd uses compound states like "Completed, Succeeded" or "Completed, Aborted"
             state_lower = state.lower()
+            if download_id is not None:
+                if "queued" in state_lower and "remotely" in state_lower:
+                    self.waiting[download_id] = {"user": username, "place": t.get("placeInQueue")}
+                else:
+                    self.waiting.pop(download_id, None)
             if "succeeded" in state_lower:
                 # averageSpeed is in bytes/s
                 speed_bps = t.get("averageSpeed") or 0

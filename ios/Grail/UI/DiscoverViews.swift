@@ -1668,6 +1668,14 @@ struct DownloadsView: View {
                                     Label(L("Cancel"), systemImage: "xmark")
                                 }
                             }
+                            .swipeActions(edge: .leading) {
+                                if item.waitingOn != nil {
+                                    Button { getter.elsewhere(item) } label: {
+                                        Label(L("Another copy"), systemImage: "person.2")
+                                    }
+                                    .tint(Color.grailPink)
+                                }
+                            }
                         }
                     }
                 }
@@ -1915,6 +1923,10 @@ private struct DownloadRow: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let err = item.error, item.status == "failed" {
                     Text(err).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                } else if item.isActive, let who = item.waitingOn {
+                    Text(item.queuePlace.map { L("In {0}'s queue, place {1} · swipe for another copy", who, $0) }
+                         ?? L("In {0}'s queue · swipe for another copy", who))
+                        .font(.caption2).foregroundStyle(Color.grailPink).lineLimit(2)
                 }
             }
             Spacer()

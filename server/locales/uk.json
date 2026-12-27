@@ -1545,5 +1545,14 @@
  "Even out loudness": "Вирівнювати гучність",
  "Loud recordings are turned down so one track isn't much louder than the next.": "Гучні записи стишуються, щоб один трек не звучав набагато голосніше за наступний.",
  "Playback": "Відтворення",
- "Drag to reorder": "Перетягніть, щоб змінити порядок"
+ "Drag to reorder": "Перетягніть, щоб змінити порядок",
+ "In {0}'s queue, place {1} · swipe for another copy": "У черзі в {0}, місце {1} · проведіть, щоб узяти іншу копію",
+ "In {0}'s queue · swipe for another copy": "У черзі в {0} · проведіть, щоб узяти іншу копію",
+ "In {0}'s queue, place {1} · tap for another copy": "У черзі в {0}, місце {1} · торкніться, щоб узяти іншу копію",
+ "In {0}'s queue · tap for another copy": "У черзі в {0} · торкніться, щоб узяти іншу копію",
+ "In {0}'s queue, place {1}": "У черзі в {0}, місце {1}",
+ "In {0}'s queue": "У черзі в {0}",
+ "Another copy": "Інша копія",
+ "Asking other people for it…": "Питаємо в інших людей…",
+ "Could not do that": "Не вдалося"
 }

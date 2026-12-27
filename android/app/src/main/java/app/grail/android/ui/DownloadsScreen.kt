@@ -286,6 +286,12 @@ private fun DownloadRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (d.status == "failed") d.error?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = Color(0xFFC0392B), maxLines = 2)
+            } else if (d.isActive && d.waitingOn != null) {
+                Text(
+                    d.queuePlace?.let { tr("In {0}'s queue, place {1} · tap for another copy", d.waitingOn, it) }
+                        ?: tr("In {0}'s queue · tap for another copy", d.waitingOn),
+                    style = MaterialTheme.typography.labelSmall, color = Grail.Pink, maxLines = 2,
+                )
             }
         }
         val p = d.progress ?: 0.0

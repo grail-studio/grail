@@ -29,6 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -89,6 +92,7 @@ fun RecorderDeck(keys: List<DeckKey>, onOpen: () -> Unit) {
             .padding(start = 8.dp, end = 8.dp, top = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        PreviewBar()
         if (t != null) {
             Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -232,5 +236,41 @@ private fun BayReel(playing: Boolean) {
             modifier = Modifier.size(20.dp).offset(1.5.dp, 1.5.dp).rotate(angle))
         Image(painterResource(R.drawable.reel_right), null, colorFilter = ColorFilter.tint(Grail.Window),
             modifier = Modifier.size(20.dp).rotate(angle))
+    }
+}
+
+/** A preview playing (iOS PreviewBar): what it is, how far, a key to stop it. */
+@Composable
+private fun PreviewBar() {
+    val g = GrailApp.graph
+    val t by g.previews.track.collectAsState()
+    val progress by g.previews.progress.collectAsState()
+    val started by g.previews.started.collectAsState()
+    val track = t ?: return
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        Modifier.fillMaxWidth().background(Grail.Window, shape).border(1.5.dp, Grail.Ink, shape)
+            .clickable { g.previews.stop() }.padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(
+                if (started) Icons.Filled.GraphicEq else Icons.Filled.HourglassTop, null,
+                tint = Grail.Pink, modifier = Modifier.size(18.dp),
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                androidx.compose.material3.Text(track.title, color = Grail.Ink, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.Text(tr("Preview · {0}", track.artist), color = Grail.Pink, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+            }
+            androidx.compose.material3.Icon(Icons.Filled.Stop, tr("Stop"), tint = Grail.Ink, modifier = Modifier.size(22.dp))
+        }
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { progress }, color = Grail.Pink, trackColor = Grail.Ink.copy(alpha = 0.15f),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(2.dp),
+        )
     }
 }

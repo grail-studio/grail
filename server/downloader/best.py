@@ -192,6 +192,12 @@ async def elsewhere(job_id: str, engine, manager, item: dict) -> None:
     title = item.get("wanted_title") or song_name(item)
     if await _refused(job_id, artist):
         return
+    # Taken off someone's queue a moment ago: let the worker finish with it
+    # first, or it would mark the re-pointed download failed.
+    for _ in range(60):
+        if item["id"] not in getattr(manager, "processing", ()):
+            break
+        await asyncio.sleep(0.5)
     tried = {item["download_url"]} | {c["download_url"] for c in json.loads(item.get("candidates_json") or "[]")}
     failed = {u.replace("soulseek://", "").split("/", 1)[0] for u in tried if u.startswith("soulseek://")}
     async with _turn:

@@ -528,10 +528,15 @@ struct DownloadItem: Decodable, Identifiable, Equatable {
     let wantedArtist: String?
     /// The person in Grail who asked for it.
     let addedBy: String?
+    /// Waiting in this Soulseek user's upload queue (at this place), not started.
+    let waitingOn: String?
+    let queuePlace: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, title, artist, album, status, format, source
         case addedBy = "added_by"
+        case waitingOn = "waiting_on"
+        case queuePlace = "queue_place"
         case downloadURL = "download_url"
         case wantedTitle = "wanted_title"
         case wantedArtist = "wanted_artist"

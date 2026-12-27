@@ -130,9 +130,24 @@ function _queueItemHtml(item) {
     </div>
     ${showProgress ? `<div class="progress-bar"><div class="progress-fill" style="width:${item.progress_pct || 0}%"></div></div>` : ''}
     ${errMsg}
+    ${item.waiting_on ? `<div class="queue-item-waiting">${item.queue_place
+        ? tr("In {0}'s queue, place {1}", escHtml(item.waiting_on), item.queue_place)
+        : tr("In {0}'s queue", escHtml(item.waiting_on))}
+      <button class="btn btn-ghost btn-sm" onclick="downloadElsewhere(${item.id})">${tr('Another copy')}</button></div>` : ''}
     ${showCancel ? `<button class="btn-cancel" onclick="cancelDownload(${item.id})">${tr('Cancel')}</button>` : ''}
     ${showRetry ? `<button class="btn btn-ghost btn-sm" onclick="retryDownload(${item.id})">${tr('Retry same source')}</button>` : ''}
   </div>`;
+}
+
+// Waiting in someone's queue: stop asking them and get it from somebody else.
+async function downloadElsewhere(downloadId) {
+  try {
+    const r = await fetch(`/api/downloads/${downloadId}/elsewhere`, {method: 'POST'});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { showToast(d.error || tr('Could not do that'), 'error'); return; }
+    showToast(tr('Asking other people for it…'), 'info');
+    setTimeout(loadFullQueue, 1500);
+  } catch { showToast(tr('Could not do that'), 'error'); }
 }
 
 async function retryDownload(downloadId) {

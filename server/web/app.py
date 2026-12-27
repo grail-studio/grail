@@ -1116,9 +1116,15 @@ def api_download_elsewhere(download_id: int):
     item = get_download(download_id)
     if not item:
         return _err("Not found", 404)
-    if item["status"] not in ("failed", "cancelled"):
+    waiting = item["status"] in ("queued", "downloading") and _download_manager is not None \
+        and _download_manager.waiting(download_id)
+    if item["status"] not in ("failed", "cancelled") and not waiting:
         return _err("This download hasn't failed", 409)
-    item = dict(item)
+    if waiting:
+        # Still in someone's queue: stop asking them; the search below waits
+        # until the worker has let go of it before pointing it elsewhere.
+        _manager().cancel(download_id)
+    item = dict(get_download(download_id) or item)
     job = best.start(_loop, lambda jid: best.elsewhere(jid, _engine(), _manager(), item),
                      {"kind": "track", "artist": item.get("wanted_artist") or item.get("artist"),
                       "title": item.get("wanted_title") or item.get("title")})
@@ -1549,7 +1555,17 @@ def api_cancel_download(download_id: int):
 def api_queue():
     status = request.args.get("status")
     prune_old_downloads()
-    return jsonify(get_queue(status=status, limit=200))
+    items = get_queue(status=status, limit=200)
+    # Waiting in someone's upload queue: say whose, so the person can pick
+    # another copy instead of waiting (the server gives up after 15 minutes).
+    if _download_manager is not None:
+        for it in items:
+            w = _download_manager.waiting(it["id"])
+            if w:
+                it["waiting_on"] = w["user"]
+                if w.get("place"):
+                    it["queue_place"] = w["place"]
+    return jsonify(items)
 
 
 @app.route("/api/downloads/<int:download_id>", methods=["DELETE"])

@@ -60,6 +60,7 @@ class DownloadManager:
         # How many at once follows Settings → Server (performance.py), asked
         # each time a download wants to start.
         self._busy = 0
+        self.processing: set[int] = set()     # ids the worker is on right now
         self._running = False
         self._future = None  # concurrent.futures.Future from run_coroutine_threadsafe
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -384,10 +385,16 @@ class DownloadManager:
 
     async def _process(self, item: dict) -> None:
         download_id: int = item["id"]
+        self.processing.add(download_id)
         try:
             await self._process_in_turn(item, download_id)
         finally:
             self._busy -= 1
+            self.processing.discard(download_id)
+
+    def waiting(self, download_id: int) -> dict | None:
+        """Waiting in someone's upload queue: {"user", "place"}, else None."""
+        return self._soulseek.waiting.get(download_id)
 
     async def _process_in_turn(self, item: dict, download_id: int) -> None:
         # Status already set to DOWNLOADING by _worker_loop before task creation

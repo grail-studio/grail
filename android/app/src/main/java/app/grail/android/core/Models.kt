@@ -263,6 +263,9 @@ data class DownloadItem(
     @SerialName("wanted_artist") val wantedArtist: String? = null,
     /** The person in Grail who asked for it. */
     @SerialName("added_by") val addedBy: String? = null,
+    /** Waiting in this Soulseek user's upload queue (at this place), not started. */
+    @SerialName("waiting_on") val waitingOn: String? = null,
+    @SerialName("queue_place") val queuePlace: Int? = null,
 ) {
     /** "for Anna" when someone else in Grail asked for it. */
     fun askedBy(me: String?): String? = addedBy?.takeIf { it.isNotEmpty() && it != me }?.let { tr("for {0}", it) }

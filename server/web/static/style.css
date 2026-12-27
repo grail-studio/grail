@@ -3108,3 +3108,5 @@ img.disc-artist-avatar { object-fit: cover; }
 .mood-card-title { font-family: var(--hand, inherit); font-size: 20px; }
 .mood-card-sub { font-size: 12px; opacity: .85; }
 .mood-actions { display: flex; gap: 8px; margin: 4px 0 10px; }
+
+.queue-item-waiting { font-size: 12px; color: var(--accent, #d9607a); display: flex; align-items: center; gap: 8px; margin-top: 4px; }
