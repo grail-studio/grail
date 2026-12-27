@@ -20,7 +20,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.event.workflow_run.id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          # A newer push to main cancels the older build: that one stays down.
+          if [ "$BRANCH" = main ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$SHA" ]; then
+            echo "Run $RUN was for an older commit: not retried."
+            exit 0
+          fi
           # "Ran" means a step ran: GitHub sometimes names a Mac and drops the
           # job before its first step, which is a Mac that never came too.
           started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name == "build" and .runner_name != "" and ((.steps // []) | length) > 0)] | length')
