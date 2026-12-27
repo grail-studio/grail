@@ -96,6 +96,10 @@ class PlayerController(
     private var hosting = false
     private var wasActive: Boolean? = null
     private var mirrored: Pair<Int?, Boolean>? = null
+    // While the music is here: the server's player version as last seen, and
+    // the queue last sent (a jam guest's change shows as a newer version).
+    private var serverRev: Long? = null
+    private var sentIds: List<Int> = emptyList()
 
     /**
      * Says "this phone is here" every few seconds while the app is open (and
@@ -118,10 +122,21 @@ class PlayerController(
 
     private suspend fun beat() {
         if (!connectivity.isOnline || jamHostId != null) return
-        val active = api.heartbeat(if (hosting && remote == null) _clock.value.position else null)
+        val host = hosting && remote == null
+        val answer = api.heartbeat(if (host) _clock.value.position else null, if (host) serverRev else null)
+        val active = answer.active
         val was = wasActive
         wasActive = active
         if (remote != null) { hosting = false; return }
+        // Friends in your jam while you play on this phone: the phone becomes
+        // the jam's player, so they see and hear what plays and can add to it.
+        val st = _state.value
+        if (!hosting && answer.jamGuests && st.isPlaying && st.current != null) { hostJam(); return }
+        if (active && hosting) {
+            answer.rev?.let { serverRev = it }
+            if (answer.changed) follow() else if (st.queue.map { it.id } != sentIds) sendQueue()
+            return
+        }
         if (active && !hosting) {
             // Only a move made while the app is open: the server still naming
             // this phone from before never makes a sound; it lets go instead.
@@ -133,6 +148,70 @@ class PlayerController(
             if (_state.value.isPlaying) {
                 withController { it.pause() }
                 _message.value = tr("Playing on another device now")
+            }
+        }
+    }
+
+    /** Put this phone's queue and place on the server and play it from here. */
+    private suspend fun hostJam() {
+        val st = _state.value
+        val ids = st.queue.map { it.id }
+        runCatching {
+            api.playerCommand("load", mapOf(
+                "track_ids" to JsonArray(ids.map { JsonPrimitive(it) }),
+                "index" to JsonPrimitive(st.index.coerceAtLeast(0)),
+                "position" to JsonPrimitive(_clock.value.position),
+                "play" to JsonPrimitive(st.isPlaying),
+            ))
+            api.playerCommand("claim", mapOf("position" to JsonPrimitive(_clock.value.position)))
+        }.onSuccess { snap ->
+            hosting = true
+            mirrored = st.current?.id to st.isPlaying
+            sentIds = ids
+            serverRev = snap.rev
+        }
+    }
+
+    /** A change made here (Play next, a drag, a removal) goes to the server. */
+    private fun sendQueue() {
+        val st = _state.value
+        val ids = st.queue.map { it.id }
+        sentIds = ids
+        scope.launch {
+            runCatching {
+                api.playerCommand("load", mapOf(
+                    "track_ids" to JsonArray(ids.map { JsonPrimitive(it) }),
+                    "index" to JsonPrimitive(st.index.coerceAtLeast(0)),
+                    "position" to JsonPrimitive(_clock.value.position),
+                    "play" to JsonPrimitive(st.isPlaying),
+                ))
+            }.onSuccess { serverRev = it.rev }
+        }
+    }
+
+    /** Someone else changed the player (a jam guest queued, skipped, paused): follow it. */
+    private suspend fun follow() {
+        val snap = runCatching { api.playerState() }.getOrNull() ?: return
+        if (snap.activeDeviceId != api.deviceId || snap.currentIdx !in snap.queue.indices) return
+        val tracks = snap.queue.map { library.track(it.id) ?: it }
+        val playing = snap.isPlaying
+        val st = _state.value
+        mirrored = tracks[snap.currentIdx].id to playing
+        sentIds = tracks.map { it.id }
+        serverRev = snap.rev
+        withController { c ->
+            if (tracks[snap.currentIdx].id == st.current?.id && c.currentMediaItemIndex == st.index) {
+                // Same track: swap what's around it without a gap in the sound.
+                val cur = c.currentMediaItemIndex
+                if (cur + 1 < c.mediaItemCount) c.removeMediaItems(cur + 1, c.mediaItemCount)
+                if (cur > 0) c.removeMediaItems(0, cur)
+                c.addMediaItems(0, tracks.take(snap.currentIdx).map { Items.of(it, api) })
+                c.addMediaItems(tracks.drop(snap.currentIdx + 1).map { Items.of(it, api) })
+                if (playing != c.isPlaying) { if (playing) c.play() else c.pause() }
+            } else {
+                c.setMediaItems(tracks.map { Items.of(it, api) }, snap.currentIdx, (snap.position * 1000).toLong())
+                c.prepare()
+                c.playWhenReady = playing
             }
         }
     }
@@ -166,14 +245,16 @@ class PlayerController(
         mirrored = now
         scope.launch {
             runCatching {
-                if (now.first != before?.first) api.playerCommand("load", mapOf(
-                    "track_ids" to JsonArray(st.queue.map { JsonPrimitive(it.id) }),
-                    "index" to JsonPrimitive(st.index.coerceAtLeast(0)),
-                    "position" to JsonPrimitive(_clock.value.position),
-                    "play" to JsonPrimitive(now.second),
-                ))
-                else api.playerCommand(if (now.second) "resume" else "pause", mapOf("via" to JsonPrimitive("phone")))
-            }
+                if (now.first != before?.first) {
+                    sentIds = st.queue.map { it.id }
+                    api.playerCommand("load", mapOf(
+                        "track_ids" to JsonArray(st.queue.map { JsonPrimitive(it.id) }),
+                        "index" to JsonPrimitive(st.index.coerceAtLeast(0)),
+                        "position" to JsonPrimitive(_clock.value.position),
+                        "play" to JsonPrimitive(now.second),
+                    ))
+                } else api.playerCommand(if (now.second) "resume" else "pause", mapOf("via" to JsonPrimitive("phone")))
+            }.onSuccess { serverRev = it.rev }
         }
     }
     private var lastHeard = -1

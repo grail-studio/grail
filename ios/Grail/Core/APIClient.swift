@@ -253,7 +253,19 @@ final class APIClient {
 
     /// "This phone is here" (every few seconds while the app is open or
     /// playing): the web then lists it and can move the music to it.
-    struct Heartbeat: Decodable { let active: Bool? }
+    struct Heartbeat: Decodable {
+        struct Jam: Decodable {
+            struct Guest: Decodable { let status: String }
+            let guests: [Guest]?
+        }
+        let active: Bool?
+        /// For the device playing the music: the player's version now, and
+        /// whether someone else changed it since the version this device sent.
+        let rev: Int?
+        let changed: Bool?
+        let jam: Jam?
+        var hasJamGuests: Bool { jam?.guests?.contains { $0.status == "joined" } ?? false }
+    }
     func heartbeat(_ body: [String: Any]) async throws -> Heartbeat {
         try JSONDecoder().decode(Heartbeat.self, from: try await request("/api/player/heartbeat", method: "POST", json: body, timeout: 6))
     }

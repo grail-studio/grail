@@ -104,6 +104,10 @@ def api_player_heartbeat():
     else:
         return _err("Not signed in", 401)
 
+    # The phone playing the music says which version of the player it last
+    # saw (its own commands' answers). Another number before this beat's own
+    # seek means someone else changed it: a jam guest queued, skipped or paused.
+    rev_before = room.get_state()["rev"]
     if dev_id == room.get_active_device_id() and "position_sec" in data:
         # A position report only means something while the music is playing. While
         # paused it is stale or zero (a freshly opened player has loaded nothing yet)
@@ -116,6 +120,10 @@ def api_player_heartbeat():
     # Whether this device is the one that should be playing: the app takes the
     # music when another device moves it here ("Play on iPhone" on the web).
     out = {"peer_count": len(mine), "active": dev_id == room.get_active_device_id()}
+    if out["active"]:
+        known = data.get("rev")
+        out["rev"] = room.get_state()["rev"]
+        out["changed"] = isinstance(known, int) and known != rev_before
     if user:
         # Jam invitations ride along with the heartbeat every device already
         # sends every few seconds — no separate channel to keep open.

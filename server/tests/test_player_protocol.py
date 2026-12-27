@@ -368,6 +368,17 @@ class Presence(PlayerTestCase):
         self.beat("phone", position_sec=0)
         self.assertAlmostEqual(self.room.get_state()["position"], 77, delta=0.5)
 
+    def test_playing_phone_learns_when_someone_else_changed_the_player(self):
+        self.beat("phone")
+        self.room.command("play", device_id="phone", track=_track(1), position=0)
+        rev = self.room.get_state()["rev"]
+        a = self.beat("phone", position_sec=3, rev=rev).get_json()
+        self.assertFalse(a["changed"])                     # its own seek is not news
+        self.room.command("enqueue", tracks=[_track(2)], by="guest")
+        b = self.beat("phone", position_sec=6, rev=a["rev"]).get_json()
+        self.assertTrue(b["changed"])
+        self.assertNotIn("rev", self.beat("laptop").get_json())   # only the playing device
+
     def test_position_report_from_passive_device_is_ignored(self):
         self.beat("phone")
         self.beat("laptop")

@@ -42,6 +42,11 @@ final class LocalPlayer: ObservableObject {
     private var handingOver = false
     private struct Mirror: Equatable { var trackID: Int?; var playing: Bool }
     private var mirrored = Mirror(trackID: nil, playing: false)
+    /// While the music is here: the player's version on the server as this
+    /// phone last saw it, and the queue it last sent (a jam guest's change
+    /// shows as a newer version; a change made here as a different queue).
+    private var serverRev: Int?
+    private var sentIDs: [Int] = []
     /// Tracks the radio lined up (not picked by the person), so turning it
     /// off takes back exactly those.
     private var radioQueued: Set<Int> = []
@@ -1420,12 +1425,27 @@ extension LocalPlayer {
             "device_info": ["kind": UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone",
                             "app": "Grail iOS"],
         ]
-        if hosting, remote == nil { body["position_sec"] = clock.position }
+        if hosting, remote == nil {
+            body["position_sec"] = clock.position
+            if let serverRev { body["rev"] = serverRev }
+        }
         guard let answer = try? await APIClient.shared.heartbeat(body), !handingOver else { return }
         let active = answer.active ?? false
         defer { wasActive = active }
         if remote != nil {
             hosting = false
+            return
+        }
+        // Friends in your jam while you play on this phone: the phone becomes
+        // the jam's player, so they see and hear what plays and can add to it.
+        if !hosting, answer.hasJamGuests, isPlaying, current != nil {
+            await hostJam()
+            return
+        }
+        if active, hosting {
+            if let rev = answer.rev { serverRev = rev }
+            if answer.changed == true { await follow() }
+            else if mineIDs() != sentIDs { sendQueue() }
             return
         }
         if active, !hosting {
@@ -1469,6 +1489,59 @@ extension LocalPlayer {
         persist()
     }
 
+    /// The queue as the server keeps it (radio picks stay on the phone).
+    private func mineIDs() -> [Int] {
+        queue.enumerated().filter { $0.offset <= index || !radioQueued.contains($0.element.id) }.map(\.element.id)
+    }
+
+    /// Put this phone's queue and place on the server and make the phone the
+    /// device that plays it.
+    private func hostJam() async {
+        let api = APIClient.shared
+        let ids = mineIDs()
+        guard (try? await api.playerCommand("load", ["track_ids": ids, "index": max(index, 0),
+                                                     "position": clock.position, "play": isPlaying])) != nil,
+              let snap = try? await api.playerCommand("claim", ["position": clock.position]) else { return }
+        hosting = true
+        mirrored = Mirror(trackID: current?.id, playing: isPlaying)
+        sentIDs = ids
+        serverRev = snap.rev
+    }
+
+    /// A change made here (Play next, a drag, a removal) goes to the server.
+    private func sendQueue() {
+        let ids = mineIDs()
+        sentIDs = ids
+        let args: [String: Any] = ["track_ids": ids, "index": max(index, 0), "position": clock.position, "play": isPlaying]
+        Task { [weak self] in
+            if let snap = try? await APIClient.shared.playerCommand("load", args) { self?.serverRev = snap.rev }
+        }
+    }
+
+    /// Someone else changed the player (a jam guest queued, skipped or
+    /// paused): take the server's queue, track and play state.
+    private func follow() async {
+        guard let snap = try? await APIClient.shared.playerState(),
+              snap.activeDeviceID == AppConfig.deviceID,
+              snap.queue.indices.contains(snap.currentIdx) else { return }
+        let tracks = snap.queue.map { library.track($0.id) ?? $0 }
+        let playing = snap.status == "playing"
+        let sameTrack = tracks[snap.currentIdx].id == current?.id
+        // Radio picks the phone added stay after the server's queue.
+        let radio = queue.dropFirst(index + 1).filter { radioQueued.contains($0.id) && !snap.queue.map(\.id).contains($0.id) }
+        queue = tracks + radio
+        index = snap.currentIdx
+        mirrored = Mirror(trackID: current?.id, playing: playing)
+        sentIDs = mineIDs()
+        serverRev = snap.rev
+        if !sameTrack {
+            _ = loadCurrent(autoplay: playing, at: snap.position)
+        } else if playing != isPlaying {
+            playing ? play(via: "jam") : pause(via: "jam")
+        }
+        persist()
+    }
+
     /// While the music is here: a new track, a pause or a play goes to the
     /// server too.
     fileprivate func mirrorToServer() {
@@ -1479,13 +1552,18 @@ extension LocalPlayer {
         mirrored = now
         let api = APIClient.shared
         if now.trackID != before.trackID {
-            let mine = queue.enumerated().filter { $0.offset <= index || !radioQueued.contains($0.element.id) }
-            let args: [String: Any] = ["track_ids": mine.map(\.element.id), "index": max(index, 0),
+            let ids = mineIDs()
+            sentIDs = ids
+            let args: [String: Any] = ["track_ids": ids, "index": max(index, 0),
                                        "position": clock.position, "play": now.playing]
-            Task { _ = try? await api.playerCommand("load", args) }
+            Task { [weak self] in
+                if let snap = try? await api.playerCommand("load", args) { self?.serverRev = snap.rev }
+            }
         } else {
             let cmd = now.playing ? "resume" : "pause"
-            Task { _ = try? await api.playerCommand(cmd, ["via": "phone"]) }
+            Task { [weak self] in
+                if let snap = try? await api.playerCommand(cmd, ["via": "phone"]) { self?.serverRev = snap.rev }
+            }
         }
     }
 }

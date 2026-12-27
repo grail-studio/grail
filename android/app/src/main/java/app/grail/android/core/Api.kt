@@ -268,7 +268,10 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
     val deviceId: String get() = settings.deviceId
 
     /** "This phone is here": answers whether the server has the music on it. */
-    suspend fun heartbeat(position: Double?): Boolean {
+    /** The heartbeat's answer. rev/changed only for the device playing the music. */
+    data class Beat(val active: Boolean, val rev: Long?, val changed: Boolean, val jamGuests: Boolean)
+
+    suspend fun heartbeat(position: Double?, rev: Long? = null): Beat {
         val body = kotlinx.serialization.json.buildJsonObject {
             put("device_id", JsonPrimitive(settings.deviceId))
             put("device_name", JsonPrimitive(android.os.Build.MODEL ?: "Android"))
@@ -276,9 +279,17 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
                 put("kind", JsonPrimitive("phone")); put("app", JsonPrimitive("Grail Android"))
             })
             if (position != null) put("position_sec", JsonPrimitive(position))
+            if (rev != null) put("rev", JsonPrimitive(rev))
         }
         val o = json("/api/player/heartbeat", "POST", body, timeoutSec = 6) as? JsonObject
-        return (o?.get("active") as? JsonPrimitive)?.content == "true"
+        fun flag(k: String) = (o?.get(k) as? JsonPrimitive)?.content == "true"
+        val guests = ((o?.get("jam") as? JsonObject)?.get("guests") as? kotlinx.serialization.json.JsonArray).orEmpty()
+        return Beat(
+            active = flag("active"),
+            rev = (o?.get("rev") as? JsonPrimitive)?.content?.toLongOrNull(),
+            changed = flag("changed"),
+            jamGuests = guests.any { ((it as? JsonObject)?.get("status") as? JsonPrimitive)?.content == "joined" },
+        )
     }
 
     suspend fun playerState(room: String = "me"): PlayerSnapshot =
