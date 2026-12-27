@@ -204,6 +204,12 @@ private struct QueueList: View {
                             }
                         }
                 }
+                // Hold a row and drag it to change the order.
+                .onMove { from, to in
+                    guard let f = from.first else { return }
+                    let base = player.index + 1
+                    player.moveInQueue(from: base + f, to: base + (to > f ? to - 1 : to))
+                }
             }
             // Rows sit on the cream page, not on white.
             .listRowBackground(Color.clear)

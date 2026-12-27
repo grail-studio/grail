@@ -408,7 +408,15 @@ class PlayerController(
 
     /** Move a queued track from [from] to [to] (both queue indices). */
     fun move(from: Int, to: Int) {
-        remote?.let { it.send("reorder", mapOf("from_idx" to JsonPrimitive(from), "to_idx" to JsonPrimitive(to))); return }
+        remote?.let {
+            // With the id: in a jam someone may have moved the queue since.
+            val id = _state.value.queue.getOrNull(from)?.id
+            it.send("reorder", buildMap {
+                put("from_idx", JsonPrimitive(from)); put("to_idx", JsonPrimitive(to))
+                if (id != null) put("track_id", JsonPrimitive(id))
+            })
+            return
+        }
         withController { c -> if (from in 0 until c.mediaItemCount && to in 0 until c.mediaItemCount) c.moveMediaItem(from, to) }
     }
 

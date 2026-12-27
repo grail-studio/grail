@@ -3,6 +3,13 @@
 package app.grail.android.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.ui.draw.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,6 +129,10 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var seeking by remember { mutableStateOf<Float?>(null) }
     var speakers by remember { mutableStateOf(false) }
+    // Up next drag: which row is held, how far it moved, a row's height.
+    var dragFrom by remember { mutableStateOf(-1) }
+    var dragBy by remember { mutableStateOf(0f) }
+    var rowHeight by remember { mutableStateOf(1f) }
     var showLyrics by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = LocalGrail.current.paper) {
@@ -226,8 +237,27 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                 }
                 itemsIndexed(st.upNext, key = { i, q -> "n$i-${q.id}" }) { i, q ->
                     val index = st.index + 1 + i
+                    val count = st.upNext.size
+                    // Where the held row would land, and how the others make room for it.
+                    val target = if (dragFrom < 0) -1 else (dragFrom + kotlin.math.round(dragBy / rowHeight).toInt()).coerceIn(0, count - 1)
+                    val shift = when {
+                        dragFrom < 0 || i == dragFrom -> 0f
+                        i in (dragFrom + 1)..target -> -rowHeight
+                        i in target until dragFrom -> rowHeight
+                        else -> 0f
+                    }
+                    val slide by animateFloatAsState(shift, label = "queue")
                     Row(
-                        Modifier.fillMaxWidth().clickable { g.player.jump(index) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                        Modifier.fillMaxWidth()
+                            .onSizeChanged { rowHeight = it.height.toFloat().coerceAtLeast(1f) }
+                            .zIndex(if (i == dragFrom) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (i == dragFrom) dragBy else slide
+                                shadowElevation = if (i == dragFrom) 8f else 0f
+                            }
+                            .background(if (i == dragFrom) LocalGrail.current.card else Color.Transparent)
+                            .clickable { g.player.jump(index) }
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Cover(coverOf(q), 40.dp)
@@ -236,10 +266,24 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                             Text(q.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(q.artist, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (i > 0) IconButton(onClick = { g.player.move(index, index - 1) }) {
-                            Icon(Icons.Filled.KeyboardArrowUp, tr("Move up"))
-                        }
                         IconButton(onClick = { g.player.removeAt(index) }) { Icon(Icons.Filled.Close, tr("Remove")) }
+                        // Hold the handle (or long-press it) and drag to change the order.
+                        Icon(
+                            Icons.Filled.DragHandle, tr("Drag to reorder"),
+                            Modifier.padding(start = 4.dp).size(28.dp).pointerInput(i, count) {
+                                detectDragGestures(
+                                    onDragStart = { dragFrom = i; dragBy = 0f },
+                                    onDrag = { change, amount -> change.consume(); dragBy += amount.y },
+                                    onDragEnd = {
+                                        val to = (dragFrom + kotlin.math.round(dragBy / rowHeight).toInt()).coerceIn(0, count - 1)
+                                        if (dragFrom >= 0 && to != dragFrom) g.player.move(st.index + 1 + dragFrom, st.index + 1 + to)
+                                        dragFrom = -1; dragBy = 0f
+                                    },
+                                    onDragCancel = { dragFrom = -1; dragBy = 0f },
+                                )
+                            },
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

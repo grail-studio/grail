@@ -612,6 +612,17 @@ class SeveralPeople(PlayerTestCase):
         st.command("remove", idx=1)
         self.assertEqual(self.queue(st), [1, 3, 4])
 
+    def test_dragging_moves_the_track(self):
+        st = self.filled()
+        st.command("reorder", from_idx=3, to_idx=1, track_id=4)
+        self.assertEqual(self.queue(st), [1, 4, 2, 3])
+
+    def test_dragging_after_someone_removed_moves_the_right_track(self):
+        st = self.filled()
+        st.command("remove", idx=1, track_id=2)
+        st.command("reorder", from_idx=2, to_idx=1, track_id=3)   # 3 was at 2 before; now at 1
+        self.assertEqual(self.queue(st), [1, 3, 4])
+
     def test_who_added_it(self):
         st = self.filled()
         st.command("play_next", track={**_track(9), "_added_by": "someone else"}, by="cid")

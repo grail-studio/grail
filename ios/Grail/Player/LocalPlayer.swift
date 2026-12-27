@@ -454,6 +454,20 @@ final class LocalPlayer: ObservableObject {
         persist()
     }
 
+    /// Drag in Up next: the track at `from` goes to `to` (queue places).
+    /// On a speaker the server moves it, so every device sees the new order.
+    func moveInQueue(from: Int, to: Int) {
+        guard queue.indices.contains(from), queue.indices.contains(to), from != to,
+              from > index, to > index else { return }
+        if let remote {
+            remote.send("reorder", ["from_idx": from, "to_idx": to, "track_id": queue[from].id])
+            queue.insert(queue.remove(at: from), at: to)   // at once, the snapshot confirms it
+            return
+        }
+        queue.insert(queue.remove(at: from), at: to)
+        persist()
+    }
+
     // MARK: Speakers (remote mode)
 
     /// "Play on <speaker>": the phone's queue and place go to the server,

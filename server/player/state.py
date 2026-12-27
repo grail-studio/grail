@@ -410,7 +410,8 @@ class PlayerState:
             elif cmd == "remove":
                 self._cmd_remove(self._find(kwargs.get("idx"), kwargs.get("track_id")))
             elif cmd == "reorder":
-                self._cmd_reorder(kwargs.get("from_idx"), kwargs.get("to_idx"))
+                # With the id: in a jam someone may have moved the queue since.
+                self._cmd_reorder(self._find(kwargs.get("from_idx"), kwargs.get("track_id")), kwargs.get("to_idx"))
             elif cmd == "clear":
                 keep = self._queue[self._current_idx] if 0 <= self._current_idx < len(self._queue) else None
                 self._queue = [keep] if keep else []
@@ -681,7 +682,7 @@ class PlayerState:
     def _cmd_reorder(self, from_idx: int | None, to_idx: int | None) -> None:
         if from_idx is None or to_idx is None:
             return
-        if not (0 <= from_idx < len(self._queue) and 0 <= to_idx < len(self._queue)):
+        if not (0 <= from_idx < len(self._queue) and 0 <= to_idx < len(self._queue)) or from_idx == to_idx:
             return
         item = self._queue.pop(from_idx)
         self._queue.insert(to_idx, item)

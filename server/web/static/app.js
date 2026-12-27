@@ -3026,7 +3026,7 @@ function _renderDownloadsPopover(items) {
 
 function _renderQueuePopover() {
   const popover = document.getElementById('queue-popover');
-  if (!popover || !_queuePopoverOpen) return;
+  if (!popover || !_queuePopoverOpen || _qpDrag) return;   // not under a dragged row
 
   // Count only remaining (from current track onwards)
   const remaining = _snapshot.queue.slice(_snapshot.current_idx >= 0 ? _snapshot.current_idx : 0);
@@ -3067,7 +3067,9 @@ function _renderQueuePopover() {
 
   function _trackItem(song) {
     const ri = song._realIdx;
-    return `<div class="qp-track-item" onclick="playerQueueJumpTo(${ri})">
+    const group = song._qsrc === 'user' ? 'user' : 'next';
+    return `<div class="qp-track-item" data-ri="${ri}" data-group="${group}" onclick="playerQueueJumpTo(${ri})">
+      <span class="qp-handle" title="${tr('Drag to reorder')}" onclick="event.stopPropagation()" onpointerdown="_qpDragStart(event)">⠿</span>
       ${song.cover_url
         ? `<img src="${escHtml(song.cover_url)}" class="qp-cover" alt="">`
         : `<div class="qp-cover qp-cover-ph">♪</div>`}
@@ -3113,6 +3115,54 @@ function _renderDrawerEmpty() {
 function playerQueueJumpTo(idx) {
   const song = _snapshot.queue[idx];
   if (song) playerPlay(song);
+}
+
+// Drag a queued track by its handle to a new place. The server moves it, so
+// every device (phones, speakers, other browsers) gets the new order.
+let _qpDrag = null;
+function _qpDragStart(event) {
+  if (event.button > 0) return;
+  const row = event.target.closest('.qp-track-item');
+  if (!row) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const rows = [...row.parentElement.querySelectorAll(`.qp-track-item[data-group="${row.dataset.group}"]`)];
+  _qpDrag = {row, rows, from: rows.indexOf(row), to: rows.indexOf(row), y0: event.clientY,
+             h: row.getBoundingClientRect().height || 1};
+  row.classList.add('qp-dragging');
+  document.addEventListener('pointermove', _qpDragMove);
+  document.addEventListener('pointerup', _qpDragEnd);
+  document.addEventListener('pointercancel', _qpDragEnd);
+}
+function _qpDragMove(e) {
+  const d = _qpDrag;
+  if (!d) return;
+  e.preventDefault();
+  const dy = e.clientY - d.y0;
+  d.to = Math.max(0, Math.min(d.rows.length - 1, d.from + Math.round(dy / d.h)));
+  d.rows.forEach((r, i) => {
+    if (r === d.row) { r.style.transform = `translateY(${dy}px)`; return; }
+    let by = 0;
+    if (i > d.from && i <= d.to) by = -d.h;
+    else if (i >= d.to && i < d.from) by = d.h;
+    r.style.transform = by ? `translateY(${by}px)` : '';
+  });
+}
+function _qpDragEnd() {
+  const d = _qpDrag;
+  _qpDrag = null;
+  document.removeEventListener('pointermove', _qpDragMove);
+  document.removeEventListener('pointerup', _qpDragEnd);
+  document.removeEventListener('pointercancel', _qpDragEnd);
+  if (!d) return;
+  d.rows.forEach(r => { r.style.transform = ''; });
+  d.row.classList.remove('qp-dragging');
+  if (d.to === d.from) return;
+  const from = +d.row.dataset.ri, to = +d.rows[d.to].dataset.ri;
+  const q = _snapshot.queue;
+  _sendPlayerCommand('reorder', {from_idx: from, to_idx: to, track_id: q[from]?.id});
+  q.splice(to, 0, q.splice(from, 1)[0]);   // at once; the snapshot confirms it
+  _renderQueuePopover();
 }
 
 function playerQueueRemove(idx) {
