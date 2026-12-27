@@ -1207,7 +1207,18 @@ function _discoverEnter() {
 // Marks catalog rows `${rowIdPrefix}${index}` that are already in the library
 // (✓ on the cover) and adds play/queue buttons to them. The server takes up
 // to 100 per request, so long lists go in chunks.
+// Downloaded tracks found in a catalog list, by row prefix and place.
+const _ownedRows = {};
+
+function _playOwnedRow(prefix, place) {
+  const rows = _ownedRows[prefix] || {};
+  const list = Object.keys(rows).map(Number).sort((a, b) => a - b)
+    .filter(k => k >= place).map(k => rows[k]);
+  if (list.length) playerPlayTracks(list);
+}
+
 async function _checkTracksInLibrary(rowIdPrefix, artist, tracks) {
+  delete _ownedRows[rowIdPrefix];
   for (let start = 0; start < tracks.length; start += 100) {
     await _checkTracksChunk(rowIdPrefix, artist, tracks.slice(start, start + 100), start);
   }
@@ -1220,8 +1231,20 @@ async function _checkTracksChunk(rowIdPrefix, artist, tracks, offset) {
     if (!Array.isArray(found)) return;
     found.forEach((song, i) => {
       if (!song) return;
-      const card = document.getElementById(`${rowIdPrefix}${offset + i}`);
+      let card = document.getElementById(`${rowIdPrefix}${offset + i}`);
       if (!card) return;
+
+      // Already downloaded: the row becomes the library's own (click plays,
+      // with the others you have from this list after it; ⋯ is the library menu).
+      if (song.id) {
+        (_ownedRows[rowIdPrefix] ||= {})[offset + i] = song;
+        const html = trackCardHtml(song, {rowId: card.id, menuId: song.id,
+          rowOnclick: `_playOwnedRow('${rowIdPrefix}', ${offset + i})`});
+        card.insertAdjacentHTML('afterend', html);
+        card.remove();
+        card = document.getElementById(`${rowIdPrefix}${offset + i}`);
+        if (!card) return;
+      }
 
       const cover = card.querySelector('.track-card-cover');
       if (cover) {

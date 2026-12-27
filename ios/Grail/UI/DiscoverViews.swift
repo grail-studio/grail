@@ -817,6 +817,9 @@ private struct GetButton: View {
 /// left previews.
 struct CatalogTrackRow: View {
     let track: CatalogTrack
+    /// The list it sits in (an artist's tracks): a track you have plays with
+    /// the others you have from it after it, as in the library.
+    var queue: [CatalogTrack]? = nil
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: LocalPlayer
     @EnvironmentObject private var getter: GetStore
@@ -826,6 +829,15 @@ struct CatalogTrackRow: View {
     @State private var choosing = false
 
     var body: some View {
+        // Already downloaded: the library's own row (its menu, swipes, saved mark).
+        if let local = libraryMatch(library, title: track.title, artist: track.artist) {
+            TrackRow(track: local).onTapGesture { play(local) }
+        } else {
+            catalogRow
+        }
+    }
+
+    private var catalogRow: some View {
         let local = libraryMatch(library, title: track.title, artist: track.artist)
         let previewing = preview.playingID == track.id
         HStack(spacing: 12) {
@@ -899,8 +911,18 @@ struct CatalogTrackRow: View {
 
     private func play(_ t: Track) {
         preview.stop(resume: false)
-        if player.canPlay(t) { player.play([t], startAt: 0) }
-        else { player.message = L("{0} can't play on iPhone yet", t.format) }
+        guard player.canPlay(t) else {
+            player.message = t.isPlayableOnDevice ? L("Not saved on this phone — connect to the server to stream it")
+                                                  : L("{0} can't play on iPhone yet", t.format)
+            return
+        }
+        var owned: [Track] = []
+        for c in queue ?? [] {
+            if let m = libraryMatch(library, title: c.title, artist: c.artist), player.canPlay(m),
+               !owned.contains(where: { $0.id == m.id }) { owned.append(m) }
+        }
+        if let i = owned.firstIndex(where: { $0.id == t.id }) { player.play(owned, startAt: i) }
+        else { player.play([t], startAt: 0) }
     }
 }
 
@@ -1038,7 +1060,7 @@ struct ArtistPageView: View {
                 if let page {
                     if !page.topTracks.isEmpty {
                         PageSection(title: L("Popular"), subtitle: nil) {
-                            ForEach(page.topTracks) { CatalogTrackRow(track: $0) }
+                            ForEach(page.topTracks) { CatalogTrackRow(track: $0, queue: page.topTracks) }
                             NavigationLink(value: Route.artistTracks(page.info.name)) {
                                 Text(L("All tracks")).foregroundStyle(.tint)
                             }
@@ -1154,7 +1176,7 @@ struct ArtistTracksView: View {
                 } else if let failed, tracks == nil {
                     Note(title: L("Unavailable right now"), text: failed)
                 }
-                ForEach(tracks ?? []) { CatalogTrackRow(track: $0) }
+                ForEach(tracks ?? []) { CatalogTrackRow(track: $0, queue: tracks) }
             }
             // Rows sit on the cream page, not on white.
             .listRowBackground(Color.clear)

@@ -111,7 +111,8 @@ fun CatalogArtistScreen(name: String, nav: Nav, padding: PaddingValues) {
         }
         if (!p?.topTracks.isNullOrEmpty()) {
             item { PageSection(tr("Top songs")) }
-            itemsIndexed(p!!.topTracks.take(10), key = { i, t -> "t$i|${t.key}" }) { _, t -> CatalogTrackRow(t, jobs[t.key], nav) }
+            val top = p!!.topTracks.take(10)
+            itemsIndexed(top, key = { i, t -> "t$i|${t.key}" }) { _, t -> CatalogTrackRow(t, jobs[t.key], nav, queue = top) }
         }
         val list = albums ?: p?.topAlbums.orEmpty()
         if (list.isNotEmpty()) {

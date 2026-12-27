@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import app.grail.android.GrailApp
 import app.grail.android.core.CatalogAlbum
 import app.grail.android.core.CatalogTrack
+import app.grail.android.core.Track
 import app.grail.android.core.GetJob
 import app.grail.android.core.tr
 
@@ -269,9 +270,23 @@ private fun Section(text: String) {
 
 /** A catalog song: tap the cover for a 30-second preview, the row for the artist's page. */
 @Composable
-fun CatalogTrackRow(t: CatalogTrack, job: GetJob?, nav: Nav) {
+fun CatalogTrackRow(t: CatalogTrack, job: GetJob?, nav: Nav, queue: List<CatalogTrack>? = null) {
     val g = GrailApp.graph
     val have = g.discover.inLibrary(t)
+    if (have != null) {
+        // Already downloaded: the library's own row (menu, swipes, saved mark).
+        // In an artist's list it plays with the others you have after it.
+        val player by g.player.state.collectAsState()
+        var adding by remember { mutableStateOf<Track?>(null) }
+        TrackRow(have, player.current?.id == have.id, nav.actions({ adding = it })) {
+            g.previews.stop()
+            val owned = (queue ?: listOf(t)).mapNotNull { g.discover.inLibrary(it) }.distinctBy { it.id }
+            val i = owned.indexOfFirst { it.id == have.id }
+            if (i >= 0) g.player.play(owned, i) else g.player.play(listOf(have))
+        }
+        adding?.let { AddToPlaylistDialog(it) { adding = null } }
+        return
+    }
     val previewing by g.previews.playing.collectAsState()
     Row(Modifier.fillMaxWidth().clickable { nav.catalogArtist(t.artist) }.padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
