@@ -359,12 +359,12 @@ final class APIClient {
 
     func catalogTracks(_ q: String, limit: Int = 40) async throws -> CatalogPage<CatalogTrack> {
         try await get("/api/search/catalog?type=tracks&limit=\(limit)&q=\(query(q))",
-                      as: CatalogPage<CatalogTrack>.self, timeout: 15)
+                      as: CatalogPage<CatalogTrack>.self, timeout: 25)
     }
 
     func catalogAlbums(_ q: String, limit: Int = 40) async throws -> CatalogPage<CatalogAlbum> {
         try await get("/api/search/catalog?type=albums&limit=\(limit)&q=\(query(q))",
-                      as: CatalogPage<CatalogAlbum>.self, timeout: 15)
+                      as: CatalogPage<CatalogAlbum>.self, timeout: 25)
     }
 
     func catalogAlbum(_ album: CatalogAlbum) async throws -> CatalogAlbumDetail {
@@ -403,7 +403,7 @@ final class APIClient {
 
     func catalogArtists(_ q: String, limit: Int = 30) async throws -> CatalogPage<CatalogArtist> {
         try await get("/api/search/catalog?type=artists&limit=\(limit)&q=\(query(q))",
-                      as: CatalogPage<CatalogArtist>.self, timeout: 15)
+                      as: CatalogPage<CatalogArtist>.self, timeout: 25)
     }
 
     func artistPage(_ name: String) async throws -> ArtistPage {
