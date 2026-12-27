@@ -21,7 +21,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.event.workflow_run.id }}
         run: |
-          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name == "build" and .runner_name != "")] | length')
+          # "Ran" means a step ran: GitHub sometimes names a Mac and drops the
+          # job before its first step, which is a Mac that never came too.
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.name == "build" and .runner_name != "" and ((.steps // []) | length) > 0)] | length')
           if [ "$started" = "0" ]; then
             echo "No Mac ever took run $RUN: starting it again."
             gh run rerun "$RUN" -R "$GITHUB_REPOSITORY"
