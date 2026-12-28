@@ -944,7 +944,7 @@ struct CatalogAlbumRow: View {
                 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(album.name).lineLimit(1).foregroundStyle(have ? .primary : .secondary)
-                Text([album.artist, album.recordType?.capitalized,
+                Text([album.artist, album.recordType.map(recordTypeName),
                       album.year ?? album.releaseDate.map { String($0.prefix(4)) },
                       album.trackCount.map { L("{0} tracks", $0) }]
                         .compactMap { $0 }.joined(separator: " · "))
@@ -1239,7 +1239,7 @@ struct CatalogAlbumView: View {
                 VStack(spacing: 10) {
                     AlbumHero(title: album.name, artist: album.artist,
                               line: [album.year ?? album.releaseDate.map { String($0.prefix(4)) },
-                                     album.recordType?.capitalized,
+                                     album.recordType.map(recordTypeName),
                                      entries.isEmpty ? nil : L("{0} of {1} in the library", have.count, entries.count)]
                                 .compactMap { $0 }.joined(separator: " · "),
                               tracks: have,
@@ -1317,12 +1317,28 @@ struct CatalogAlbumView: View {
                 default: Label(L("Get album"), systemImage: "arrow.down.circle")
                 }
             }
+            // One line: a long translation ("Отримати альбом") shrinks a
+            // little rather than wrapping off-centre beside Play.
+            .labelStyle(.titleAndIcon)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity)
         } primaryAction: {
             getter.get(album)
         }
         .buttonStyle(.borderedProminent)
         .disabled(busy)
+    }
+}
+
+/// "album" / "single" / "ep" / "compile" from the catalog, as words.
+func recordTypeName(_ kind: String) -> String {
+    switch kind {
+    case "album": return L("Album")
+    case "single": return L("Single")
+    case "ep": return L("EP")
+    case "compile", "compilation": return L("Compilation")
+    default: return kind.capitalized
     }
 }
 
