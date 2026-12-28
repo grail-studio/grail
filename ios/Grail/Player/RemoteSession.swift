@@ -35,7 +35,7 @@ final class RemoteSession: ObservableObject {
 
     /// The SSE connection idles up to 25 s between keepalives: the normal
     /// API session's 10 s request timeout would cut it.
-    private static let streamSession: URLSession = {
+    static let streamSession: URLSession = {
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 60
         cfg.timeoutIntervalForResource = 7 * 24 * 3600

@@ -17,6 +17,10 @@ import app.grail.android.core.Track
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import app.grail.android.core.PlayerSnapshot
+import app.grail.android.core.GrailJson
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -146,11 +150,12 @@ class PlayerController(
         val active = answer.active
         val was = wasActive
         wasActive = active
-        if (remote != null) { hosting = false; return }
+        if (remote != null) { hosting = false; listenAsHost(false); return }
         // Friends in your jam while you play on this phone: the phone becomes
         // the jam's player, so they see and hear what plays and can add to it.
         val st = _state.value
         if (!hosting && answer.jamGuests && st.isPlaying && st.current != null) { hostJam(); return }
+        listenAsHost(active && hosting && answer.jamGuests)
         if (active && hosting) {
             answer.rev?.let { serverRev = it }
             if (answer.changed) follow() else if (st.queue.map { it.id } != sentIds) sendQueue()
@@ -169,6 +174,53 @@ class PlayerController(
                 _message.value = tr("Playing on another device now")
             }
         }
+    }
+
+    // While friends are in your jam and it plays here, the room's changes
+    // (a guest skipped, paused, queued) come down a stream at once: waiting
+    // for the next heartbeat kept a skip silent for up to ten seconds.
+    private var hostStream: Job? = null
+    @Volatile private var ownCommands = 0
+
+    private fun listenAsHost(on: Boolean) {
+        if (!on) { hostStream?.cancel(); hostStream = null; return }
+        if (hostStream?.isActive == true) return
+        hostStream = scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                try {
+                    val req = okhttp3.Request.Builder()
+                        .url(api.url("/api/player/stream?room=me"))
+                        .header("Accept", "text/event-stream")
+                        .build()
+                    api.streamHttp.newCall(req).execute().use { resp ->
+                        if (resp.code != 200) throw java.io.IOException("stream ${resp.code}")
+                        val source = resp.body!!.source()
+                        while (isActive) {
+                            val line = source.readUtf8Line() ?: break
+                            if (!line.startsWith("data:")) continue
+                            val snap = runCatching {
+                                PlayerSnapshot.parse(GrailJson.parseToJsonElement(line.removePrefix("data:").trim()), api::decodeTrack)
+                            }.getOrNull() ?: continue
+                            if (snap.activeDeviceId != api.deviceId || ownCommands > 0) continue
+                            if ((serverRev ?: -1) >= snap.rev) continue
+                            val same = snap.current?.id == mirrored?.first && snap.isPlaying == mirrored?.second &&
+                                snap.queue.map { it.id } == sentIds
+                            if (same) { serverRev = snap.rev; continue }
+                            withContext(Dispatchers.Main) { follow() }
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                }
+                delay(2000)
+            }
+        }
+    }
+
+    /** A command of this phone's own: its echo on the stream is not someone else's change. */
+    private suspend fun <T> own(block: suspend () -> T): T {
+        ownCommands++
+        try { return block() } finally { ownCommands-- }
     }
 
     /** Put this phone's queue and place on the server and play it from here. */
@@ -198,12 +250,12 @@ class PlayerController(
         sentIds = ids
         scope.launch {
             runCatching {
-                api.playerCommand("load", mapOf(
+                own { api.playerCommand("load", mapOf(
                     "track_ids" to JsonArray(ids.map { JsonPrimitive(it) }),
                     "index" to JsonPrimitive(st.index.coerceAtLeast(0)),
                     "position" to JsonPrimitive(_clock.value.position),
                     "play" to JsonPrimitive(st.isPlaying),
-                ))
+                )) }
             }.onSuccess { serverRev = it.rev }
         }
     }
@@ -263,7 +315,7 @@ class PlayerController(
         if (now == before) return
         mirrored = now
         scope.launch {
-            runCatching {
+            runCatching { own {
                 if (now.first != before?.first) {
                     sentIds = st.queue.map { it.id }
                     api.playerCommand("load", mapOf(
@@ -273,7 +325,7 @@ class PlayerController(
                         "play" to JsonPrimitive(now.second),
                     ))
                 } else api.playerCommand(if (now.second) "resume" else "pause", mapOf("via" to JsonPrimitive("phone")))
-            }.onSuccess { serverRev = it.rev }
+            } }.onSuccess { serverRev = it.rev }
         }
     }
     private var lastHeard = -1

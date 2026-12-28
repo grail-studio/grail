@@ -46,6 +46,9 @@ final class LocalPlayer: ObservableObject {
     /// phone last saw it, and the queue it last sent (a jam guest's change
     /// shows as a newer version; a change made here as a different queue).
     private var serverRev: Int?
+    /// The jam host's stream of the room, and commands of its own still on their way.
+    private var hostStream: Task<Void, Never>?
+    private var ownCommands = 0
     /// Tracks put in Up next by hand (Play next, Add to queue): starting a
     /// playlist or album keeps the ones not heard yet, right after it.
     private var userQueued: Set<Int> = []
@@ -1460,8 +1463,10 @@ extension LocalPlayer {
         defer { wasActive = active }
         if remote != nil {
             hosting = false
+            listenAsHost(false)
             return
         }
+        listenAsHost(active && hosting && answer.hasJamGuests)
         // Friends in your jam while you play on this phone: the phone becomes
         // the jam's player, so they see and hear what plays and can add to it.
         if !hosting, answer.hasJamGuests, isPlaying, current != nil {
@@ -1534,12 +1539,47 @@ extension LocalPlayer {
         serverRev = snap.rev
     }
 
+    /// While friends are in your jam and it plays here, the room's changes (a
+    /// guest skipped, paused, queued) come down a stream at once: waiting for
+    /// the next heartbeat kept a skip silent for up to ten seconds.
+    private func listenAsHost(_ on: Bool) {
+        guard on else { hostStream?.cancel(); hostStream = nil; return }
+        guard hostStream == nil else { return }
+        hostStream = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    var req = URLRequest(url: try APIClient.shared.url("/api/player/stream?room=me"))
+                    req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                    let (bytes, response) = try await RemoteSession.streamSession.bytes(for: req)
+                    guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                    for try await line in bytes.lines {
+                        guard line.hasPrefix("data:"),
+                              let data = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces).data(using: .utf8),
+                              let snap = try? JSONDecoder().decode(PlayerSnapshot.self, from: data),
+                              let self else { continue }
+                        guard snap.activeDeviceID == AppConfig.deviceID, self.ownCommands == 0,
+                              snap.rev > (self.serverRev ?? -1) else { continue }
+                        let ids = snap.queue.map(\.id)
+                        let same = snap.queue.indices.contains(snap.currentIdx)
+                            && ids[snap.currentIdx] == self.mirrored.trackID
+                            && (snap.status == "playing") == self.mirrored.playing && ids == self.sentIDs
+                        if same { self.serverRev = snap.rev } else { await self.follow() }
+                    }
+                } catch {}
+                if Task.isCancelled { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
+    }
+
     /// A change made here (Play next, a drag, a removal) goes to the server.
     private func sendQueue() {
         let ids = mineIDs()
         sentIDs = ids
         let args: [String: Any] = ["track_ids": ids, "index": max(index, 0), "position": clock.position, "play": isPlaying]
         Task { [weak self] in
+            self?.ownCommands += 1
+            defer { self?.ownCommands -= 1 }
             if let snap = try? await APIClient.shared.playerCommand("load", args) { self?.serverRev = snap.rev }
         }
     }
@@ -1583,11 +1623,15 @@ extension LocalPlayer {
             let args: [String: Any] = ["track_ids": ids, "index": max(index, 0),
                                        "position": clock.position, "play": now.playing]
             Task { [weak self] in
+                self?.ownCommands += 1
+                defer { self?.ownCommands -= 1 }
                 if let snap = try? await api.playerCommand("load", args) { self?.serverRev = snap.rev }
             }
         } else {
             let cmd = now.playing ? "resume" : "pause"
             Task { [weak self] in
+                self?.ownCommands += 1
+                defer { self?.ownCommands -= 1 }
                 if let snap = try? await api.playerCommand(cmd, ["via": "phone"]) { self?.serverRev = snap.rev }
             }
         }
