@@ -168,6 +168,17 @@ private struct QueueList: View {
         return L("{0} · added by {1}", track.artist, who)
     }
 
+    private struct Keyed { let key: String; let offset: Int; let track: Track }
+
+    private func keyed(_ tracks: [Track]) -> [Keyed] {
+        var seen: [Int: Int] = [:]
+        return tracks.enumerated().map { i, t in
+            let n = seen[t.id, default: 0]
+            seen[t.id] = n + 1
+            return Keyed(key: "\(t.id)#\(n)", offset: i, track: t)
+        }
+    }
+
     var body: some View {
         List {
             Group {
@@ -184,7 +195,11 @@ private struct QueueList: View {
                 if player.upNext.isEmpty {
                     Text(L("Nothing queued")).foregroundStyle(.secondary)
                 }
-                ForEach(Array(player.upNext.enumerated()), id: \.offset) { offset, track in
+                // Each row is known by its track (and which copy of it), not by its
+                // place: keyed by place, a row being dragged didn't move on screen
+                // (only the order changed once it was let go).
+                ForEach(keyed(player.upNext), id: \.key) { row in
+                    let offset = row.offset, track = row.track
                     let queueIndex = player.index + 1 + offset
                     // Not TrackRow: its own swipe actions would clash with "Remove".
                     HStack(spacing: 12) {
