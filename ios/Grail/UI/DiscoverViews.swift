@@ -1915,6 +1915,13 @@ private struct AlbumDownloadHeader: View {
                       askedBy(first, connectivity.user?.username)]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                // Waiting in that person's queue: the whole album is, another
+                // copy is chosen for the album (⋯), not track by track.
+                if let waiting = items.first(where: { $0.waitingOn != nil }), let who = waiting.waitingOn {
+                    Text(waiting.queuePlace.map { L("In {0}'s queue, place {1} · tap for another copy of the album", who, $0) }
+                         ?? L("In {0}'s queue · tap for another copy of the album", who))
+                        .font(.caption2).foregroundStyle(Color.grailPink).lineLimit(2)
+                }
             }
             Spacer()
             Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)).grailChip()
@@ -1941,7 +1948,7 @@ private struct DownloadRow: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let err = item.error, item.status == "failed" {
                     Text(err).font(.caption2).foregroundStyle(.red).lineLimit(2)
-                } else if item.isActive, let who = item.waitingOn {
+                } else if item.isActive, !inAlbum, let who = item.waitingOn {
                     Text(item.queuePlace.map { L("In {0}'s queue, place {1} · swipe for another copy", who, $0) }
                          ?? L("In {0}'s queue · swipe for another copy", who))
                         .font(.caption2).foregroundStyle(Color.grailPink).lineLimit(2)

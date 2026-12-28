@@ -1558,5 +1558,7 @@
  "{0} and more": "{0} та інші",
  "Single": "Сингл",
  "EP": "Міні-альбом",
- "Compilation": "Збірка"
+ "Compilation": "Збірка",
+ "In {0}'s queue, place {1} · tap for another copy of the album": "У черзі в {0}, місце {1} · торкніться, щоб узяти іншу копію альбому",
+ "In {0}'s queue · tap for another copy of the album": "У черзі в {0} · торкніться, щоб узяти іншу копію альбому"
 }

@@ -257,6 +257,14 @@ private fun AlbumDownloadHeader(items: List<DownloadItem>, onClick: () -> Unit) 
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            // Waiting in that person's queue: another copy is for the whole album (⋯).
+            items.firstOrNull { it.waitingOn != null }?.let { w ->
+                Text(
+                    w.queuePlace?.let { tr("In {0}'s queue, place {1} · tap for another copy of the album", w.waitingOn, it) }
+                        ?: tr("In {0}'s queue · tap for another copy of the album", w.waitingOn),
+                    style = MaterialTheme.typography.labelSmall, color = Grail.Pink, maxLines = 2,
+                )
+            }
         }
         GrailChip(Icons.Filled.MoreHoriz, null, onClick)
     }
@@ -286,7 +294,7 @@ private fun DownloadRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (d.status == "failed") d.error?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = Color(0xFFC0392B), maxLines = 2)
-            } else if (d.isActive && d.waitingOn != null) {
+            } else if (d.isActive && !inAlbum && d.waitingOn != null) {
                 Text(
                     d.queuePlace?.let { tr("In {0}'s queue, place {1} · tap for another copy", d.waitingOn, it) }
                         ?: tr("In {0}'s queue · tap for another copy", d.waitingOn),
