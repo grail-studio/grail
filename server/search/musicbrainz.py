@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import threading
 import time
 from dataclasses import dataclass, field
 from functools import partial
@@ -37,6 +38,28 @@ def note_failure(exc: BaseException) -> None:
         _outage_at = time.time()
 
 
+# While MusicBrainz is down, each question to it waited out eight retries
+# (about a minute), and a download sat at 99% for minutes while it was
+# tagged. Now: three tries, and for a few minutes after a failure no
+# question at all; tagging goes on from Deezer and checks again later.
+_QUIET_S = 180
+_probe = threading.local()
+_safe_read = musicbrainzngs.musicbrainz._safe_read
+
+
+def _quick_read(opener, req, body=None, max_retries=8, retry_delay_delta=2.0):
+    if time.time() - _outage_at < _QUIET_S and not getattr(_probe, "on", False):
+        raise musicbrainzngs.NetworkError(cause=ConnectionError("MusicBrainz is down: asked again in a few minutes"))
+    try:
+        return _safe_read(opener, req, body, max_retries=min(max_retries, 3), retry_delay_delta=retry_delay_delta)
+    except (musicbrainzngs.NetworkError, musicbrainzngs.ResponseError) as exc:
+        note_failure(exc)
+        raise
+
+
+musicbrainzngs.musicbrainz._safe_read = _quick_read
+
+
 def failed_since(t: float) -> bool:
     """MusicBrainz failed to answer at some point after `t`."""
     return _outage_at >= t
@@ -44,12 +67,15 @@ def failed_since(t: float) -> bool:
 
 def reachable() -> bool:
     """One cheap question: does MusicBrainz answer right now?"""
+    _probe.on = True                    # this one always asks
     try:
         musicbrainzngs.search_artists(query="nirvana", limit=1)
         return True
     except Exception as exc:
         note_failure(exc)
         return False
+    finally:
+        _probe.on = False
 
 
 # ── Data models ───────────────────────────────────────────────────────────────
