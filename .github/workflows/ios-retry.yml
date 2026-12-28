@@ -23,8 +23,11 @@ jobs:
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # A newer push to main cancels the older build: that one stays down.
-          if [ "$BRANCH" = main ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$SHA" ]; then
+          # A newer push to the branch cancels the older build: that one stays down.
+          if [ "$BRANCH" = main ] || [ "$BRANCH" = dev ]; then
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$BRANCH" --jq .sha)" != "$SHA" ] && skip=1
+          fi
+          if [ -n "${skip:-}" ]; then
             echo "Run $RUN was for an older commit: not retried."
             exit 0
           fi

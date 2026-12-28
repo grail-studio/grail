@@ -15,7 +15,7 @@ name: Android app
 
 on:
   push:
-    branches: [main, android]
+    branches: [main, dev, android]
     paths: ["android/**", ".github/workflows/android.yml"]
     tags: ["v*"]
   pull_request:
