@@ -170,7 +170,7 @@ private struct QueueList: View {
 
     private struct Keyed { let key: String; let offset: Int; let track: Track }
 
-    private func keyed(_ tracks: [Track]) -> [Keyed] {
+    private func keyed(_ tracks: some Collection<Track>) -> [Keyed] {
         var seen: [Int: Int] = [:]
         return tracks.enumerated().map { i, t in
             let n = seen[t.id, default: 0]
