@@ -24,6 +24,7 @@ from search import country_block
 from downloader.youtube import YouTubeDownloader
 from metadata.convert import ensure_playable
 from metadata.postprocess import PostProcessor
+from downloader import live
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,16 @@ def _one_per_song(files: list[dict]) -> list[dict]:
             best[key] = (rank, f)
     keep = {id(f) for _, f in best.values()}
     return [f for f in files if id(f) in keep]
+
+def _private_copy(path: Path) -> Path:
+    import shutil
+    copy = path.with_name(f".tagging-{path.name}")
+    shutil.copy2(path, copy)
+    path.unlink(missing_ok=True)
+    final = path
+    copy.rename(final)          # a new file under the old name; readers keep the old one
+    return final
+
 
 class DownloadManager:
     """
@@ -236,6 +247,7 @@ class DownloadManager:
             username, remote_path = parts[0], parts[1]
             if i > 0:
                 logger.info("Trying fallback candidate %d: %s/%s", i, username, remote_path.rsplit("\\", 1)[-1])
+            live.started(item["id"], remote_path, size or 0, item.get("duration_seconds"))
             result = await self._soulseek.download(
                 username, remote_path, dest_dir,
                 on_progress=progress_cb,
@@ -243,6 +255,7 @@ class DownloadManager:
                 download_id=item["id"],
             )
             if result is not None:
+                live.finished(item["id"])
                 return result, username, self._soulseek.last_speed_kbps
             if self._was_cancelled(item["id"]):
                 return None, "", 0.0
@@ -283,6 +296,11 @@ class DownloadManager:
         # (metadata/convert.py). YouTube is asked for AAC first, so this
         # only happens when a video has no AAC stream, or a peer shares one.
         local_path = await asyncio.to_thread(ensure_playable, local_path)
+        # Someone listens to it as it came: tagging writes into the file and
+        # would shift the bytes under them. Tag a copy; they keep the original
+        # (open, so it stays readable even once it is removed).
+        if live.reading(download_id):
+            local_path = await asyncio.to_thread(_private_copy, local_path)
         library_path, quality = await self._postprocess.tag_and_move(local_path, item)
         # The tags can name an artist the search didn't (a mislabelled
         # Soulseek file): a blocked one is taken out again.
@@ -389,6 +407,7 @@ class DownloadManager:
         try:
             await self._process_in_turn(item, download_id)
         finally:
+            live.ended(download_id)
             self._busy -= 1
             self.processing.discard(download_id)
 

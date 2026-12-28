@@ -8,6 +8,8 @@ from pathlib import Path
 
 import aiohttp
 
+from downloader import live
+
 from config import config
 
 logger = logging.getLogger(__name__)
@@ -283,6 +285,8 @@ class SoulseekDownloader:
                     on_progress(progress)
                 except Exception:
                     pass
+            if download_id is not None and bytes_transferred:
+                live.progress(download_id, bytes_transferred, t.get("size"))
 
             # slskd uses compound states like "Completed, Succeeded" or "Completed, Aborted"
             state_lower = state.lower()
@@ -318,7 +322,8 @@ class SoulseekDownloader:
                 self.reasons[key] = "no answer in their queue" if "queued" in state_lower else "stalled"
                 return False, 0.0
 
-            await asyncio.sleep(2)
+            # Faster while it sends: the speed for listening as it comes.
+            await asyncio.sleep(1 if "inprogress" in state_lower.replace(" ", "") else 2)
 
     @staticmethod
     async def _cancel_transfer(session: aiohttp.ClientSession, username: str, transfer_id: str) -> None:
