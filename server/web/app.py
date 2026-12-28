@@ -1317,8 +1317,18 @@ def api_search_catalog():
     # unchecked artists stay, or a plain English search comes back empty.
     names = [(i.get("name") if kind == "artists" else i.get("artist")) or "" for i in items]
     parts_all = list({p for n in names for p in country_block.split_artists(n)})
+    # Only results in Cyrillic wait for the check: a Latin one not checked yet
+    # shows anyway, so waiting for it only made every search slow. All the
+    # names are queued for the check all the same (known on a later search).
+    cyrillic = list({p for i, n in zip(items, names)
+                     if re.search(r"[а-яёіїєґ]", " ".join(str(i.get(k) or "") for k in ("name", "artist", "title", "album")), re.I)
+                     for p in country_block.split_artists(n)})
     try:
-        blocked, unchecked = _run(country_block.blocked(parts_all, wait=6), timeout=9)
+        blocked, unchecked = _run(country_block.blocked(parts_all, wait=0), timeout=3)
+        if unchecked & set(cyrillic):
+            more, unchecked_cyr = _run(country_block.blocked([p for p in cyrillic if p in unchecked], wait=5), timeout=8)
+            blocked |= more
+            unchecked = (unchecked - set(cyrillic)) | unchecked_cyr
     except Exception:
         # Not even the check answered: Cyrillic results wait for a later
         # search rather than let Russian ones through.
