@@ -1653,6 +1653,15 @@ struct DownloadsView: View {
         }
         return order.compactMap { groups[$0] }
     }
+    /// Cancels the album's downloads and opens its page with the copy picker.
+    fileprivate func anotherAlbumCopy(_ items: [DownloadItem]) {
+        Task {
+            await getter.cancel(items)
+            let first = items[0]
+            openAlbum = CatalogAlbum(name: first.album ?? "", artist: first.artist ?? "", deezerID: nil,
+                                     imageURL: nil, recordType: nil, trackCount: nil, year: nil)
+        }
+    }
     /// The waiting download whose choices are open.
     @State fileprivate var actingActive: DownloadItem?
     /// The album being downloaded whose choices are open.
@@ -1674,6 +1683,17 @@ struct DownloadsView: View {
                                 AlbumDownloadHeader(items: group).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) { Task { await getter.cancel(group) } } label: {
+                                    Label(L("Cancel the album"), systemImage: "xmark")
+                                }
+                            }
+                            .swipeActions(edge: .leading) {
+                                Button { anotherAlbumCopy(group) } label: {
+                                    Label(L("Another copy"), systemImage: "person.2")
+                                }
+                                .tint(Color.grailPink)
+                            }
                         }
                         ForEach(group) { item in
                             Button { actingActive = item } label: {
@@ -1877,14 +1897,7 @@ private struct ActiveChoices: ViewModifier {
             .confirmationDialog(view.actingAlbum?.first?.album ?? "", isPresented: Binding(get: { view.actingAlbum != nil },
                                                                                        set: { if !$0 { view.actingAlbum = nil } }),
                                 titleVisibility: .visible, presenting: view.actingAlbum) { items in
-                Button(L("Choose another copy of the album…")) {
-                    Task {
-                        await view.getter.cancel(items)
-                        let first = items[0]
-                        view.openAlbum = CatalogAlbum(name: first.album ?? "", artist: first.artist ?? "", deezerID: nil,
-                                                 imageURL: nil, recordType: nil, trackCount: nil, year: nil)
-                    }
-                }
+                Button(L("Choose another copy of the album…")) { view.anotherAlbumCopy(items) }
                 Button(L("Cancel the album"), role: .destructive) { Task { await view.getter.cancel(items) } }
             } message: { items in
                 Text(items.first?.person.map { L("{0} tracks wait for {1} to send them.", items.count, $0) }
@@ -1918,8 +1931,8 @@ private struct AlbumDownloadHeader: View {
                 // Waiting in that person's queue: the whole album is, another
                 // copy is chosen for the album (⋯), not track by track.
                 if let waiting = items.first(where: { $0.waitingOn != nil }), let who = waiting.waitingOn {
-                    Text(waiting.queuePlace.map { L("In {0}'s queue, place {1} · tap for another copy of the album", who, $0) }
-                         ?? L("In {0}'s queue · tap for another copy of the album", who))
+                    Text(waiting.queuePlace.map { L("In {0}'s queue, place {1} · swipe for another copy of the album", who, $0) }
+                         ?? L("In {0}'s queue · swipe for another copy of the album", who))
                         .font(.caption2).foregroundStyle(Color.grailPink).lineLimit(2)
                 }
             }
