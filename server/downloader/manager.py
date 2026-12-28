@@ -400,6 +400,8 @@ class DownloadManager:
         # Status already set to DOWNLOADING by _worker_loop before task creation
         if await self._refuse_blocked(download_id, item, item.get("artist") or ""):
             return
+        # The tags are looked up while the file comes, not after it.
+        prefetch = asyncio.create_task(self._postprocess.prefetch(item))
         try:
             local_path, peer_username, peer_speed_kbps, error_reason = await self._dispatch_download(item)
         except Exception as exc:
@@ -423,6 +425,10 @@ class DownloadManager:
             download_id, DownloadStatus.DOWNLOADING,
             progress_pct=90.0, local_path=str(local_path),
         )
+        try:
+            await asyncio.wait_for(asyncio.shield(prefetch), 30)
+        except Exception:
+            pass
 
         await self._post_process(download_id, item, local_path, peer_username, peer_speed_kbps)
 

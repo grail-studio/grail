@@ -299,6 +299,21 @@ class PostProcessor:
         loop = asyncio.get_event_loop()
         return await loop.run_in_executor(None, self._embed_cover_sync, path, data, mime)
 
+    async def prefetch(self, item: dict) -> None:
+        """While the file is still on its way: ask MusicBrainz what tagging
+        will ask once it's here (the recording, the album's release). The
+        answers are kept (mb_cache), so tagging after the download only has
+        the fingerprint and the move left, not a queue of questions."""
+        artist, title = (item.get("artist") or "").strip(), (item.get("title") or "").strip()
+        album = "" if _is_disc_label(item.get("album") or "") else (item.get("album") or "").strip()
+        try:
+            if artist and title:
+                await self.resolve_recording(artist, title)
+            if artist and album:
+                await self._mb.search_releases(artist=artist, title=album, limit=1)
+        except Exception as exc:                     # only a head start: tagging asks again
+            logger.debug("Prefetch for %s - %s: %s", artist, title, exc)
+
     async def resolve_fields(self, item: dict, local_path: Path) -> tuple[dict[str, Any], str, str]:
         """Phase 1: figure out the canonical tag values — the one AcoustID
         lookup happens here. Split out from `apply_fields` so a caller that
