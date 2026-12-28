@@ -531,9 +531,31 @@ struct DownloadItem: Decodable, Identifiable, Equatable {
     /// Waiting in this Soulseek user's upload queue (at this place), not started.
     let waitingOn: String?
     let queuePlace: Int?
+    /// The file's quality and size, as the person shares it.
+    let sampleRate: Int?
+    let bitDepth: Int?
+    let bitrate: Int?
+    let size: Int?
+    /// How the person it comes from is doing (while it is on its way).
+    let peer: Peer?
+
+    struct Peer: Decodable, Equatable {
+        let speed: Int?
+        let freeSlot: Bool?
+        let queueLength: Int?
+        enum CodingKeys: String, CodingKey {
+            case speed
+            case freeSlot = "free_slot"
+            case queueLength = "queue_length"
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, artist, album, status, format, source
+        case id, title, artist, album, status, format, source, peer
+        case sampleRate = "sample_rate_hz"
+        case bitDepth = "bit_depth"
+        case bitrate = "bitrate_kbps"
+        case size = "file_size_bytes"
         case addedBy = "added_by"
         case waitingOn = "waiting_on"
         case queuePlace = "queue_place"
@@ -565,6 +587,22 @@ struct DownloadItem: Decodable, Identifiable, Equatable {
     }
 
     var isActive: Bool { ["queued", "downloading", "processing", "importing", "pending"].contains(status) }
+
+    /// "FLAC 24/96", "MP3 320": the format and how fine it is.
+    var quality: String? {
+        guard let f = format, !f.isEmpty else { return nil }
+        if let d = bitDepth, let r = sampleRate, d > 0, r > 0 {
+            let khz = Double(r) / 1000
+            return "\(f) \(d)/\(khz == khz.rounded() ? String(Int(khz)) : String(format: "%.1f", khz))"
+        }
+        if let b = bitrate, b > 0 { return "\(f) \(b)" }
+        return f
+    }
+}
+
+/// "412 MB", "1.2 MB/s".
+func byteSize(_ n: Int) -> String {
+    ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file)
 }
 
 /// Another of this person's devices (a browser), /api/player/devices.

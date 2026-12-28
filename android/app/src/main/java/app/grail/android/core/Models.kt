@@ -266,7 +266,33 @@ data class DownloadItem(
     /** Waiting in this Soulseek user's upload queue (at this place), not started. */
     @SerialName("waiting_on") val waitingOn: String? = null,
     @SerialName("queue_place") val queuePlace: Int? = null,
+    /** The file's quality and size, as the person shares it. */
+    @SerialName("sample_rate_hz") val sampleRate: Int? = null,
+    @SerialName("bit_depth") val bitDepth: Int? = null,
+    @SerialName("bitrate_kbps") val bitrate: Int? = null,
+    @SerialName("file_size_bytes") val size: Long? = null,
+    /** How the person it comes from is doing (while it is on its way). */
+    val peer: Peer? = null,
 ) {
+    @Serializable
+    data class Peer(
+        val speed: Long? = null,
+        @SerialName("free_slot") val freeSlot: Boolean? = null,
+        @SerialName("queue_length") val queueLength: Int? = null,
+    )
+
+    /** "FLAC 24/96", "MP3 320": the format and how fine it is. */
+    val quality: String? get() {
+        val f = format?.takeIf { it.isNotEmpty() } ?: return null
+        val d = bitDepth; val r = sampleRate
+        if (d != null && r != null && d > 0 && r > 0) {
+            val khz = r / 1000.0
+            return "$f $d/" + (if (khz == Math.rint(khz)) khz.toInt().toString() else String.format(java.util.Locale.US, "%.1f", khz))
+        }
+        bitrate?.takeIf { it > 0 }?.let { return "$f $it" }
+        return f
+    }
+
     /** "for Anna" when someone else in Grail asked for it. */
     fun askedBy(me: String?): String? = addedBy?.takeIf { it.isNotEmpty() && it != me }?.let { tr("for {0}", it) }
     val isActive: Boolean get() = status in setOf("queued", "downloading", "processing", "importing", "pending")

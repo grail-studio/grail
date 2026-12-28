@@ -38,6 +38,13 @@ class SearchAgainByWhatWasAsked(unittest.TestCase):
         row = database.get_download(i)
         self.assertEqual((row["wanted_title"], row["wanted_artist"]), ("Song", "Real"))
 
+    def test_progress_does_not_undo_a_cancel(self):
+        i = database.enqueue_download(source="soulseek", title="02 - Song", artist="A",
+                                      download_url="soulseek://leah/x")
+        database.cancel_download(i)
+        database.update_download_status(i, database.DownloadStatus.DOWNLOADING, progress_pct=40.0)
+        self.assertEqual(database.get_download(i)["status"], "cancelled")
+
 
 if __name__ == "__main__":
     unittest.main()

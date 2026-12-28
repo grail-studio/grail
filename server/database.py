@@ -448,9 +448,12 @@ def update_download_status(
         fields.append("retry_count=retry_count+1")
 
     values.append(download_id)
+    # Progress of a transfer still running never undoes a cancel: the person
+    # chose another copy, the old one must not come back as "downloading".
+    keep = " AND status != 'cancelled'" if status == DownloadStatus.DOWNLOADING else ""
     with get_conn() as conn:
         conn.execute(
-            f"UPDATE download_queue SET {', '.join(fields)} WHERE id=?",
+            f"UPDATE download_queue SET {', '.join(fields)} WHERE id=?{keep}",
             values,
         )
 

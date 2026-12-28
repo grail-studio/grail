@@ -1647,7 +1647,8 @@ struct DownloadsView: View {
     private var activeGroups: [[DownloadItem]] {
         var order: [String] = [], groups: [String: [DownloadItem]] = [:]
         for item in active {
-            let key = item.album.map { "\(item.artist ?? "")\u{1F}\($0)" } ?? "#\(item.id)"
+            // One copy a group: the same album from two people is two.
+            let key = item.album.map { "\(item.artist ?? "")\u{1F}\($0)\u{1F}\(item.person ?? "")" } ?? "#\(item.id)"
             if groups[key] == nil { order.append(key) }
             groups[key, default: []].append(item)
         }
@@ -1928,6 +1929,8 @@ private struct AlbumDownloadHeader: View {
                       askedBy(first, connectivity.user?.username)]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                // What this copy is: its quality, its size, how the person sends.
+                Text(copyLine(items)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 // Waiting in that person's queue: the whole album is, another
                 // copy is chosen for the album (⋯), not track by track.
                 if let waiting = items.first(where: { $0.waitingOn != nil }), let who = waiting.waitingOn {
@@ -1940,6 +1943,25 @@ private struct AlbumDownloadHeader: View {
             Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)).grailChip()
         }
     }
+}
+
+/// "FLAC 24/96 · 412 MB · 1.2 MB/s · free slot": a copy on its way, from
+/// its files and what slskd says of the person.
+func copyLine(_ items: [DownloadItem]) -> String {
+    let qualities = Set(items.compactMap(\.quality))
+    let total = items.compactMap(\.size).reduce(0, +)
+    var parts: [String] = []
+    if qualities.count == 1, let q = qualities.first { parts.append(q) } else if !qualities.isEmpty { parts.append(L("mixed quality")) }
+    if total > 0 { parts.append(byteSize(total)) }
+    if let peer = items.lazy.compactMap(\.peer).first {
+        if let s = peer.speed, s > 0 { parts.append(L("{0}/s", byteSize(s))) }
+        if peer.freeSlot == true {
+            parts.append(L("free slot"))
+        } else if let q = peer.queueLength, q > 0 {
+            parts.append(L("{0} waiting there", q))
+        }
+    }
+    return parts.joined(separator: " · ")
 }
 
 /// One download: title, artist · album · format, its error if it failed,
@@ -1956,7 +1978,9 @@ private struct DownloadRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title ?? "—").font(.grailHand(17)).foregroundStyle(Color.grailText).lineLimit(1)
-                Text((inAlbum ? [item.format] : [item.artist, item.album, item.format, askedBy(item, connectivity.user?.username)]).compactMap { $0 }
+                Text((inAlbum ? [item.quality, item.size.map(byteSize)]
+                      : [item.artist, item.album, item.quality, item.isActive ? item.size.map(byteSize) : nil,
+                         askedBy(item, connectivity.user?.username)]).compactMap { $0 }
                         .joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let err = item.error, item.status == "failed" {

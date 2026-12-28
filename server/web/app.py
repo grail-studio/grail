@@ -1551,6 +1551,36 @@ def api_cancel_download(download_id: int):
     return jsonify({"status": "cancelled"})
 
 
+_peer_cache: dict[str, tuple[float, dict]] = {}
+
+
+def _peer(user: str) -> dict | None:
+    """What slskd knows of a person we download from: upload speed (bytes/s),
+    a free upload slot, how many wait in their queue. Kept two minutes; None
+    when slskd doesn't answer quickly."""
+    import urllib.parse
+    import urllib.request
+    now = _time.time()
+    hit = _peer_cache.get(user)
+    if hit and now - hit[0] < 120:
+        return hit[1]
+    info = None
+    try:
+        req = urllib.request.Request(
+            config.slskd.url + config.slskd.endpoint(f"/users/{urllib.parse.quote(user, safe='')}/info"),
+            headers={"X-API-Key": config.slskd.api_key})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            d = json.loads(resp.read())
+        info = {"speed": d.get("uploadSpeed") or 0, "free_slot": bool(d.get("hasFreeUploadSlot")),
+                "queue_length": d.get("queueLength") or 0, "slots": d.get("uploadSlots") or 0}
+    except Exception:
+        pass
+    _peer_cache[user] = (now, info)
+    if len(_peer_cache) > 200:
+        _peer_cache.clear()
+    return info
+
+
 @app.route("/api/queue")
 def api_queue():
     status = request.args.get("status")
@@ -1565,6 +1595,14 @@ def api_queue():
                 it["waiting_on"] = w["user"]
                 if w.get("place"):
                     it["queue_place"] = w["place"]
+    # Who it comes from, for what is still on its way: how fast they send and
+    # how busy they are (one lookup a person, kept two minutes).
+    for it in items:
+        url = it.get("download_url") or ""
+        if it.get("status") in ("queued", "downloading") and url.startswith("soulseek://"):
+            info = _peer(url[len("soulseek://"):].split("/", 1)[0])
+            if info:
+                it["peer"] = info
     return jsonify(items)
 
 

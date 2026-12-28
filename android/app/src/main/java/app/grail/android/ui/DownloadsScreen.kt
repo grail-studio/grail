@@ -72,7 +72,7 @@ fun DownloadsScreen(
 
     val active = queue.filter { it.isActive }
     val groups = remember(active) {
-        active.groupBy { d -> d.album?.let { "${d.artist.orEmpty()}\u001F$it" } ?: "#${d.id}" }.values.toList()
+        active.groupBy { d -> d.album?.let { "${d.artist.orEmpty()}\u001F$it\u001F${d.person.orEmpty()}" } ?: "#${d.id}" }.values.toList()
     }
     val failed = queue.filter { it.status == "failed" }.reversed()
     val done = queue.filter { !it.isActive && it.status != "failed" }.reversed()
@@ -257,6 +257,9 @@ private fun AlbumDownloadHeader(items: List<DownloadItem>, onClick: () -> Unit) 
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            // What this copy is: its quality, its size, how the person sends.
+            Text(copyLine(items), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Waiting in that person's queue: another copy is for the whole album (⋯).
             items.firstOrNull { it.waitingOn != null }?.let { w ->
                 Text(
@@ -289,7 +292,9 @@ private fun DownloadRow(
             Text(d.title ?: "—", fontFamily = Grail.Hand, fontSize = 17.sp, color = LocalGrail.current.text, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
             val me = GrailApp.graph.connectivity.user.collectAsState().value?.username
-            val line = (if (inAlbum) listOf(d.format) else listOf(d.artist, d.album, d.format, d.askedBy(me))).filterNotNull().joinToString(" · ")
+            val line = (if (inAlbum) listOf(d.quality, d.size?.let(::byteSize))
+                else listOf(d.artist, d.album, d.quality, d.size?.takeIf { d.isActive }?.let(::byteSize), d.askedBy(me)))
+                .filterNotNull().joinToString(" · ")
             if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (d.status == "failed") d.error?.let {
@@ -315,4 +320,27 @@ private fun DownloadRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** "412 MB", "1.2 MB/s". */
+private fun byteSize(n: Long): String = when {
+    n >= 1_000_000_000 -> String.format(java.util.Locale.US, "%.1f GB", n / 1e9)
+    n >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f MB", n / 1e6)
+    n >= 1_000 -> "${n / 1000} KB"
+    else -> "$n B"
+}
+
+/** "FLAC 24/96 · 412 MB · 1.2 MB/s · free slot": a copy on its way. */
+private fun copyLine(items: List<DownloadItem>): String {
+    val qualities = items.mapNotNull { it.quality }.toSet()
+    val total = items.mapNotNull { it.size }.sum()
+    val parts = mutableListOf<String>()
+    if (qualities.size == 1) parts += qualities.first() else if (qualities.isNotEmpty()) parts += tr("mixed quality")
+    if (total > 0) parts += byteSize(total)
+    items.firstNotNullOfOrNull { it.peer }?.let { p ->
+        p.speed?.takeIf { it > 0 }?.let { parts += tr("{0}/s", byteSize(it)) }
+        if (p.freeSlot == true) parts += tr("free slot")
+        else p.queueLength?.takeIf { it > 0 }?.let { parts += tr("{0} waiting there", it) }
+    }
+    return parts.joinToString(" · ")
 }
