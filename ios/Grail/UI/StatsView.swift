@@ -361,7 +361,7 @@ struct StatsTeaser: View {
     @State private var stats: ListeningStats?
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {  // not Group: an empty Group is no view, and its .task never ran
             if let s = stats {
                 Button { router.go(.stats) } label: {
                     StatCard(fill: .grailYellow) {
