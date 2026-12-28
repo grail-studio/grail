@@ -1490,6 +1490,12 @@ extension LocalPlayer {
             }
         } else if !active, hosting {
             hosting = false
+            // The jam lost its player while this phone slept: nobody took the
+            // music, so it is still ours: take it back rather than stop.
+            if answer.free == true, answer.hasJamGuests {
+                if isPlaying { await hostJam() }
+                return
+            }
             if isPlaying {
                 pause(via: "elsewhere")
                 message = L("Playing on another device now")

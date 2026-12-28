@@ -400,6 +400,18 @@ class Presence(PlayerTestCase):
         self.beat("laptop", position_sec=150)
         self.assertLess(self.room.get_state()["position"], 5)
 
+    def test_a_paused_jam_keeps_its_phone(self):
+        # The host's phone sleeps once paused; the guests still see the jam.
+        with mock.patch.object(self.devices.accounts, "jam_state",
+                               lambda uid: {"guests": [{"id": 2, "status": "joined"}]}):
+            self.beat("phone")
+            self.room.command("play", device_id="phone", track=_track(1), position=0)
+            self.age("phone", self.devices._DEVICE_TIMEOUT_SEC + 60)
+            self.beat("laptop")
+            self.assertEqual(self.room.get_state()["active_device_id"], "phone")
+            self.age("phone", self.devices._JAM_HOST_TIMEOUT_SEC + 1)
+            self.assertTrue(self.beat("laptop").get_json()["free"])
+
     def test_timed_out_speaker_is_released(self):
         self.beat("phone")
         self.room.command("play", device_id="phone", track=_track(1), position=0)

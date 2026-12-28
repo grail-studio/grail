@@ -269,7 +269,7 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
 
     /** "This phone is here": answers whether the server has the music on it. */
     /** The heartbeat's answer. rev/changed only for the device playing the music. */
-    data class Beat(val active: Boolean, val rev: Long?, val changed: Boolean, val jamGuests: Boolean)
+    data class Beat(val active: Boolean, val rev: Long?, val changed: Boolean, val jamGuests: Boolean, val free: Boolean = false)
 
     suspend fun heartbeat(position: Double?, rev: Long? = null): Beat {
         val body = kotlinx.serialization.json.buildJsonObject {
@@ -288,6 +288,7 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
             active = flag("active"),
             rev = (o?.get("rev") as? JsonPrimitive)?.content?.toLongOrNull(),
             changed = flag("changed"),
+            free = flag("free"),
             jamGuests = guests.any { ((it as? JsonObject)?.get("status") as? JsonPrimitive)?.content == "joined" },
         )
     }

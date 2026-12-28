@@ -259,6 +259,8 @@ final class APIClient {
             let guests: [Guest]?
         }
         let active: Bool?
+        /// Nobody plays this person's music right now.
+        let free: Bool?
         /// For the device playing the music: the player's version now, and
         /// whether someone else changed it since the version this device sent.
         let rev: Int?

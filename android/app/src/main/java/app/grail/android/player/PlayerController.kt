@@ -169,6 +169,12 @@ class PlayerController(
                 runCatching { api.playerCommand("release", mapOf("position" to JsonPrimitive(_clock.value.position))) }
         } else if (!active && hosting) {
             hosting = false
+            // The jam lost its player while this phone slept: nobody took the
+            // music, so it is still ours: take it back rather than stop.
+            if (answer.free && answer.jamGuests) {
+                if (_state.value.isPlaying) hostJam()
+                return
+            }
             if (_state.value.isPlaying) {
                 withController { it.pause() }
                 _message.value = tr("Playing on another device now")

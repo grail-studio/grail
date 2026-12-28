@@ -35,9 +35,25 @@ def _err(message: str, code: int = 400):
     return jsonify({"error": message}), code
 
 
+# A phone playing a jam goes quiet once it is paused in the background (the
+# app sleeps). It stays the jam's player this long, so the guests still see
+# what was on and their Play reaches it when the app wakes.
+_JAM_HOST_TIMEOUT_SEC = 20 * 60
+
+
+def _hosting_jam(dev: dict) -> bool:
+    uid = dev.get("user_id")
+    if not uid or dev.get("is_cast_client"):
+        return False
+    if _hub.get(user_room(uid)).get_active_device_id() != dev.get("device_id"):
+        return False
+    return any(gst.get("status") == "joined" for gst in accounts.jam_state(uid).get("guests", []))
+
+
 def _cleanup_devices() -> None:
-    cutoff = _time.time() - _DEVICE_TIMEOUT_SEC
-    gone = {k for k, v in _devices.items() if v.get("last_seen", 0) < cutoff}
+    now = _time.time()
+    gone = {k for k, v in _devices.items() if v.get("last_seen", 0) < now - _DEVICE_TIMEOUT_SEC
+            and (v.get("last_seen", 0) < now - _JAM_HOST_TIMEOUT_SEC or not _hosting_jam(v))}
     for k in gone:
         _devices.pop(k, None)
 
@@ -119,7 +135,10 @@ def api_player_heartbeat():
     mine = [d for d in _devices.values() if d.get("user_id") == owner]
     # Whether this device is the one that should be playing: the app takes the
     # music when another device moves it here ("Play on iPhone" on the web).
-    out = {"peer_count": len(mine), "active": dev_id == room.get_active_device_id()}
+    out = {"peer_count": len(mine), "active": dev_id == room.get_active_device_id(),
+           # Nobody plays this person's music: a phone that was playing it
+           # (a jam's) takes it back instead of stopping.
+           "free": room.get_active_device_id() is None}
     if out["active"]:
         known = data.get("rev")
         out["rev"] = room.get_state()["rev"]
