@@ -111,6 +111,25 @@ def _describe(mood: np.ndarray) -> str:
     return " and ".join(words)
 
 
+# How one list of a mood sounds next to its other lists: (score, which way, word).
+_LEANS = [("relaxed", 1, "softer"), ("aggressive", 1, "harder"), ("arousal", 1, "with drive"),
+          ("arousal", -1, "slower"), ("danceable", 1, "to move to"), ("valence", 1, "lighter"),
+          ("valence", -1, "darker")]
+
+
+def _variants(means: list[np.ndarray]) -> list[str]:
+    """A different word for each list, by what sets it apart from the others."""
+    at = {m: i for i, m in enumerate(MOODS)}
+    whole = np.mean(means, 0)
+    pairs = sorted(((float(way * (m[at[name]] - whole[at[name]])), n, word)
+                    for n, m in enumerate(means) for name, way, word in _LEANS), reverse=True)
+    words: dict[int, str] = {}
+    for _lean, n, word in pairs:
+        if n not in words and word not in words.values():
+            words[n] = word
+    return [words.get(n, "more") for n in range(len(means))]
+
+
 def _split(vecs: np.ndarray, k: int, seed: int = 1) -> np.ndarray:
     """Which of k groups each track goes to by sound (k-means on the unit
     vectors, by angle). Seeded: the same library splits the same way."""
@@ -256,7 +275,7 @@ def _moods(items: dict[int, dict]) -> list[dict]:
         k = max(1, min(3, len(pool) // 30))    # about 30 a list: small moods stay whole
         group = _split(vecs[pool], k) if k > 1 else np.zeros(len(pool), int)
         strength = {ids[i]: float(score[i]) for i in pool}
-        made = 0
+        made = []
         for j in sorted(range(k), key=lambda j: -int((group == j).sum())):
             members = [ids[i] for i in pool[group == j]]
             if len(members) < MIN_TRACKS or len({_artist(items[t]) for t in members}) < MIN_ARTISTS:
@@ -264,10 +283,14 @@ def _moods(items: dict[int, dict]) -> list[dict]:
             chain = _chain(members, strength, profiles, items, rng)
             if len(chain) < MIN_TRACKS:
                 continue
-            made += 1
             by = _by(chain, items)
-            out.append({"id": mid if made == 1 else f"{mid}-{made}", "title": title,
-                        "subtitle": f"{by} and more" if by else subtitle,
-                        "items": [_row(items[t]) for t in chain]})
+            made.append(({"id": mid if not made else f"{mid}-{len(made) + 1}", "title": title,
+                          "subtitle": f"{by} and more" if by else subtitle,
+                          "items": [_row(items[t]) for t in chain]},
+                         mood[pool[group == j]].mean(0)))
+        if len(made) > 1:                      # a mood in two lists: each says how it sounds
+            for (lst, _m), word in zip(made, _variants([m for _l, m in made])):
+                lst["variant"] = word
+        out += [lst for lst, _m in made]
     _cache = (key, time.time(), out)
     return out

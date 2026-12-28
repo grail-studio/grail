@@ -2201,7 +2201,10 @@ def api_moods():
     import moods
     try:
         played = _hub.get(f"u:{_uid()}").played_times()
-        return jsonify({"moods": [dict(m, title=i18n.tr_any(m.get("title")), subtitle=i18n.tr_any(m.get("subtitle")))
+        def title(m):
+            t = i18n.tr_any(m.get("title"))
+            return f"{t}, {i18n.tr_any(m['variant'])}" if m.get("variant") else t
+        return jsonify({"moods": [dict(m, title=title(m), subtitle=i18n.tr_any(m.get("subtitle")))
                                   for m in moods.playlists(discover_home._library_items(), played)]})
     except Exception as exc:
         logger.warning("Moods failed: %s", exc)
