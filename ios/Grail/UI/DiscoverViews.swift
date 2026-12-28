@@ -122,7 +122,9 @@ struct DiscoverView: View {
             // Pull to refresh only on the front page: in search the results
             // follow the typing, and the system's spinner stayed stuck there.
             .modifier(RefreshUnless(off: isSearching) { await store.load(refresh: true) })
-            .grailTabHeader(L("Discover"), search: $query, prompt: L("Artists, albums, songs")) { HumButton() }
+            // Hum a song (HumButton) is off until it finds songs well enough:
+            // the tunes are still being written down and the matching tuned.
+            .grailTabHeader(L("Discover"), search: $query, prompt: L("Artists, albums, songs")) { EmptyView() }
             .withMiniPlayer()
         }
     }

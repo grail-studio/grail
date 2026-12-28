@@ -656,7 +656,11 @@ def api_sync():
 def api_hum():
     """Find a library track by its tune: the body is a recording (any format
     ffmpeg reads, up to 30 s) of someone humming, singing or whistling.
-    {id, heard (seconds of tune heard), tracks: [track…, each with "fit" 0..1]}."""
+    {id, heard (seconds of tune heard), tracks: [track…, each with "fit" 0..1]}.
+    Off (HUM_SEARCH=1 turns it on) while the matching is tuned: the tunes are
+    still written down in the background meanwhile."""
+    if __import__("os").environ.get("HUM_SEARCH") != "1":
+        return _err("Hum a song isn't ready yet", 503)
     data = request.get_data(cache=False)
     if not data:
         return _err("No recording")

@@ -48,6 +48,9 @@ services:
       # compose network, can reach it, so it needs no password of its own.
       SLSKD_NO_AUTH: "true"
       SLSKD_DOWNLOADS_DIR: /downloads
+      # Files still coming, where Grail sees them (it makes the folder on
+      # start): a track can be played while it downloads.
+      SLSKD_INCOMPLETE_DIR: /downloads/incomplete
       SLSKD_SHARED_DIR: /shared
       SLSKD_SLSK_LISTEN_PORT: ${SOULSEEK_PORT:-50300}
     ports:

@@ -120,8 +120,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item {
             ScreenTitle(tr("Discover")) {
-                HumChip(actions)
-                Spacer(Modifier.width(6.dp))
+                // Hum a song (HumChip) is off until it finds songs well enough.
                 val busy = queue.count { it.isActive }
                 GrailChip(nav.downloads, active = busy > 0) {
                     Icon(Icons.Filled.Download, tr("Downloads"), Modifier.size(18.dp))

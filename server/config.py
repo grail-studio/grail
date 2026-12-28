@@ -222,6 +222,12 @@ class AppConfig:
     def ensure_dirs(self) -> None:
         for d in (self.data_dir, self.download_dir, self.music_library_dir):
             d.mkdir(parents=True, exist_ok=True)
+        # slskd's files still coming (SLSKD_INCOMPLETE_DIR): it won't start
+        # without the folder.
+        try:
+            (self.download_dir / "incomplete").mkdir(exist_ok=True)
+        except OSError:
+            pass
 
 
 config = AppConfig()
