@@ -197,31 +197,41 @@ struct DiscoverView: View {
             return
         }
         let asked = request, what = kind
-        // An empty answer or a dropped connection gets a second try: the
+        // An empty answer or a dropped connection gets another try: the
         // catalog sometimes has nothing at first and everything a second later.
-        for attempt in 0..<2 {
-            if attempt > 0 { try? await Task.sleep(nanoseconds: 1_200_000_000) }
+        // Artists whose country is still being checked are left out ("checking"):
+        // asked again a few seconds later they come in, the last ask shows
+        // unchecked Latin ones rather than nothing.
+        var checking = false
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(nanoseconds: checking ? 3_000_000_000 : 1_200_000_000) }
             if Task.isCancelled { return }
+            let final = attempt == 2
             do {
                 let empty: Bool
                 switch what {
                 case .tracks:
-                    let page = try await APIClient.shared.catalogTracks(q)
+                    let page = try await APIClient.shared.catalogTracks(q, final: final)
                     guard asked == request else { return }
                     tracks = page.items; empty = page.items.isEmpty; blocked = page.blocked == true
+                    checking = page.checking == true
                 case .albums:
-                    let page = try await APIClient.shared.catalogAlbums(q)
+                    let page = try await APIClient.shared.catalogAlbums(q, final: final)
                     guard asked == request else { return }
                     albums = page.items; empty = page.items.isEmpty; blocked = page.blocked == true
+                    checking = page.checking == true
                 case .artists:
-                    let page = try await APIClient.shared.catalogArtists(q)
+                    let page = try await APIClient.shared.catalogArtists(q, final: final)
                     guard asked == request else { return }
                     artists = page.items; empty = page.items.isEmpty; blocked = page.blocked == true
+                    checking = page.checking == true
                 }
                 // Blocked: asking again won't change that.
                 if blocked { failed = nil; break }
                 failed = nil
-                if !empty { break }
+                if !empty && !checking { break }
+                // Something to show already: say so, the rest come in.
+                if !empty, asked == request { answered = asked }
             } catch is CancellationError {
                 return
             } catch let e as URLError where e.code == .cancelled {

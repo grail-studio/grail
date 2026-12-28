@@ -232,6 +232,8 @@ data class CatalogPage<T>(
     val total: Int? = null,
     /** What was searched for is from a blocked country. */
     val blocked: Boolean = false,
+    /** Some artists' country is still being checked: left out, ask again (final on the last ask). */
+    val checking: Boolean = false,
 )
 
 /** A one-tap download (/api/get): the server searches and takes the best copy. */

@@ -737,6 +737,9 @@ async function _loadSearchKind(entry, kind) {
     const page = d.items || [];
     if (!from) st.blocked = !!d.blocked;
     st.items = st.items.concat(page);
+    // Artists whose country is still being checked are left out: ask for
+    // the first page again in a moment, they come in once known.
+    if (!from && d.checking) setTimeout(() => _recheckSearch(entry, kind, 1), 3000);
     // The server leaves blocked artists out, so a page can be shorter than
     // asked: paging goes by next_offset, not by how many items are shown.
     st.next = d.next_offset ?? (from + page.length);
@@ -749,6 +752,26 @@ async function _loadSearchKind(entry, kind) {
     st.more = false;
   }
   st.loading = false;
+}
+
+async function _recheckSearch(entry, kind, attempt) {
+  const st = entry.kinds[kind];
+  if (_currentEntry() !== entry || st.next > _SEARCH_PAGE) return;   // gone, or paged on meanwhile
+  const final = attempt >= 2;   // the last ask shows unchecked Latin artists rather than nothing
+  let d;
+  try {
+    d = await _fetchJson(`/api/search/catalog?type=${kind}&offset=0&limit=${_SEARCH_PAGE}` +
+                         `&q=${encodeURIComponent(entry.q)}${final ? '&final=1' : ''}`);
+  } catch { return; }
+  if (_currentEntry() !== entry || st.next > _SEARCH_PAGE) return;
+  st.items = d.items || [];
+  st.blocked = !!d.blocked;
+  st.next = d.next_offset ?? st.items.length;
+  st.total = Math.max(d.total || 0, st.next);
+  st.more = st.next > 0 && st.next < st.total;
+  _renderSearchTabs(entry);
+  if (entry.tab === kind) _renderSearchBody(entry);
+  if (d.checking && !final) setTimeout(() => _recheckSearch(entry, kind, attempt + 1), 3000);
 }
 
 function discoverSearchTab(kind) {

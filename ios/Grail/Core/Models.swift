@@ -494,6 +494,9 @@ struct CatalogPage<T: Decodable>: Decodable {
     let total: Int?
     /// What was searched for is from a blocked country.
     let blocked: Bool?
+    /// Some artists' country is still being checked: they are left out, ask
+    /// again in a moment (with final on the last ask).
+    let checking: Bool?
 }
 
 /// A one-tap download (/api/get): the server searches and takes the best result.

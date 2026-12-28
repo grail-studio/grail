@@ -1317,34 +1317,36 @@ def api_search_catalog():
     # unchecked artists stay, or a plain English search comes back empty.
     names = [(i.get("name") if kind == "artists" else i.get("artist")) or "" for i in items]
     parts_all = list({p for n in names for p in country_block.split_artists(n)})
-    # Only results in Cyrillic wait for the check: a Latin one not checked yet
-    # shows anyway, so waiting for it only made every search slow. All the
-    # names are queued for the check all the same (known on a later search).
-    cyrillic = list({p for i, n in zip(items, names)
-                     if re.search(r"[а-яёіїєґ]", " ".join(str(i.get(k) or "") for k in ("name", "artist", "title", "album")), re.I)
-                     for p in country_block.split_artists(n)})
+    # Every artist is checked, Latin names too (Russian ones often are).
+    # Up to 2 s here; whatever is still unchecked then is left out and the
+    # reply says "checking": the app asks again a moment later and gets them
+    # once known. With final=1 (its last ask) unchecked Latin ones show, so
+    # a MusicBrainz that does not answer doesn't empty the search.
+    final = request.args.get("final") == "1"
     try:
-        blocked, unchecked = _run(country_block.blocked(parts_all, wait=0), timeout=3)
-        if unchecked & set(cyrillic):
-            more, unchecked_cyr = _run(country_block.blocked([p for p in cyrillic if p in unchecked], wait=5), timeout=8)
-            blocked |= more
-            unchecked = (unchecked - set(cyrillic)) | unchecked_cyr
+        blocked, unchecked = _run(country_block.blocked(parts_all, wait=2), timeout=5)
     except Exception:
         # Not even the check answered: Cyrillic results wait for a later
         # search rather than let Russian ones through.
         blocked, unchecked = set(), set(parts_all)
 
-    def _hide(item: dict, name: str) -> bool:
+    def _waits(item: dict, name: str) -> bool:
+        """Not checked yet, and not shown until it is."""
         parts = country_block.split_artists(name)
-        if any(p in blocked for p in parts):
-            return True
+        if not any(p in unchecked for p in parts):
+            return False
         text = " ".join(str(item.get(k) or "") for k in ("name", "artist", "title", "album"))
-        return any(p in unchecked for p in parts) and re.search(r"[а-яё]", text, re.I) is not None
+        return not final or re.search(r"[а-яё]", text, re.I) is not None
+
+    def _hide(item: dict, name: str) -> bool:
+        return any(p in blocked for p in country_block.split_artists(name)) or _waits(item, name)
 
     page["items"] = [i for i, n in zip(items, names) if not _hide(i, n)]
+    if not final and any(_waits(i, n) for i, n in zip(items, names)):
+        page["checking"] = True
     # What was asked for is blocked: everything was hidden, or a hidden
     # artist's name is in what was typed. A few hidden among many say nothing.
-    hidden = [n for i, n in zip(items, names) if _hide(i, n)]
+    hidden = [n for i, n in zip(items, names) if any(p in blocked for p in country_block.split_artists(n))]
     def _ws(t: str) -> set[str]:
         return {w for w in re.findall(r"\w+", t.casefold()) if len(w) > 2} - {"the", "and", "feat", "band"}
     typed = _ws(q)

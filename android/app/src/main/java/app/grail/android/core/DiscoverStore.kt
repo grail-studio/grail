@@ -64,10 +64,14 @@ class DiscoverStore(
         _results.value = _results.value.copy(query = query, loading = true, error = null)
         searchJob = scope.launch {
             delay(350)          // typing: wait for a pause
-            run {
-                val tracks = async { runCatching { api.catalogTracks(query) } }
-                val albums = async { runCatching { api.catalogAlbums(query) } }
-                val artists = async { runCatching { api.catalogArtists(query) } }
+            // Artists whose country is still being checked are left out
+            // ("checking"): asked again a few seconds later they come in; the
+            // last ask shows unchecked Latin ones rather than nothing.
+            for (attempt in 0 until 3) {
+                val final = attempt == 2
+                val tracks = async { runCatching { api.catalogTracks(query, final = final) } }
+                val albums = async { runCatching { api.catalogAlbums(query, final = final) } }
+                val artists = async { runCatching { api.catalogArtists(query, final = final) } }
                 val t = tracks.await(); val a = albums.await(); val r = artists.await()
                 val err = listOf(t, a, r).firstNotNullOfOrNull { it.exceptionOrNull() }
                 err?.let(connectivity::noteMissing)
@@ -79,6 +83,8 @@ class DiscoverStore(
                     error = if (t.isFailure && a.isFailure && r.isFailure) err?.message ?: tr("Search failed") else null,
                     blocked = listOf(t, a, r).any { it.getOrNull()?.blocked == true },
                 )
+                if (listOf(t, a, r).none { it.getOrNull()?.checking == true }) break
+                delay(3000)
             }
         }
     }

@@ -357,13 +357,13 @@ final class APIClient {
                       as: [CatalogTrack].self, timeout: 25)
     }
 
-    func catalogTracks(_ q: String, limit: Int = 40) async throws -> CatalogPage<CatalogTrack> {
-        try await get("/api/search/catalog?type=tracks&limit=\(limit)&q=\(query(q))",
+    func catalogTracks(_ q: String, limit: Int = 40, final: Bool = false) async throws -> CatalogPage<CatalogTrack> {
+        try await get("/api/search/catalog?type=tracks&limit=\(limit)&q=\(query(q))\(final ? "&final=1" : "")",
                       as: CatalogPage<CatalogTrack>.self, timeout: 25)
     }
 
-    func catalogAlbums(_ q: String, limit: Int = 40) async throws -> CatalogPage<CatalogAlbum> {
-        try await get("/api/search/catalog?type=albums&limit=\(limit)&q=\(query(q))",
+    func catalogAlbums(_ q: String, limit: Int = 40, final: Bool = false) async throws -> CatalogPage<CatalogAlbum> {
+        try await get("/api/search/catalog?type=albums&limit=\(limit)&q=\(query(q))\(final ? "&final=1" : "")",
                       as: CatalogPage<CatalogAlbum>.self, timeout: 25)
     }
 
@@ -401,8 +401,8 @@ final class APIClient {
         try await get("/api/discover/releases?scope=me", as: ReleasesPage.self, timeout: 120).items
     }
 
-    func catalogArtists(_ q: String, limit: Int = 30) async throws -> CatalogPage<CatalogArtist> {
-        try await get("/api/search/catalog?type=artists&limit=\(limit)&q=\(query(q))",
+    func catalogArtists(_ q: String, limit: Int = 30, final: Bool = false) async throws -> CatalogPage<CatalogArtist> {
+        try await get("/api/search/catalog?type=artists&limit=\(limit)&q=\(query(q))\(final ? "&final=1" : "")",
                       as: CatalogPage<CatalogArtist>.self, timeout: 25)
     }
 
