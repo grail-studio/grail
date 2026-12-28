@@ -39,6 +39,7 @@ import app.grail.android.core.CatalogAlbum
 import app.grail.android.core.CatalogAlbumDetail
 import app.grail.android.core.CatalogArtist
 import app.grail.android.core.CatalogTrack
+import app.grail.android.core.Track
 import app.grail.android.core.formatTime
 import app.grail.android.core.tr
 
@@ -173,6 +174,22 @@ fun CatalogAlbumScreen(album: CatalogAlbum, nav: Nav, padding: PaddingValues) {
             val t = CatalogTrack(title = e.title, artist = e.artist ?: album.artist, album = album.name, duration = e.duration,
                 coverUrl = d?.imageUrl ?: album.imageUrl)
             val have = g.discover.inLibrary(t)
+            if (have != null) {
+                // In the library: its own row (menu, play next, add to queue),
+                // playing with the album's other tracks you have.
+                val playing by g.player.state.collectAsState()
+                var adding by remember { mutableStateOf<Track?>(null) }
+                TrackRow(have, playing.current?.id == have.id, nav.actions({ adding = it })) {
+                    g.previews.stop()
+                    val owned = d?.tracks.orEmpty().mapNotNull { x ->
+                        g.discover.inLibrary(CatalogTrack(title = x.title, artist = x.artist ?: album.artist, album = album.name))
+                    }.distinctBy { it.id }.filter { g.player.canPlay(it) }
+                    val at = owned.indexOfFirst { it.id == have.id }
+                    if (at >= 0) g.player.play(owned, at) else g.player.play(listOf(have))
+                }
+                adding?.let { AddToPlaylistDialog(it) { adding = null } }
+                return@itemsIndexed
+            }
             val previewing by g.previews.playing.collectAsState()
             Row(Modifier.fillMaxWidth().clickable { g.previews.toggle(t) }.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -186,9 +203,7 @@ fun CatalogAlbumScreen(album: CatalogAlbum, nav: Nav, padding: PaddingValues) {
                     }
                 }
                 e.duration?.let { Text(formatTime(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (have != null) androidx.compose.material3.IconButton(onClick = { g.player.play(listOf(have)) }) {
-                    androidx.compose.material3.Icon(Icons.Filled.PlayArrow, tr("Play"))
-                } else GetButton(jobs[t.key]) { g.discover.get(t) }
+                GetButton(jobs[t.key]) { g.discover.get(t) }
             }
         }
         item { Spacer(Modifier.padding(16.dp)) }

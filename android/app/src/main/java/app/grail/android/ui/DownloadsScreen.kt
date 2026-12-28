@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Refresh
@@ -169,7 +170,18 @@ fun DownloadsScreen(
 
             if (done.isNotEmpty()) {
                 item { PageSection(tr("Done")) }
-                items(if (showAllDone) done else done.take(5), key = { "d${it.id}" }) { d -> DownloadRow(d) {} }
+                // A finished download in the library plays on a tap, then the ones after it.
+                val owned = done.mapNotNull { d -> d.takeIf { it.status == "completed" }?.let { g.discover.inLibrary(it.asTrack) }?.let { d.id to it } }
+                items(if (showAllDone) done else done.take(5), key = { "d${it.id}" }) { d ->
+                    val mine = owned.indexOfFirst { it.first == d.id }
+                    DownloadRow(d, playable = mine >= 0) {
+                        if (mine >= 0) {
+                            val tracks = owned.map { it.second }.filter { g.player.canPlay(it) }
+                            val start = tracks.indexOf(owned[mine].second)
+                            if (start >= 0) g.player.play(tracks, startAt = start)
+                        }
+                    }
+                }
                 if (done.size > 5) item {
                     Text(
                         if (showAllDone) tr("Show fewer") else tr("Show all {0}", done.size),
@@ -280,6 +292,8 @@ private fun DownloadRow(
     modifier: Modifier = Modifier,
     looking: Boolean = false,
     inAlbum: Boolean = false,
+    /** Finished and in the library: a tap plays it. */
+    playable: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
@@ -315,7 +329,7 @@ private fun DownloadRow(
             )
             d.isActive -> Text(tr("Waiting"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             d.status == "failed" -> GrailChip(Icons.Filled.Refresh, tr("Retry"), onClick)
-            d.status == "completed" -> Icon(Icons.Filled.CheckCircle, null, tint = Grail.Shell)
+            d.status == "completed" -> Icon(if (playable) Icons.Filled.PlayCircle else Icons.Filled.CheckCircle, null, tint = Grail.Shell)
             else -> Text(d.status.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

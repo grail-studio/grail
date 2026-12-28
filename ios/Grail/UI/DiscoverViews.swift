@@ -1397,13 +1397,22 @@ private struct AlbumEntryRow: View {
             }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if local == nil && connectivity.isOnline {
+            // In the library: the same as a library row, play it next.
+            if let local, player.canPlay(local) {
+                Button { player.playNext(local) } label: {
+                    Label(L("Play next"), systemImage: "text.line.first.and.arrowtriangle.forward")
+                }
+                .tint(.indigo)
+            } else if local == nil && connectivity.isOnline {
                 Button { choosing = true } label: { Label(L("Choose copy"), systemImage: "arrow.down.to.line") }
                     .tint(.accentColor)
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if local == nil && connectivity.isOnline {
+            if let local, player.canPlay(local) {
+                Button { player.enqueue([local]) } label: { Label(L("Add to queue"), systemImage: "text.append") }
+                    .tint(Color.grailShell)
+            } else if local == nil && connectivity.isOnline {
                 Button { preview.toggle(asTrack) } label: {
                     Label(previewing ? L("Stop") : L("Preview"), systemImage: previewing ? "stop.fill" : "play.fill")
                 }
@@ -1411,7 +1420,9 @@ private struct AlbumEntryRow: View {
             }
         }
         .contextMenu {
-            if local == nil && connectivity.isOnline {
+            if let local {
+                TrackMenu(track: local)
+            } else if connectivity.isOnline {
                 Button { getter.get(asTrack) } label: { Label(L("Get best copy"), systemImage: "arrow.down.circle") }
                 Button { choosing = true } label: { Label(L("Choose a copy…"), systemImage: "list.bullet") }
             }
@@ -1643,6 +1654,8 @@ struct AlbumCopyPicker: View {
 /// then what the server is downloading (everyone's, like the web's queue).
 struct DownloadsView: View {
     @EnvironmentObject fileprivate var getter: GetStore
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: LocalPlayer
     @State fileprivate var openTrack: CatalogTrack?
     @State fileprivate var openAlbum: CatalogAlbum?
 
@@ -1664,6 +1677,23 @@ struct DownloadsView: View {
         }
         return order.compactMap { groups[$0] }
     }
+    /// The library's track a finished download became (by what was asked
+    /// for, else by the file's own title and artist).
+    private func inLibrary(_ item: DownloadItem) -> Track? {
+        guard item.status == "completed" || item.status == "done" else { return nil }
+        let t = item.asTrack
+        return libraryMatch(library, title: t.title, artist: t.artist)
+    }
+
+    /// Plays a finished download, then the ones after it in the list.
+    private func playDone(_ item: DownloadItem) {
+        let list = done.compactMap { d in inLibrary(d).map { (d.id, $0) } }
+        guard let at = list.firstIndex(where: { $0.0 == item.id }) else { return }
+        let tracks = list.map(\.1).filter { player.canPlay($0) }
+        guard let start = tracks.firstIndex(where: { $0.id == list[at].1.id }) else { return }
+        player.play(tracks, startAt: start)
+    }
+
     /// Cancels the album's downloads and opens its page with the copy picker.
     fileprivate func anotherAlbumCopy(_ items: [DownloadItem]) {
         Task {
@@ -1822,7 +1852,10 @@ struct DownloadsView: View {
                 if !done.isEmpty {
                     PageSection(title: L("Done")) {
                         ForEach(showAllDone ? done : Array(done.prefix(5))) { item in
-                            DownloadRow(item: item)
+                            Button { playDone(item) } label: {
+                                DownloadRow(item: item, playable: inLibrary(item) != nil).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                                 .swipeActions {
                                     Button(role: .destructive) { Task { await getter.remove(item) } } label: {
                                         Label(L("Remove"), systemImage: "xmark")
@@ -1982,6 +2015,8 @@ private struct DownloadRow: View {
     var looking = false
     /// Under its album's header: artist and album are said there.
     var inAlbum = false
+    /// Finished and in the library: a tap plays it.
+    var playable = false
     @EnvironmentObject private var connectivity: Connectivity
 
     var body: some View {
@@ -2011,7 +2046,7 @@ private struct DownloadRow: View {
             } else if item.status == "failed" {
                 Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .semibold)).grailChip()
             } else if item.status == "completed" {
-                Image(systemName: "checkmark.circle").foregroundStyle(Color.grailShell)
+                Image(systemName: playable ? "play.circle" : "checkmark.circle").foregroundStyle(Color.grailShell)
             } else {
                 Text(item.status.capitalized).font(.caption).foregroundStyle(.secondary)
             }
