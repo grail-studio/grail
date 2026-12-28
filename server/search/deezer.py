@@ -30,6 +30,41 @@ _NOISE_VERSION = re.compile(
 )
 
 
+_DISK_DAYS = 30   # an artist or album not opened for a month is let go
+
+
+def _kept(path: str) -> bool:
+    """Artist and album answers and finding an artist by name: no signed
+    preview links in them that would die."""
+    return path.startswith(("/artist/", "/album/", "/search/artist"))
+
+
+def _disk_get(key: str) -> tuple[dict, float] | None:
+    """(answer, its age in seconds) from the disk cache."""
+    import json
+    from database import mb_cache_get
+    try:
+        raw = mb_cache_get("dz:" + key)
+        if raw:
+            kept = json.loads(raw)
+            return kept["d"], time.time() - kept["t"]
+    except Exception:
+        pass
+    return None
+
+
+def _disk_set(key: str, data: dict) -> None:
+    import json
+    import random
+    from database import mb_cache_prune, mb_cache_set
+    try:
+        mb_cache_set("dz:" + key, json.dumps({"t": time.time(), "d": data}, separators=(",", ":")), days=_DISK_DAYS)
+        if random.random() < 0.01:
+            mb_cache_prune()
+    except Exception as exc:
+        logger.debug("Deezer disk cache: %s", exc)
+
+
 def _norm(s: str | None) -> str:
     return re.sub(r"\W+", " ", (s or "").lower()).strip()
 
@@ -55,6 +90,7 @@ class DeezerClient:
         # A namesake's albums on somebody's page (search/namesakes.py): all
         # found so far, and per artist for the titles that were in question.
         self._foreign: set[int] = set()
+        self._refreshing: set[str] = set()
         self._checked: dict[int, frozenset[int]] = {}
 
     def _get_session(self) -> aiohttp.ClientSession:
@@ -67,6 +103,30 @@ class DeezerClient:
         entry = self._cache.get(key)
         if entry and time.time() < entry[1]:
             return entry[0]
+        # Artist and album pages are kept on disk too: shown at once from
+        # there, and once older than an hour asked again in the background,
+        # so the next visit has what is new (a release, a changed top list).
+        kept = _kept(path)
+        if kept:
+            hit = _disk_get(key)
+            if hit is not None:
+                data, age = hit
+                self._cache[key] = (data, time.time() + max(60, _CACHE_TTL - age))
+                if age > _CACHE_TTL and key not in self._refreshing:
+                    self._refreshing.add(key)
+                    asyncio.ensure_future(self._refresh(key, path, params))
+                return data
+        return await self._fetch(key, path, params)
+
+    async def _refresh(self, key: str, path: str, params: dict | None) -> None:
+        try:
+            await self._fetch(key, path, params)
+        except Exception as exc:
+            logger.info("Deezer refresh of %s: %s", path, exc)
+        finally:
+            self._refreshing.discard(key)
+
+    async def _fetch(self, key: str, path: str, params: dict | None) -> dict:
         for attempt in range(3):
             async with self._get_session().get(f"{_API}{path}", params=params) as resp:
                 resp.raise_for_status()
@@ -86,6 +146,8 @@ class DeezerClient:
         empty = path.startswith("/search") and not data.get("data")
         ttl = 20 if empty else _PREVIEW_TTL if path.startswith("/search/track") else _CACHE_TTL
         self._cache[key] = (data, time.time() + ttl)
+        if _kept(path) and not empty:
+            _disk_set(key, data)
         return data
 
     async def _itunes(self, path: str, params: dict) -> list[dict]:

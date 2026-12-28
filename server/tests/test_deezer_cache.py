@@ -1,53 +1,47 @@
-"""Deezer's signed preview links die after 15 minutes: never hand out older ones."""
 import asyncio
+import os
+import tempfile
+import time
 import unittest
 from unittest import mock
 
-from search import deezer
+os.environ.setdefault("MUSIC_MANAGER_DATA", tempfile.mkdtemp())
+
+import database  # noqa: E402
+
+database.init_db()
+
+from search import deezer  # noqa: E402
 
 
-class _Answer:
-    ok, status = True, 200
-
-    def __init__(self, n):
-        self.n = n
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *a):
-        return False
-
-    def raise_for_status(self):
-        pass
-
-    async def json(self, **kw):
-        return {"data": [{"id": self.n}]}
-
-
-class PreviewLinks(unittest.TestCase):
-    def ask(self, path, later):
-        client, calls, now = deezer.DeezerClient(), [], [1000.0]
-
-        def get(*a, **kw):
-            calls.append(a)
-            return _Answer(len(calls))
-        client._get_session = lambda: mock.Mock(get=get)
-
+class KeptPages(unittest.TestCase):
+    def test_a_kept_page_shows_at_once_and_is_refreshed_when_old(self):
         async def go():
-            await client._get(path, {"q": "x"})
-            now[0] += later
-            await client._get(path, {"q": "x"})
-        with mock.patch.object(deezer.time, "time", lambda: now[0]):
-            asyncio.run(go())
-        return len(calls)
+            c = deezer.DeezerClient()
+            calls = []
 
-    def test_track_answers_are_asked_again_before_the_links_die(self):
-        self.assertEqual(self.ask("/search/track", 300), 1)
-        self.assertEqual(self.ask("/search/track", 14 * 60), 2)
+            async def fetch(key, path, params):
+                calls.append(path)
+                data = {"id": 1, "n": len(calls)}
+                deezer._disk_set(key, data)
+                return data
+            with mock.patch.object(c, "_fetch", side_effect=fetch):
+                first = await c._get("/artist/1")          # nothing kept: asked
+                c._cache.clear()
+                # An hour and more later: the kept one at once, asked again behind.
+                raw = database.mb_cache_get("dz:/artist/1?")
+                with mock.patch.object(deezer.time, "time", return_value=time.time() + 2 * 3600):
+                    second = await c._get("/artist/1")
+                await asyncio.sleep(0.05)
+            return first, second, calls, raw
+        first, second, calls, raw = asyncio.run(go())
+        self.assertIsNotNone(raw)
+        self.assertEqual(second, first)
+        self.assertEqual(calls, ["/artist/1", "/artist/1"])
 
-    def test_the_rest_is_kept_for_longer(self):
-        self.assertEqual(self.ask("/artist/1/albums", 14 * 60), 1)
+    def test_searches_for_tracks_are_not_kept(self):
+        self.assertFalse(deezer._kept("/search/track"))
+        self.assertTrue(deezer._kept("/album/5"))
 
 
 if __name__ == "__main__":

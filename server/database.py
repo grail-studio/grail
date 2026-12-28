@@ -562,6 +562,13 @@ def mb_cache_get(key: str) -> str | None:
     return row["data_json"] if row else None
 
 
+def mb_cache_prune() -> int:
+    """Drops what has run out (kept answers nobody asked for again)."""
+    now = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    with get_conn() as conn:
+        return conn.execute("DELETE FROM mb_cache WHERE expires_at<=?", (now,)).rowcount
+
+
 def mb_cache_set(key: str, data_json: str, days: int = 7) -> None:
     from datetime import timedelta
     expires = (datetime.utcnow() + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
