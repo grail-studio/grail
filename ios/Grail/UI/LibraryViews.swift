@@ -101,6 +101,7 @@ struct TracksView: View {
                 Group {
                     GrailSegmented(selection: $filter)
                     .listRowSeparator(.hidden)
+                    if filter == .all, query.isEmpty, !selecting { ComingSection() }
                     if rows.count != library.tracks.count {
                         LibraryCount(shown: rows.count, total: library.tracks.count, noun: "track")
                     }

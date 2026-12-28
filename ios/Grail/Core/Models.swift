@@ -65,6 +65,24 @@ struct Track: Codable, Identifiable, Hashable {
         return Float(max(0.05, min(f, 1)))
     }
 
+    /// A track still downloading, to play as it comes: its id is the
+    /// download's, negative (library ids are positive).
+    init(coming d: DownloadItem) {
+        id = -d.id
+        title = d.title ?? d.wantedTitle ?? ""
+        artist = d.artist ?? d.wantedArtist ?? ""
+        albumArtist = ""
+        album = d.album ?? ""
+        year = nil; trackNumber = nil; disc = nil
+        duration = d.duration ?? 0
+        format = (d.format ?? "").uppercased()
+        path = ""
+        coverPath = nil
+        added = nil
+    }
+    /// Still downloading (see init(coming:)).
+    var isComing: Bool { id < 0 }
+
     var displayTitle: String { title.isEmpty ? (path as NSString).lastPathComponent : title }
     var displayAlbumArtist: String { albumArtist.isEmpty ? artist : albumArtist }
     var albumKey: String { "\(displayAlbumArtist.lowercased())\u{1F}\(album.lowercased())" }
@@ -541,6 +559,15 @@ struct DownloadItem: Decodable, Identifiable, Equatable {
     let size: Int?
     /// How the person it comes from is doing (while it is on its way).
     let peer: Peer?
+    /// The track's length, as the search found it.
+    let duration: Double?
+    /// Listening while it comes: ready now, or in about `wait` seconds.
+    let listen: Listen?
+
+    struct Listen: Decodable, Equatable {
+        let ready: Bool
+        let wait: Int?
+    }
 
     struct Peer: Decodable, Equatable {
         let speed: Int?
@@ -554,7 +581,8 @@ struct DownloadItem: Decodable, Identifiable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, artist, album, status, format, source, peer
+        case id, title, artist, album, status, format, source, peer, listen
+        case duration = "duration_seconds"
         case sampleRate = "sample_rate_hz"
         case bitDepth = "bit_depth"
         case bitrate = "bitrate_kbps"

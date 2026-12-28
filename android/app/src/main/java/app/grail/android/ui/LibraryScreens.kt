@@ -212,6 +212,8 @@ fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> U
             .let { l -> trackSorts.getOrNull(sort)?.second?.invoke(l) ?: l }
     }
     val actions = nav.actions(onAddToPlaylist)
+    val downloadsNow by g.discover.queue.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { g.discover.refreshQueue(); g.discover.watchQueue() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item { ScreenTitle(tr("Tracks")) { onSettings() } }
         item { SearchField(q, { q = it }, tr("Search your library")) }
@@ -222,6 +224,7 @@ fun TracksScreen(nav: Nav, padding: PaddingValues, onAddToPlaylist: (Track) -> U
                 Text(tr("{0} tracks", list.size), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
             }
         }
+        if (q.isEmpty() && !likedOnly) comingRows(downloadsNow)
         if (list.isNotEmpty()) item { PlayButtons(list, save = false) }
         if (loaded && snap.tracks.isEmpty()) item { Empty(tr("No music yet"), tr("Find some in Discover, or add your own files in Settings → Add music.")) }
         itemsIndexed(list, key = { i, t -> "$i-${t.id}" }) { i, t ->

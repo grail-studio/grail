@@ -1059,7 +1059,7 @@ final class LocalPlayer: ObservableObject {
     }
 
     private func recordListen() {
-        guard let track = current else { return }
+        guard let track = current, !track.isComing else { return }
         let length = max(track.duration, clock.duration)
         let threshold = min(30, length * 0.5)
         if listened >= threshold, listened > 0 {
@@ -1099,7 +1099,7 @@ final class LocalPlayer: ObservableObject {
         func add(_ i: Int) {
             guard queue.indices.contains(i) else { return }
             let t = queue[i]
-            guard t.isPlayableOnDevice, !downloads.isSaved(t.id), !picks.contains(where: { $0.id == t.id }) else { return }
+            guard t.isPlayableOnDevice, !t.isComing, !downloads.isSaved(t.id), !picks.contains(where: { $0.id == t.id }) else { return }
             picks.append(t)
         }
         add(index)
@@ -1580,6 +1580,7 @@ extension LocalPlayer {
 
     /// A change made here (Play next, a drag, a removal) goes to the server.
     private func sendQueue() {
+        guard !queue.contains(where: \.isComing) else { return }
         let ids = mineIDs()
         sentIDs = ids
         let args: [String: Any] = ["track_ids": ids, "index": max(index, 0), "position": clock.position, "play": isPlaying]
@@ -1617,7 +1618,8 @@ extension LocalPlayer {
     /// While the music is here: a new track, a pause or a play goes to the
     /// server too.
     fileprivate func mirrorToServer() {
-        guard hosting, remote == nil, connectivity.isOnline else { return }
+        // A track still downloading isn't in the library: the server can't name it.
+        guard hosting, remote == nil, connectivity.isOnline, !queue.contains(where: \.isComing) else { return }
         let now = Mirror(trackID: current?.id, playing: isPlaying)
         guard now != mirrored else { return }
         let before = mirrored

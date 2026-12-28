@@ -275,7 +275,20 @@ data class DownloadItem(
     @SerialName("file_size_bytes") val size: Long? = null,
     /** How the person it comes from is doing (while it is on its way). */
     val peer: Peer? = null,
+    /** The track's length, as the search found it. */
+    @SerialName("duration_seconds") val duration: Double? = null,
+    /** Listening while it comes: ready now, or in about [Listen.wait] seconds. */
+    val listen: Listen? = null,
 ) {
+    @Serializable
+    data class Listen(val ready: Boolean = false, val wait: Int? = null)
+
+    /** The track to play while it still downloads: the download's id, negative. */
+    fun comingTrack(): Track = Track(
+        id = -id, title = title ?: wantedTitle.orEmpty(), artist = artist ?: wantedArtist.orEmpty(),
+        album = album.orEmpty(), duration = duration ?: 0.0, format = format.orEmpty().uppercase(),
+    )
+
     @Serializable
     data class Peer(
         val speed: Long? = null,

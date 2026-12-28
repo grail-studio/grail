@@ -551,7 +551,10 @@ final class APIClient {
 
     // MARK: Files
 
-    func streamURL(_ id: Int) throws -> URL { try url("/api/stream/\(id)") }
+    func streamURL(_ id: Int) throws -> URL {
+        // A track still downloading (Track.isComing) streams as it comes.
+        try url(id < 0 ? "/api/queue/\(-id)/listen" : "/api/stream/\(id)")
+    }
 
     func coverURL(_ track: Track) -> URL? {
         try? url(track.coverPath ?? "/api/cover/\(track.id)")

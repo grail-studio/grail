@@ -252,6 +252,7 @@ class PlayerController(
     /** A change made here (Play next, a drag, a removal) goes to the server. */
     private fun sendQueue() {
         val st = _state.value
+        if (st.queue.any { it.id < 0 }) return        // a track still downloading: the server can't name it
         val ids = st.queue.map { it.id }
         sentIds = ids
         scope.launch {
@@ -315,7 +316,7 @@ class PlayerController(
 
     /** While the music is here: a new track, a pause or a play goes to the server too. */
     private fun mirrorToServer(st: State) {
-        if (!hosting || remote != null || !connectivity.isOnline) return
+        if (!hosting || remote != null || !connectivity.isOnline || st.queue.any { it.id < 0 }) return
         val now = st.current?.id to st.isPlaying
         val before = mirrored
         if (now == before) return

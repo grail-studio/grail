@@ -1623,5 +1623,13 @@
  "{0} h this month": "{0} год цього місяця",
  "Most of all: {0}": "Найбільше: {0}",
  "Hum a song isn't ready yet": "«Наспівати пісню» ще не готове",
- "Not downloading now": "Зараз не качається"
+ "Not downloading now": "Зараз не качається",
+ "Downloading now": "Качається зараз",
+ "Play one as soon as it says so: the rest comes before the music gets there": "Вмикай, щойно з'явиться кнопка: решта докачається раніше, ніж до неї дійде музика",
+ "Listening while it downloads plays on this phone only": "Слухати під час закачки можна лише на цьому телефоні",
+ "Ready to play": "Можна слухати",
+ "Playable in about {0} min": "Можна слухати приблизно за {0} хв",
+ "Playable in about {0} s": "Можна слухати приблизно за {0} с",
+ "Measuring the speed…": "Міряю швидкість…",
+ "Waiting for the peer": "Чекаю на піра"
 }

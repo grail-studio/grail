@@ -86,7 +86,8 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
         return "$prefix/$rel"
     }
 
-    fun streamUrl(id: Int): String = url("/api/stream/$id").toString()
+    /** A negative id is a track still downloading: it streams as it comes. */
+    fun streamUrl(id: Int): String = url(if (id < 0) "/api/queue/${-id}/listen" else "/api/stream/$id").toString()
     fun coverUrl(t: Track): String? = runCatching { url(t.coverPath ?: "/api/cover/${t.id}").toString() }.getOrNull()
 
     // ── Plumbing ────────────────────────────────────────────────────────────

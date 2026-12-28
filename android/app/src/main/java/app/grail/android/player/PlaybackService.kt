@@ -209,7 +209,7 @@ class PlaybackService : MediaSessionService() {
             val i = if (player.shuffleModeEnabled) null else start + k
             i?.takeIf { it < player.mediaItemCount }?.let { player.getMediaItemAt(it) }
         }.mapNotNull { it.mediaId.toIntOrNull() }
-            .filter { !graph.saves.isSaved(it) && !storage.isComplete(storage.streamCache, it) }
+            .filter { it > 0 && !graph.saves.isSaved(it) && !storage.isComplete(storage.streamCache, it) }
         if (wanted.isEmpty()) return
         prefetch = scope.launch(Dispatchers.IO) {
             delay(3000)           // let the current track get its start first
@@ -249,7 +249,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun recordListen() {
-        val id = listenedId ?: return
+        val id = listenedId?.takeIf { it > 0 } ?: return       // still downloading: not in the library yet
         val secs = listenedSec
         listenedSec = 0.0
         val dur = (graph.library.track(id)?.duration ?: 0.0).let { if (it > 0) it else player.duration / 1000.0 }
