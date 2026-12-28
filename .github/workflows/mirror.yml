@@ -42,10 +42,28 @@ jobs:
           repo="${GITHUB_REPOSITORY,,}"
           url="https://${CODEBERG_USER}:${CODEBERG_TOKEN}@codeberg.org/${repo}.git"
           git fetch --tags --force origin '+refs/heads/*:refs/remotes/origin/*'
-          for b in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin | grep -v '^HEAD$'); do
-            git push --force "$url" "refs/remotes/origin/$b:refs/heads/$b"
+          # Codeberg is often slow or down for a while (504). Try a few times;
+          # if it stays down, only warn: every push copies all branches and
+          # tags, so the next one catches up.
+          up=0
+          for wait in 0 30 90 180; do
+            sleep "$wait"
+            if git ls-remote --heads "$url" >/dev/null 2>&1; then up=1; break; fi
+            echo "Codeberg does not answer, again in a while"
           done
-          git push --force "$url" --tags
+          if [ "$up" = 0 ]; then
+            echo "::warning::Codeberg is down: not copied now, the next push copies it"
+            exit 0
+          fi
+          refs=()
+          for b in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin | grep -v '^HEAD$'); do
+            refs+=("refs/remotes/origin/$b:refs/heads/$b")
+          done
+          for wait in 0 30 90; do
+            sleep "$wait"
+            git push --force "$url" "${refs[@]}" && git push --force "$url" --tags && exit 0
+          done
+          echo "::warning::Codeberg refused the push: the next push copies it"
 
   release:
     # After an app build for a tag: copy that release, files and all. Runs
@@ -78,6 +96,15 @@ jobs:
                    files/apps.json
           fi
 
+          up=0
+          for wait in 0 30 90 180; do
+            sleep "$wait"
+            if curl -sf -m 30 "${auth[@]}" "$api" >/dev/null; then up=1; break; fi
+          done
+          if [ "$up" = 0 ]; then
+            echo "::warning::Codeberg is down: release $TAG not copied now, a later run copies what is missing"
+            exit 0
+          fi
           id=$(curl -sf "${auth[@]}" "$api/releases/tags/$TAG" | jq -r '.id // empty' || true)
           if [ -z "$id" ]; then
             body=$(jq -c --arg t "$TAG" '{tag_name: $t, name: (.name // $t), body: (.body // "")}' rel.json)
