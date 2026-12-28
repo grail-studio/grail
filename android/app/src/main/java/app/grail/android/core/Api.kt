@@ -332,6 +332,39 @@ class Api(private val settings: Settings, val cookies: PersistentCookieJar) {
         return answer.jsonObject["accepted"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
     }
 
+    // ── Hum a song ──────────────────────────────────────────────────────────
+
+    class HumAnswer(val id: String, val tracks: List<Int>)
+
+    /** A recording of someone humming: the library tracks with that tune, best first. */
+    suspend fun hum(recording: ByteArray): HumAnswer = withContext(Dispatchers.IO) {
+        val req = Request.Builder()
+            .url(url("/api/hum"))
+            .header("Accept", "application/json")
+            .header("X-Grail-Lang", I18n.lang)
+            .post(recording.toRequestBody("audio/mp4".toMediaType()))
+            .build()
+        val call = http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build().newCall(req)
+        val text = call.await().use { resp ->
+            val t = resp.body?.string().orEmpty()
+            when {
+                resp.code == 401 -> throw ApiException.NotSignedIn
+                !resp.isSuccessful -> throw ApiException.Http(resp.code, errorMessage(t) ?: tr("Server error {0}", resp.code))
+            }
+            t
+        }
+        val o = GrailJson.parseToJsonElement(text).jsonObject
+        HumAnswer(
+            o["id"]?.jsonPrimitive?.content.orEmpty(),
+            o["tracks"]?.jsonArray?.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.content?.toIntOrNull() } ?: emptyList(),
+        )
+    }
+
+    /** The track taken from a hum's answer: the server learns from it. */
+    suspend fun humPicked(queryId: String, trackId: Int) {
+        json("/api/hum/$queryId/picked", "POST", buildJsonObject { put("track_id", trackId) })
+    }
+
     // ── Discover & Get ──────────────────────────────────────────────────────
 
     suspend fun moods(): List<MoodPlaylist> = get("/api/moods", MoodsAnswer.serializer(), 20).moods

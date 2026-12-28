@@ -518,6 +518,35 @@ final class APIClient {
         return try JSONDecoder().decode(Answer.self, from: data).accepted
     }
 
+    // MARK: Hum a song
+
+    struct HumAnswer: Decodable {
+        struct Found: Decodable { let id: Int; let fit: Double? }
+        let id: String
+        let heard: Double
+        let tracks: [Found]
+    }
+
+    /// A recording of someone humming: the library tracks with that tune.
+    func hum(_ recording: Data) async throws -> HumAnswer {
+        var req = URLRequest(url: try url("/api/hum"), timeoutInterval: 60)
+        req.httpMethod = "POST"
+        req.setValue("audio/mp4", forHTTPHeaderField: "Content-Type")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(I18n.shared.lang, forHTTPHeaderField: "X-Grail-Lang")
+        req.httpBody = recording
+        let (data, response) = try await session.data(for: req)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if code == 401 { throw APIError.notSignedIn }
+        guard (200..<300).contains(code) else { throw APIError.http(code, String(data: data, encoding: .utf8)) }
+        return try JSONDecoder().decode(HumAnswer.self, from: data)
+    }
+
+    /// The track taken from a hum's answer: the server learns from it.
+    func humPicked(_ queryID: String, trackID: Int) async throws {
+        try await request("/api/hum/\(queryID)/picked", method: "POST", json: ["track_id": trackID])
+    }
+
     // MARK: Files
 
     func streamURL(_ id: Int) throws -> URL { try url("/api/stream/\(id)") }

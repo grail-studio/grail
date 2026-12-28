@@ -54,6 +54,7 @@ targets:
         # Settings → Grail → Language too.
         CFBundleLocalizations: [en, uk]
         NSLocalNetworkUsageDescription: Grail connects to your music server on your home network.
+        NSMicrophoneUsageDescription: Grail listens while you hum a song, to find it among your tracks.
         # Neat handwriting for labels and lists (Pangolin, Latin + Cyrillic). SIL OFL, see Grail/Fonts.
         UIAppFonts:
           - Pangolin-Regular.ttf

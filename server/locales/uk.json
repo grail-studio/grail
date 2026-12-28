@@ -1574,5 +1574,15 @@
  "Couldn't hear the recording": "Не вдалося розчути запис",
  "No recording": "Немає запису",
  "The recording is too long": "Запис задовгий",
- "track_id must be a number": "track_id має бути числом"
+ "track_id must be a number": "track_id має бути числом",
+ "Hum a song": "Наспівати пісню",
+ "Hum, sing or whistle a bit of the tune. Grail looks for it among your tracks.": "Наспівай, проспівай або просвисти шматочок мелодії. Grail пошукає її серед твоїх треків.",
+ "Tap and hum": "Натисни й наспівуй",
+ "Listening… tap to stop": "Слухаю… натисни, щоб зупинити",
+ "Looking for the tune…": "Шукаю мелодію…",
+ "Is it one of these?": "Це щось із цього?",
+ "Couldn't find that tune. Try a part with singing, a bit longer.": "Не вдалося знайти цю мелодію. Спробуй місце, де співають, і трохи довше.",
+ "Grail may not use the microphone. Allow it in Settings → Grail.": "Grail не має доступу до мікрофона. Дозволь його в Параметрах → Grail.",
+ "Couldn't start recording": "Не вдалося почати запис",
+ "Grail may not use the microphone. Allow it in the phone's settings.": "Grail не має доступу до мікрофона. Дозволь його в налаштуваннях телефона."
 }
