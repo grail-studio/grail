@@ -626,10 +626,27 @@ def api_sync():
                                "VALUES (?,?,?,?,?)", (pid, uid, tid, at, secs))
             accepted.append(pid)
             if cur.rowcount:
-                fresh.append((tid, at))
-    for tid, at in fresh:
+                fresh.append((tid, at, secs, p))
+    import listens
+    for tid, at, secs, p in fresh:
         room.note_played(tid, at)
+        # The statistics: newer apps also say how long the track is, where
+        # it was played from and whether it was a skip (seconds tell it too).
+        try:
+            src = p.get("source") if isinstance(p.get("source"), str) else None
+            listens.record(uid, tid, at, secs, track_seconds=p.get("track_seconds"),
+                           source=src[:20] if src else None, device="phone",
+                           offline=bool(p.get("offline")), listen_id=str(p["id"])[:64])
+        except Exception:
+            logger.warning("Listen not kept", exc_info=True)
     return jsonify({"accepted": accepted, "new": len(fresh)})
+
+
+@app.route("/api/stats")
+def api_stats():
+    """What the signed-in person listened to most: ?period=week|month|year|all."""
+    import listens
+    return jsonify(listens.stats(_uid(), request.args.get("period", "month")))
 
 
 @app.route("/api/health")

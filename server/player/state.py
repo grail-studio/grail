@@ -82,6 +82,9 @@ class PlayerState:
         # ("library", "liked:<uid>", "mine:<uid>") — see _maybe_radio_fill.
         self._radio_cycles: dict[str, float] = {}
         self._last_marked_id = None
+        # The track sounding now, for the statistics (listens.py): how far it
+        # got, when it began, from where it came.
+        self._heard: dict | None = None
         # Protocol v2 (docs/player-protocol.md). `rev` grows with every change
         # and keeps growing across restarts (it starts from the wall clock in
         # ms), so a client can drop a snapshot older than one it already has.
@@ -179,6 +182,8 @@ class PlayerState:
         duration = (current or {}).get("duration") or 0
         if duration and pos > duration:
             pos = duration
+        if current and self._heard and self._heard["id"] == current.get("id"):
+            self._heard["max"] = max(self._heard["max"], pos)
         return {
             "queue": self._queue,
             "current_idx": self._current_idx,
@@ -759,10 +764,42 @@ class PlayerState:
         if cid is None or cid == self._last_marked_id:
             return
         self._last_marked_id = cid
+        self._keep_listen()
+        self._heard = {"id": cid, "max": 0.0, "at": _time.time(), "len": cur.get("duration") or None,
+                       "src": cur.get("_qsrc"), "device": self._active_device_id}
         self._played[str(cid)] = _time.time()
         if len(self._played) > _PLAYED_KEEP:
             for k, _ in sorted(self._played.items(), key=lambda kv: kv[1])[:len(self._played) - _PLAYED_KEEP]:
                 del self._played[k]
+
+    def _keep_listen(self) -> None:
+        """The track that sounded before: into the statistics, unless a phone
+        played it (the phone's own journal sends that one)."""
+        h, self._heard = self._heard, None
+        if not h or not self.room.startswith("u:"):
+            return
+        # Only what a browser or a speaker played: with no device playing the
+        # room is a phone's mirror, and phones send their own.
+        try:
+            from player import devices
+            dev = devices._devices.get(h["device"] or "")
+        except Exception:
+            dev = None
+        if not dev or (dev.get("info") or {}).get("kind") in ("phone", "tablet"):
+            return
+        device = "speaker" if dev.get("is_cast_client") else "web"
+        if h["max"] < 3:
+            return          # gone by before it began
+        user = int(self.room[2:]) if self.room[2:].isdigit() else None
+        src = {"radio": "radio", "user": "queued"}.get(h["src"] or "", "picked")
+
+        def write():
+            try:
+                import listens
+                listens.record(user, h["id"], h["at"], h["max"], track_seconds=h["len"], source=src, device=device)
+            except Exception:
+                logger.warning("Listen not kept", exc_info=True)
+        threading.Thread(target=write, daemon=True).start()
 
     @staticmethod
     def _artist_key(track: dict) -> str:
