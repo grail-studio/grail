@@ -313,6 +313,7 @@ private struct DiscoverHome: View {
                         MoodShelf(moods: moods)
                     }
                 }
+                StatsTeaser()
                 ForEach(feed.sections.filter { !$0.isEmpty }) { section in
                     PageSection(title: section.title, subtitle: section.subtitle) {
                         sectionBody(section)

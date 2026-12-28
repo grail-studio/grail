@@ -176,7 +176,44 @@ def refresh_facts(force: bool = False) -> int:
 _PERIODS = {"week": 7, "month": 30, "year": 365, "all": None}
 
 
-def stats(user_id: int, period: str = "month", limit: int = 10) -> dict:
+def _clock(heard: list, tz_minutes: int) -> list[int]:
+    """Plays in each hour of the day, the person's own time: 24 numbers."""
+    out = [0] * 24
+    for r in heard:
+        out[int((r["at"] + tz_minutes * 60) % 86400 // 3600)] += 1
+    return out
+
+
+def _timeline(heard: list, period: str, tz_minutes: int) -> list[dict]:
+    """[{at: "2026-12-28" | "2026-12" | "2026", minutes}]: listening by day
+    (a week, a month), by month (a year) or by year (all), oldest first,
+    the empty ones too."""
+    import datetime as dt
+    tz = dt.timezone(dt.timedelta(minutes=tz_minutes))
+    today = dt.datetime.now(tz).date()
+    if period in ("week", "month") or period not in _PERIODS:
+        days = _PERIODS.get(period) or 30
+        keys = [(today - dt.timedelta(days=d)).isoformat() for d in range(days - 1, -1, -1)]
+        key = lambda d: d.isoformat()                                   # noqa: E731
+    elif period == "year":
+        keys, y, m = [], today.year, today.month
+        for _ in range(12):
+            keys.insert(0, f"{y:04d}-{m:02d}")
+            y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+        key = lambda d: f"{d.year:04d}-{d.month:02d}"                   # noqa: E731
+    else:
+        first = min((dt.datetime.fromtimestamp(r["at"], tz).year for r in heard), default=today.year)
+        keys = [str(y) for y in range(first, today.year + 1)]
+        key = lambda d: str(d.year)                                     # noqa: E731
+    sums = dict.fromkeys(keys, 0.0)
+    for r in heard:
+        k = key(dt.datetime.fromtimestamp(r["at"], tz).date())
+        if k in sums:
+            sums[k] += (r["s"] or 0) / 60
+    return [{"at": k, "minutes": round(v)} for k, v in sums.items()]
+
+
+def stats(user_id: int, period: str = "month", limit: int = 10, tz_minutes: int = 0) -> dict:
     """{period, hours, plays, skips, tracks, artists, genres, styles, decades,
     countries}: what this person listened to most in the period (plays that
     counted, skips aside)."""
@@ -197,8 +234,10 @@ def stats(user_id: int, period: str = "month", limit: int = 10) -> dict:
             f"SELECT l.source AS source, COUNT(*) AS n {base} AND l.source IS NOT NULL GROUP BY 1", args)}
 
         def top(expr: str, key: str) -> list[dict]:
+            # track_id: one of theirs, for a picture (its cover).
             return conn.execute(
-                f"SELECT {expr} AS {key}, COUNT(*) AS plays, SUM(l.seconds) AS seconds {base} AND l.skipped = 0 "
+                f"SELECT {expr} AS {key}, COUNT(*) AS plays, SUM(l.seconds) AS seconds, MAX(l.track_id) AS track_id "
+                f"{base} AND l.skipped = 0 "
                 f"AND {expr} IS NOT NULL AND {expr} != '' GROUP BY 1 ORDER BY plays DESC, seconds DESC LIMIT ?",
                 (*args, limit)).fetchall()
 
@@ -220,7 +259,10 @@ def stats(user_id: int, period: str = "month", limit: int = 10) -> dict:
         tracks = conn.execute(
             f"SELECT l.track_id AS id, f.title AS title, f.artist AS artist, COUNT(*) AS plays {base} "
             f"AND l.skipped = 0 GROUP BY l.track_id ORDER BY plays DESC LIMIT ?", (*args, limit)).fetchall()
+        heard = conn.execute(f"SELECT l.played_at AS at, l.seconds AS s {base} AND l.skipped = 0", args).fetchall()
         return {
+            "clock": _clock(heard, tz_minutes),
+            "timeline": _timeline(heard, period, tz_minutes),
             "period": period if period in _PERIODS else "month",
             "plays": (total["n"] or 0) - (total["s"] or 0),
             "skips": total["s"] or 0,

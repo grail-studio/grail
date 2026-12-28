@@ -69,6 +69,11 @@ class Listens(unittest.TestCase):
         self.assertEqual(s["genres"][0]["genre"], "Hip Hop")
         self.assertEqual(s["decades"][0]["decade"], 1990)
         self.assertEqual(s["countries"][0]["country"], "US")
+        self.assertEqual(s["artists"][0]["track_id"], 50)
+        self.assertEqual(sum(s["clock"]), 3)
+        self.assertEqual(len(s["timeline"]), 7)
+        self.assertEqual(s["timeline"][-1]["minutes"], 6)          # 3 × 2 minutes, today
+        self.assertEqual(len(listens.stats(7, "year")["timeline"]), 12)
 
 
 if __name__ == "__main__":

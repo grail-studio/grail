@@ -687,9 +687,11 @@ def api_hum_picked(qid):
 
 @app.route("/api/stats")
 def api_stats():
-    """What the signed-in person listened to most: ?period=week|month|year|all."""
+    """What the signed-in person listened to most: ?period=week|month|year|all,
+    &tz=minutes east of UTC (their clock, for the hours and the days)."""
     import listens
-    return jsonify(listens.stats(_uid(), request.args.get("period", "month")))
+    tz = max(-900, min(900, request.args.get("tz", 0, type=int)))
+    return jsonify(listens.stats(_uid(), request.args.get("period", "month"), tz_minutes=tz))
 
 
 @app.route("/api/health")

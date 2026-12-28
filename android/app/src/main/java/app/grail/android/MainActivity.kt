@@ -60,6 +60,7 @@ import app.grail.android.core.Updates
 import app.grail.android.ui.AddToPlaylistDialog
 import app.grail.android.ui.AdminScreen
 import app.grail.android.ui.AlbumScreen
+import app.grail.android.ui.StatsScreen
 import app.grail.android.ui.AlbumsScreen
 import app.grail.android.ui.ArtistScreen
 import app.grail.android.ui.ArtistsScreen
@@ -205,6 +206,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         catalogArtist = { if (it.isNotBlank()) nav.navigate("catalog-artist/${Uri.encode(it)}") },
         catalogAlbum = { GrailApp.graph.discover.shownAlbum = it; nav.navigate("catalog-album") },
         similar = { nav.navigate("similar/$it") },
+        stats = { nav.navigate("stats") },
     )
     val settingsButton: @Composable () -> Unit = {
         GrailChip(Icons.Filled.Settings, tr("Settings"), { nav.navigate("settings") })
@@ -258,6 +260,7 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
             composable("similar/{id}", listOf(navArgument("id") { type = NavType.IntType })) { e ->
                 SimilarScreen(e.arguments?.getInt("id") ?: 0, navs, pad) { addTo = it }
             }
+            composable("stats") { StatsScreen(navs, pad) }
             composable("catalog-album") {
                 GrailApp.graph.discover.shownAlbum?.let { CatalogAlbumScreen(it, navs, pad) }
             }

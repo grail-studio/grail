@@ -194,6 +194,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                     }
                 }
             }
+            item { StatsTeaser(nav.stats) }
             if (releases.isNotEmpty()) {
                 item { PageSection(tr("New releases"), tr("From artists in your library")) }
                 item { AlbumShelf(releases, nav) }
