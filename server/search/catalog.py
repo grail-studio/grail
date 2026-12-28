@@ -17,6 +17,7 @@ from search.theaudiodb import TheAudioDBClient
 
 logger = logging.getLogger(__name__)
 
+_FULL_TOP = 30   # a top list this short is filled up from the releases
 _CACHE_TTL = 3600
 _PREVIEW_TRACKS = 6
 _PREVIEW_ALBUMS = 6
@@ -49,10 +50,13 @@ class Catalog:
             self.deezer.artist_albums(artist["id"]),
             self.deezer.related_artists(artist["id"], 16),
         )
-        if not tracks and albums:
-            # Deezer keeps no top chart for small artists; their releases'
-            # tracklists are the next best list of what they have.
-            tracks = await self._tracks_from_albums(artist["name"], albums[:10])
+        if len(tracks) < _FULL_TOP and albums:
+            # Deezer keeps no top chart for small artists, or one of a few
+            # songs (4 for an artist with 16 releases): their releases'
+            # tracklists follow the top ones, so "all tracks" is all of them.
+            more = await self._tracks_from_albums(artist["name"], albums[:15])
+            have = {_norm(t["title"]) for t in tracks}
+            tracks = tracks + [t for t in more if _norm(t["title"]) not in have]
         result = {"artist": artist, "tracks": tracks, "albums": albums, "related": related}
         self._cache[key] = (result, time.time() + _CACHE_TTL)
         return result
