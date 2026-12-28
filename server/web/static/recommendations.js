@@ -321,7 +321,7 @@ function _renderHomeMoods() {
     <div class="disc-sec-head"><div><h3>${tr('Moods')}</h3>
       <div class="disc-sec-sub">${tr('From your library, by how it sounds')}</div></div></div>
     <div class="mood-cards">${_homeMoods.map(m => `
-      <button class="mood-card${m.id === _homeMood ? ' active' : ''}" style="--mood:${_MOOD_COLORS[m.id] || 'var(--pink)'}"
+      <button class="mood-card${m.id === _homeMood ? ' active' : ''}" style="--mood:${_MOOD_COLORS[m.id.split('-')[0]] || 'var(--pink)'}"
               onclick="discoverPickMood('${m.id}')">
         <span class="mood-card-title">${escHtmlR(m.title)}</span>
         <span class="mood-card-sub">${escHtmlR(m.subtitle)} · ${m.items.length}</span>

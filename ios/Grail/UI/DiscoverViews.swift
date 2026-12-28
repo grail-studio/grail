@@ -354,7 +354,9 @@ private struct DiscoverHome: View {
 // MARK: Moods
 
 /// A mood's colour, as on the web.
-private func moodColor(_ id: String) -> Color {
+private func moodColor(_ full: String) -> Color {
+    // "calm-2": another list of the same mood, the same colour.
+    let id = full.split(separator: "-").first.map(String.init) ?? full
     switch id {
     case "calm": return Color(red: 0.50, green: 0.72, blue: 0.79)
     case "happy": return .grailYellow
@@ -374,7 +376,7 @@ private struct MoodShelf: View {
             HStack(spacing: 12) {
                 ForEach(moods) { mood in
                     NavigationLink(value: Route.mood(mood)) {
-                        let ink = mood.id == "dark" ? Color.grailWindow : Color.grailInk
+                        let ink = mood.id.hasPrefix("dark") ? Color.grailWindow : Color.grailInk
                         VStack(alignment: .leading, spacing: 4) {
                             Text(mood.title).font(.grailHand(22))
                             Text("\(mood.subtitle) · \(mood.items.count)").font(.caption).lineLimit(2)

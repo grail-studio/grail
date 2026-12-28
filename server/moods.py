@@ -2,21 +2,29 @@
 
 Every track heard by sound.py has mood scores (aggressive, happy, sad,
 relaxed, party, danceable, valence = how bright, arousal = how charged), as
-standard scores against this library: what tells tracks apart is where each
-stands among the rest. A mood here is a weighted sum of those; the tracks that
-score highest, at most three by one artist, make its playlist. A mood with too
-few clear tracks is left out.
+standard scores against this library, and a sound vector. A mood here is a
+weighted sum of the scores, and a track must clearly lean the mood's way on
+what defines it (calm: not charged, not angry). The mood scores alone mix
+worlds (ambient next to a rock ballad), so the tracks of a mood are split by
+how they sound into a few lists, each one kind of music, and a list plays as
+a chain: every next track the closest to the one before. A track is in one
+mood only, the one it is most clearly. Interludes, skits and spoken pieces
+are not songs and stay out.
+
+All of it is plain arithmetic on what sound.py stored: no model runs here.
 """
 from __future__ import annotations
 
+import json
 import random
+import re
 import time
 
 import numpy as np
 
 from sound import MOODS
 
-# (id, title, subtitle, weights by MOODS name)
+# (id, title, subtitle, weights by MOODS name), in the order they are shown.
 _MOODS = [
     ("calm", "Calm", "Slow, soft, nothing sharp",
      {"relaxed": 1.0, "arousal": -1.0, "aggressive": -0.7, "party": -0.3}),
@@ -31,16 +39,65 @@ _MOODS = [
     ("dark", "Dark", "Heavy and angry",
      {"aggressive": 1.0, "valence": -0.6, "happy": -0.4}),
 ]
-SIZE = 40          # tracks in a mood's playlist
-MIN_TRACKS = 8     # fewer clear ones: no such playlist
-PER_ARTIST = 3
-_MIN_SCORE = 0.8   # in standard scores: clearly this mood, not just average
+# What a track must clearly be to count: (score, which way, at least this far).
+_GATES = {
+    "calm": [("arousal", -1, 0.3), ("aggressive", -1, 0.0)],
+    "energy": [("arousal", 1, 0.5)],
+    "party": [("party", 1, 0.3), ("danceable", 1, 0.0)],
+    "dark": [("aggressive", 1, 0.5), ("valence", -1, 0.0)],
+    "sad": [("valence", -1, 0.3), ("happy", -1, 0.0)],
+    "happy": [("valence", 1, 0.3), ("sad", -1, 0.0)],
+}
+SIZE = 30          # tracks in a list
+MIN_TRACKS = 10    # fewer: no such list
+MIN_ARTISTS = 4
+PER_ARTIST = 2
+POOL = 120         # a mood's strongest tracks, split into lists
+_MIN_SCORE = 0.5   # in standard scores: clearly this mood, not just average
+_NOT_SONG = re.compile(r"\b(interlude|intro|outro|skit|isolated vocals|acapella|a cappella|"
+                       r"commentary|game size|tv size)\b", re.I)
+_SPOKEN = {"Monolog", "Spoken Word", "Interview", "Poetry", "Audiobook", "Comedy", "Dialogue"}
 
 _cache: tuple[tuple, float, list[dict]] | None = None
 
 
 def _row(it: dict) -> dict:
     return {"id": it["id"], "title": it["title"], "artist": it["artist"], "album": it.get("album") or ""}
+
+
+_FEAT = re.compile(r"\s+(?:&|and|x|×|feat\.?|featuring|ft\.?|with|vs\.?)\s+|\s*[,;/]\s*", re.I)
+
+
+def _lead(it: dict) -> str:
+    """The first named artist: "Fred again.. & Brian Eno" is Fred again.."""
+    name = it.get("albumartist") or it.get("artist") or ""
+    return _FEAT.split(name, 1)[0].strip() or name
+
+
+def _artist(it: dict) -> str:
+    return _lead(it).casefold()
+
+
+def _spoken() -> set[int]:
+    """Tracks the model hears as speech first (a monologue, an interview)."""
+    from database import get_conn
+    out = set()
+    try:
+        with get_conn() as conn:
+            for r in conn.execute("SELECT beets_id, styles FROM track_sound WHERE styles IS NOT NULL"):
+                first = (json.loads(r["styles"] or "[]") or [""])[0]
+                if first.split("---")[-1] in _SPOKEN:
+                    out.add(r["beets_id"])
+    except Exception:
+        pass
+    return out
+
+
+def is_song(it: dict, spoken: set[int] = frozenset()) -> bool:
+    """Not an interlude, a skit, an isolated vocal or speech."""
+    if 0 < (it.get("length") or 0) < 75:
+        return False
+    return not _NOT_SONG.search(it.get("title") or "") and it["id"] not in spoken
 
 
 def _describe(mood: np.ndarray) -> str:
@@ -52,6 +109,56 @@ def _describe(mood: np.ndarray) -> str:
     if not words and lean[-1][0] < -0.3:
         words = ["calm" if lean[-1][1] == "arousal" else "dark" if lean[-1][1] == "valence" else "quiet"]
     return " and ".join(words)
+
+
+def _split(vecs: np.ndarray, k: int, seed: int = 1) -> np.ndarray:
+    """Which of k groups each track goes to by sound (k-means on the unit
+    vectors, by angle). Seeded: the same library splits the same way."""
+    rng = np.random.default_rng(seed)
+    centres = vecs[rng.choice(len(vecs), k, replace=False)].copy()
+    group = np.zeros(len(vecs), int)
+    for _ in range(20):
+        group = np.argmax(vecs @ centres.T, 1)
+        for j in range(k):
+            if (group == j).any():
+                c = vecs[group == j].mean(0)
+                centres[j] = c / max(float(np.linalg.norm(c)), 1e-6)
+    return group
+
+
+def _chain(ids: list[int], score: dict[int, float], profiles: dict, items: dict[int, dict],
+           rng: random.Random) -> list[int]:
+    """The list as it plays: from one of its strongest tracks, each next the
+    closest in sound and mood to the one before, never the same artist twice
+    in a row and at most PER_ARTIST times."""
+    from sound import mood_gap
+    left = set(ids)
+    first = max(ids, key=lambda t: score[t] + rng.random() * 0.3)   # a new start each day
+    out, per = [first], {_artist(items[first]): 1}
+    left.discard(first)
+    while left and len(out) < SIZE:
+        vec, mood = profiles[out[-1]]
+        last = _artist(items[out[-1]])
+        cands = [t for t in left if _artist(items[t]) != last and per.get(_artist(items[t]), 0) < PER_ARTIST]
+        if not cands:
+            break
+        nxt = max(cands, key=lambda t: float(profiles[t][0] @ vec) - 0.3 * mood_gap(mood, profiles[t][1])
+                  + 0.4 * score[t] + rng.random() * 0.1)
+        out.append(nxt)
+        left.discard(nxt)
+        per[_artist(items[nxt])] = per.get(_artist(items[nxt]), 0) + 1
+    return out
+
+
+def _by(ids: list[int], items: dict[int, dict]) -> str:
+    """"Moderat, Bicep, The Blaze": the artists a list has most of."""
+    count: dict[str, list] = {}
+    for t in ids:
+        name = _lead(items[t])
+        c = count.setdefault(name.casefold(), [0, name])
+        c[0] += 1
+    names = [n for _, n in sorted(count.values(), key=lambda c: -c[0]) if n][:3]
+    return ", ".join(names)
 
 
 def yours(items: dict[int, dict], played: dict[str, float]) -> dict | None:
@@ -71,21 +178,22 @@ def yours(items: dict[int, dict], played: dict[str, float]) -> dict | None:
     vec = np.mean([v for v, _ in heard], 0)
     vec /= max(float(np.linalg.norm(vec)), 1e-6)
     skip = {tid for _, tid in recent} | {int(k) for k, t in played.items() if k.isdigit() and now - t < 3 * 86400}
+    spoken = _spoken()
     scored = []
     for tid, (v, m) in profiles.items():
-        if tid in skip or tid not in items:
+        if tid in skip or tid not in items or not is_song(items[tid], spoken):
             continue
         scored.append((float(v @ vec) - 0.6 * mood_gap(mood, m), tid))
     scored.sort(reverse=True)
     picked, per_artist = [], {}
     for _, tid in scored:
         it = items[tid]
-        a = (it.get("albumartist") or it.get("artist") or "").casefold()
+        a = _artist(it)
         if per_artist.get(a, 0) >= PER_ARTIST:
             continue
         per_artist[a] = per_artist.get(a, 0) + 1
         picked.append(_row(it))
-        if len(picked) >= SIZE // 2:
+        if len(picked) >= SIZE:
             break
     if len(picked) < MIN_TRACKS:
         return None
@@ -112,29 +220,54 @@ def _moods(items: dict[int, dict]) -> list[dict]:
     key = (sound.stamp(), len(items))
     if _cache and _cache[0] == key and time.time() - _cache[1] < 86400:
         return _cache[2]
-    ids = [tid for tid in profiles if tid in items]
+    spoken = _spoken()
+    ids, seen = [], set()
+    for tid in profiles:                       # one copy of a song
+        if tid in items and is_song(items[tid], spoken):
+            song = (_artist(items[tid]), re.sub(r"\W+", "", (items[tid].get("title") or "").casefold()))
+            if song not in seen:
+                seen.add(song)
+                ids.append(tid)
     if not ids:
         return []
     mood = np.stack([profiles[tid][1] for tid in ids])
-    rng = random.Random(int(time.time() // 86400))       # a new order each day
-    out = []
-    for mid, title, subtitle, weights in _MOODS:
+    vecs = np.stack([profiles[tid][0] for tid in ids])
+    at = {m: i for i, m in enumerate(MOODS)}
+    # Each track goes to the one mood it is most clearly: the moods share
+    # their scores (sad and calm, party and energy), lists that share tracks
+    # are the same list twice.
+    scores = np.full((len(_MOODS), len(ids)), -np.inf, np.float32)
+    for n, (mid, _t, _s, weights) in enumerate(_MOODS):
         w = np.array([weights.get(m, 0.0) for m in MOODS], np.float32)
-        score = mood @ w / np.abs(w).sum()
-        order = np.argsort(-score)
-        picked, per_artist = [], {}
-        for i in order:
-            if score[i] < _MIN_SCORE / 2 or len(picked) >= SIZE:
-                break
-            it = items[ids[i]]
-            a = (it.get("albumartist") or it.get("artist") or "").casefold()
-            if per_artist.get(a, 0) >= PER_ARTIST:
-                continue
-            per_artist[a] = per_artist.get(a, 0) + 1
-            picked.append(_row(it))
-        if len(picked) < MIN_TRACKS:
+        sc = mood @ w / np.abs(w).sum()
+        ok = sc >= _MIN_SCORE
+        for name, way, least in _GATES[mid]:
+            ok &= way * mood[:, at[name]] >= least
+        scores[n, ok] = sc[ok]
+    best = np.argmax(scores, 0)
+    rng = random.Random(int(time.time() // 86400))       # a new start each day
+    out = []
+    for n, (mid, title, subtitle, _w) in enumerate(_MOODS):
+        score = scores[n]
+        pool = np.where((best == n) & np.isfinite(score))[0]
+        pool = pool[np.argsort(-score[pool])][:POOL]
+        if len(pool) < MIN_TRACKS:
             continue
-        rng.shuffle(picked)
-        out.append({"id": mid, "title": title, "subtitle": subtitle, "items": picked})
+        k = max(1, min(3, len(pool) // 30))    # about 30 a list: small moods stay whole
+        group = _split(vecs[pool], k) if k > 1 else np.zeros(len(pool), int)
+        strength = {ids[i]: float(score[i]) for i in pool}
+        made = 0
+        for j in sorted(range(k), key=lambda j: -int((group == j).sum())):
+            members = [ids[i] for i in pool[group == j]]
+            if len(members) < MIN_TRACKS or len({_artist(items[t]) for t in members}) < MIN_ARTISTS:
+                continue
+            chain = _chain(members, strength, profiles, items, rng)
+            if len(chain) < MIN_TRACKS:
+                continue
+            made += 1
+            by = _by(chain, items)
+            out.append({"id": mid if made == 1 else f"{mid}-{made}", "title": title,
+                        "subtitle": f"{by} and more" if by else subtitle,
+                        "items": [_row(items[t]) for t in chain]})
     _cache = (key, time.time(), out)
     return out

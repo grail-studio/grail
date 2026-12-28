@@ -63,7 +63,7 @@ import app.grail.android.core.GetJob
 import app.grail.android.core.tr
 
 /** A mood's colour, as on the web. */
-private fun moodColor(id: String): Color = when (id) {
+private fun moodColor(id: String): Color = when (id.substringBefore('-')) {
     "calm" -> Color(0xFF7FB8C9)
     "happy" -> Grail.Yellow
     "sad" -> Color(0xFF9AA9C4)
@@ -153,7 +153,7 @@ fun DiscoverScreen(nav: Nav, padding: PaddingValues, onSettings: @Composable () 
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(moods, key = { "mood${it.id}" }) { m ->
-                            val ink = if (m.id == "dark") Grail.Window else Grail.Ink
+                            val ink = if (m.id.startsWith("dark")) Grail.Window else Grail.Ink
                             Column(
                                 Modifier.width(150.dp).height(92.dp)
                                     .background(moodColor(m.id), RoundedCornerShape(12.dp))

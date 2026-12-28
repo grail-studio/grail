@@ -73,7 +73,7 @@ def _library_items() -> dict[int, dict]:
     conn.row_factory = sqlite3.Row
     try:
         rows = conn.execute(
-            "SELECT id, title, artist, albumartist, album, added FROM items").fetchall()
+            "SELECT id, title, artist, albumartist, album, added, length FROM items").fetchall()
     finally:
         conn.close()
     out = {}
@@ -85,6 +85,7 @@ def _library_items() -> dict[int, dict]:
             "albumartist": r["albumartist"] or r["artist"] or "",
             "album": r["album"] or "",
             "added": r["added"] or 0,
+            "length": r["length"] or 0,
         }
     return out
 
