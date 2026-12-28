@@ -58,7 +58,7 @@ jobs:
             org=$(gh api "orgs/${GITHUB_REPOSITORY_OWNER}/actions/runners" --jq "$q" 2>/dev/null) || org=0
             case "$here" in ''|*[!0-9]*) here=0;; esac
             case "$org" in ''|*[!0-9]*) org=0;; esac
-            # What GitHub says, so a Mac that is not picked shows why.
+            # What GitHub sees, so a Mac that is not picked shows why.
             for u in "repos/$GITHUB_REPOSITORY/actions/runners" "orgs/${GITHUB_REPOSITORY_OWNER}/actions/runners"; do
               echo "$u:"; gh api "$u" --jq '.runners[] | "\(.name) \(.status) busy=\(.busy) \([.labels[].name] | join(","))"' 2>&1 | grep -v '^{' | sed 's/^/  /' | head -5
             done
