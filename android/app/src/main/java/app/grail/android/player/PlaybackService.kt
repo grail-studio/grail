@@ -253,12 +253,15 @@ class PlaybackService : MediaSessionService() {
         val secs = listenedSec
         listenedSec = 0.0
         val dur = (graph.library.track(id)?.duration ?: 0.0).let { if (it > 0) it else player.duration / 1000.0 }
-        val threshold = minOf(30.0, maxOf(dur, 1.0) * 0.5)
-        if (secs < threshold) return
+        // A skip too (a few seconds at least), for the statistics.
+        if (secs < 3) return
+        val source = graph.player.howCame(id)
+        graph.player.heard(id)
+        val finished = dur > 0 && secs >= dur - minOf(15.0, dur * 0.1)
         val journal = graph.journal
         val online = graph.connectivity.isOnline
         graph.scope.launch {
-            journal.record(id, secs)
+            journal.record(id, secs, dur, finished, source, !online)
             if (online) journal.sync()
         }
     }

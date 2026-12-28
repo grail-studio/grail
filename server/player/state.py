@@ -85,6 +85,9 @@ class PlayerState:
         # The track sounding now, for the statistics (listens.py): how far it
         # got, when it began, from where it came.
         self._heard: dict | None = None
+        # The track someone started by hand (play, a tap in the queue): its
+        # play is "picked"; what follows it by itself is "auto".
+        self._picked_id = None
         # Protocol v2 (docs/player-protocol.md). `rev` grows with every change
         # and keeps growing across restarts (it starts from the wall clock in
         # ms), so a client can drop a snapshot older than one it already has.
@@ -408,6 +411,7 @@ class PlayerState:
                 if idx is None:
                     return
                 self._current_idx = idx
+                self._picked_id = self._queue[idx].get("id")
                 self._position = 0.0
                 self._position_ts = _time.time()
                 self._status = "playing"
@@ -534,6 +538,7 @@ class PlayerState:
         self._queue = [{**t, "_qsrc": "context"} for t in songs]
         self._shuffle_order = None
         self._current_idx = next((i for i, t in enumerate(songs) if t.get("id") == want), 0)
+        self._picked_id = self._queue[self._current_idx].get("id")
         if queued:
             here = self._queue[self._current_idx].get("id")
             queued = [t for t in queued if t.get("id") != here]
@@ -573,6 +578,7 @@ class PlayerState:
             self._queue.append(tagged)
             self._current_idx = len(self._queue) - 1
 
+        self._picked_id = track_id
         self._status = "playing"
         self._position = position
         self._position_ts = _time.time()
@@ -765,8 +771,11 @@ class PlayerState:
             return
         self._last_marked_id = cid
         self._keep_listen()
+        how = "picked" if cid == self._picked_id else \
+            {"radio": "radio", "user": "queued"}.get(cur.get("_qsrc") or "", "auto")
+        self._picked_id = None if how == "picked" else self._picked_id
         self._heard = {"id": cid, "max": 0.0, "at": _time.time(), "len": cur.get("duration") or None,
-                       "src": cur.get("_qsrc"), "device": self._active_device_id}
+                       "src": how, "device": self._active_device_id}
         self._played[str(cid)] = _time.time()
         if len(self._played) > _PLAYED_KEEP:
             for k, _ in sorted(self._played.items(), key=lambda kv: kv[1])[:len(self._played) - _PLAYED_KEEP]:
@@ -791,7 +800,7 @@ class PlayerState:
         if h["max"] < 3:
             return          # gone by before it began
         user = int(self.room[2:]) if self.room[2:].isdigit() else None
-        src = {"radio": "radio", "user": "queued"}.get(h["src"] or "", "picked")
+        src = h["src"]
 
         def write():
             try:

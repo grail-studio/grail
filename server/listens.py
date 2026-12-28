@@ -3,9 +3,11 @@
 Two tables in music_manager.db:
 
   listens      one row a play: who, which track, when, how long it sounded,
-               how long the track is, skipped or not, from where (radio,
-               queued by hand, picked), on what (phone, web, speaker),
-               offline or not. Phones send theirs (/api/sync, PlayJournal);
+               how long the track is, skipped or not, heard to the end or
+               not, how it came to play (source: "picked" — started by hand,
+               "queued" — put in the queue by hand, "auto" — the album or
+               playlist went on to it, "radio"), on what (phone, web,
+               speaker), offline or not. Phones send theirs (/api/sync, PlayJournal);
                the server writes the ones of browsers and speakers itself.
 
   track_facts  one row a library track, plain and flat so a model can read
@@ -39,6 +41,7 @@ CREATE TABLE IF NOT EXISTS listens (
     seconds REAL NOT NULL,
     track_seconds REAL,
     skipped INTEGER NOT NULL DEFAULT 0,
+    finished INTEGER NOT NULL DEFAULT 0,
     source TEXT,
     device TEXT,
     offline INTEGER NOT NULL DEFAULT 0
@@ -67,6 +70,8 @@ def _ensure(conn) -> None:
     if _ready:
         return
     conn.executescript(_SCHEMA)
+    if "finished" not in {r["name"] for r in conn.execute("PRAGMA table_info(listens)")}:
+        conn.execute("ALTER TABLE listens ADD COLUMN finished INTEGER NOT NULL DEFAULT 0")
     # The phones' plays from before (synced_plays), once.
     try:
         conn.execute("""INSERT OR IGNORE INTO listens (id, user_id, track_id, played_at, seconds, device)
@@ -83,9 +88,19 @@ def heard(seconds: float, track_seconds: float | None) -> bool:
     return bool(track_seconds) and seconds >= track_seconds / 2
 
 
+SOURCES = ("picked", "queued", "auto", "radio")
+
+
+def finished(seconds: float, track_seconds: float | None) -> bool:
+    """Heard to the end: all but the last 10 % (and a fade of 15 s at most)."""
+    if not track_seconds:
+        return False
+    return seconds >= track_seconds - min(15.0, track_seconds * 0.1)
+
+
 def record(user_id: int | None, track_id: int, played_at: float, seconds: float, *,
            track_seconds: float | None = None, source: str | None = None, device: str | None = None,
-           offline: bool = False, listen_id: str | None = None) -> bool:
+           offline: bool = False, listen_id: str | None = None, ended: bool | None = None) -> bool:
     """One play. False when this id was recorded already (a phone sending
     again what it sent before)."""
     from database import get_conn
@@ -93,9 +108,11 @@ def record(user_id: int | None, track_id: int, played_at: float, seconds: float,
         _ensure(conn)
         cur = conn.execute(
             """INSERT OR IGNORE INTO listens (id, user_id, track_id, played_at, seconds, track_seconds,
-               skipped, source, device, offline) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+               skipped, finished, source, device, offline) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
             (listen_id or uuid.uuid4().hex, user_id, int(track_id), float(played_at), round(float(seconds), 1),
-             track_seconds, 0 if heard(seconds, track_seconds) else 1, source, device, int(offline)))
+             track_seconds, 0 if heard(seconds, track_seconds) else 1,
+             int(finished(seconds, track_seconds) if ended is None else ended),
+             source if source in SOURCES else None, device, int(offline)))
         return cur.rowcount > 0
 
 
@@ -174,7 +191,10 @@ def stats(user_id: int, period: str = "month", limit: int = 10) -> dict:
         _ensure(conn)
         base = "FROM listens l LEFT JOIN track_facts f ON f.track_id = l.track_id WHERE l.user_id = ? AND l.played_at >= ?"
         args = (user_id, since)
-        total = conn.execute(f"SELECT COUNT(*) AS n, SUM(l.skipped) AS s, SUM(l.seconds) AS secs {base}", args).fetchone()
+        total = conn.execute(f"SELECT COUNT(*) AS n, SUM(l.skipped) AS s, SUM(l.finished) AS f, "
+                             f"SUM(l.seconds) AS secs {base}", args).fetchone()
+        how = {r["source"]: r["n"] for r in conn.execute(
+            f"SELECT l.source AS source, COUNT(*) AS n {base} AND l.source IS NOT NULL GROUP BY 1", args)}
 
         def top(expr: str, key: str) -> list[dict]:
             return conn.execute(
@@ -204,6 +224,8 @@ def stats(user_id: int, period: str = "month", limit: int = 10) -> dict:
             "period": period if period in _PERIODS else "month",
             "plays": (total["n"] or 0) - (total["s"] or 0),
             "skips": total["s"] or 0,
+            "finished": total["f"] or 0,
+            "how": how,
             "hours": round((total["secs"] or 0) / 3600, 1),
             "tracks": tracks,
             "artists": top("f.lead_artist", "artist"),

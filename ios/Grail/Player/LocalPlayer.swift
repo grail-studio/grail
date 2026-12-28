@@ -53,6 +53,9 @@ final class LocalPlayer: ObservableObject {
     /// Tracks the radio lined up (not picked by the person), so turning it
     /// off takes back exactly those.
     private var radioQueued: Set<Int> = []
+    /// The track someone started by hand: its play is "picked", what follows
+    /// by itself "auto" (the statistics, PlayJournal).
+    private var pickedID: Int?
     /// The radio's picks in the speaker's queue, while this phone is its remote.
     private var remoteRadio: Set<Int> = []
     /// Shuffle on: what comes next is in random order. `unshuffled` is the
@@ -179,6 +182,7 @@ final class LocalPlayer: ObservableObject {
         list.insert(contentsOf: kept, at: startAt + 1)
         queue = list
         index = startAt
+        pickedID = tracks[startAt].id
         shuffleOn = false
         unshuffled = nil
         radioQueued.subtract(tracks.map(\.id))
@@ -426,6 +430,7 @@ final class LocalPlayer: ObservableObject {
         }
         recordListen()
         index = i
+        pickedID = queue[i].id
         if !loadCurrent(autoplay: true, at: 0) { advance(by: 1, autoplay: true) }
         persist()
     }
@@ -1052,12 +1057,22 @@ final class LocalPlayer: ObservableObject {
 
     private func recordListen() {
         guard let track = current else { return }
-        let threshold = min(30, max(track.duration, clock.duration) * 0.5)
+        let length = max(track.duration, clock.duration)
+        let threshold = min(30, length * 0.5)
         if listened >= threshold, listened > 0 {
             radioPicker.noteHeard(track.id)
-            PlayJournal.shared.record(trackID: track.id, seconds: listened, offline: !connectivity.isOnline)
+        }
+        // A skip too (a few seconds at least), for the statistics.
+        if listened >= 3 {
+            let source = track.id == pickedID ? "picked"
+                : userQueued.contains(track.id) ? "queued"
+                : radioQueued.contains(track.id) ? "radio" : "auto"
+            let finished = length > 0 && listened >= length - min(15, length * 0.1)
+            PlayJournal.shared.record(trackID: track.id, seconds: listened, offline: !connectivity.isOnline,
+                                      length: length, finished: finished, source: source)
             if connectivity.isOnline { Task { await PlayJournal.shared.sync() } }
         }
+        if track.id == pickedID { pickedID = nil }
         listened = 0
     }
 

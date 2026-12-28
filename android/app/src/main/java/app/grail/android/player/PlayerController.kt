@@ -102,6 +102,22 @@ class PlayerController(
     // Tracks put in Up next by hand (Play next, Add to queue): starting a
     // playlist or album keeps the ones not heard yet, right after it.
     private val userQueued = mutableSetOf<Int>()
+    /** What the radio lined up, and the track someone started by hand: for
+     *  the statistics, how each track came to play ([howCame]). */
+    private val radioQueued = mutableSetOf<Int>()
+    private var pickedId: Int? = null
+
+    /** "picked" (started by hand), "queued" (put in the queue by hand),
+     *  "radio", or "auto" (the album or playlist went on to it). */
+    fun howCame(id: Int): String = when {
+        id == pickedId -> "picked"
+        id in userQueued -> "queued"
+        id in radioQueued -> "radio"
+        else -> "auto"
+    }
+
+    /** The picked track has had its play: what comes next is not picked. */
+    fun heard(id: Int) { if (id == pickedId) pickedId = null }
     private var sentIds: List<Int> = emptyList()
 
     /**
@@ -352,6 +368,8 @@ class PlayerController(
         val picks = radioPicker.pick(RadioPicker.LOOKAHEAD, radioPool(src), src, emptyList())
         if (picks.isEmpty()) { _message.value = tr("Nothing here can play"); return }
         play(picks)
+        pickedId = null
+        radioQueued += picks.map { it.id }
     }
 
     private fun radioPool(src: RadioSource): List<Track> {
@@ -371,7 +389,10 @@ class PlayerController(
         val src = radio ?: return
         if (st.queue.isEmpty() || st.upNext.size >= 2) return
         val picks = radioPicker.pick(RadioPicker.LOOKAHEAD, radioPool(src), src, st.queue)
-        if (picks.isNotEmpty()) c.addMediaItems(picks.map { Items.of(it, api) })
+        if (picks.isNotEmpty()) {
+            radioQueued += picks.map { it.id }
+            c.addMediaItems(picks.map { Items.of(it, api) })
+        }
     }
 
     private fun tick() {
@@ -420,6 +441,8 @@ class PlayerController(
         val st = _state.value
         val kept = if (st.index >= 0) st.queue.drop(st.index + 1).filter { it.id in userQueued && it.id != list[first].id } else emptyList()
         userQueued.clear(); userQueued.addAll(kept.map { it.id })
+        radioQueued.removeAll(list.map { it.id }.toSet())
+        pickedId = list[first].id
         if (kept.isNotEmpty()) list = list.take(first + 1) + kept + list.drop(first + 1)
         withController { c ->
             c.shuffleModeEnabled = shuffle
@@ -460,6 +483,7 @@ class PlayerController(
         remote?.let { it.send("jump", mapOf("idx" to JsonPrimitive(index))); return }
         withController { c ->
             if (index in 0 until c.mediaItemCount) {
+                pickedId = c.getMediaItemAt(index).mediaId.toIntOrNull()
                 c.seekToDefaultPosition(index)
                 c.prepare()
                 c.play()
@@ -471,6 +495,7 @@ class PlayerController(
         if (!canPlay(t)) { _message.value = tr("Can't play that offline"); return }
         remote?.let { it.send("play_next", mapOf("track_id" to JsonPrimitive(t.id))); return }
         userQueued += t.id
+        radioQueued -= t.id
         withController { c ->
             if (c.mediaItemCount == 0) play(listOf(t)) else c.addMediaItem(c.currentMediaItemIndex + 1, Items.of(t, api))
         }
@@ -482,6 +507,7 @@ class PlayerController(
         if (list.isEmpty()) return
         remote?.let { it.send("enqueue", mapOf("track_ids" to JsonArray(list.map { t -> JsonPrimitive(t.id) }))); return }
         userQueued += list.map { it.id }
+        radioQueued.removeAll(list.map { it.id }.toSet())
         withController { c ->
             if (c.mediaItemCount == 0) play(list) else c.addMediaItems(list.map { Items.of(it, api) })
         }

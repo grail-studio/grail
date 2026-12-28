@@ -601,7 +601,8 @@ def _synced_plays_table(conn) -> None:
 @app.route("/api/sync", methods=["POST"])
 def api_sync():
     """Protocol v2, V8: what a phone collected without the server.
-    {plays: [{id, track_id, played_at (unix s), seconds}]}. Each play counts
+    {plays: [{id, track_id, played_at (unix s), seconds, and from newer apps
+    track_seconds, finished, source (picked/queued/auto/radio), offline}]}. Each play counts
     once however often it is sent (`id`); answers the ids it has, so the
     phone can forget them. A play updates the radio's "last heard" order."""
     data = request.get_json(silent=True) or {}
@@ -629,14 +630,18 @@ def api_sync():
                 fresh.append((tid, at, secs, p))
     import listens
     for tid, at, secs, p in fresh:
-        room.note_played(tid, at)
-        # The statistics: newer apps also say how long the track is, where
-        # it was played from and whether it was a skip (seconds tell it too).
+        length = p.get("track_seconds")
+        length = float(length) if isinstance(length, (int, float)) and length > 0 else None
+        if listens.heard(secs, length):      # a skip doesn't count as heard for the radio
+            room.note_played(tid, at)
+        # The statistics: newer apps also send skips, how long the track is,
+        # whether it was heard to the end and how it came to play.
         try:
             src = p.get("source") if isinstance(p.get("source"), str) else None
-            listens.record(uid, tid, at, secs, track_seconds=p.get("track_seconds"),
-                           source=src[:20] if src else None, device="phone",
-                           offline=bool(p.get("offline")), listen_id=str(p["id"])[:64])
+            ended = p.get("finished")
+            listens.record(uid, tid, at, secs, track_seconds=length, source=src, device="phone",
+                           offline=bool(p.get("offline")), listen_id=str(p["id"])[:64],
+                           ended=ended if isinstance(ended, bool) else None)
         except Exception:
             logger.warning("Listen not kept", exc_info=True)
     return jsonify({"accepted": accepted, "new": len(fresh)})
