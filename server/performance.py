@@ -45,6 +45,34 @@ def memory_used() -> int | None:
     return None
 
 
+SHARE = 0.8        # background jobs may fill memory up to 80 %; the rest is the system's
+
+
+def _meminfo() -> dict[str, int]:
+    out = {}
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            k, v = line.split(":", 1)
+            out[k] = int(v.split()[0]) * 1024
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def memory_room(job_bytes: int) -> bool:
+    """Whether a background job needing about `job_bytes` may start now:
+    the container stays under 80 % of its limit, and the machine keeps 20 %
+    of its memory free for everything else."""
+    used, limit = memory_used(), memory_limit()
+    if used is not None and limit and used + job_bytes > SHARE * limit:
+        return False
+    info = _meminfo()
+    total, free = info.get("MemTotal"), info.get("MemAvailable")
+    if total and free is not None and free - job_bytes < (1 - SHARE) * total:
+        return False
+    return True
+
+
 def fast_allowed() -> bool:
     limit = memory_limit()
     return limit is None or limit >= _FAST_NEEDS

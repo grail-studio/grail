@@ -225,6 +225,11 @@ import sound as _sound
 if __import__("os").environ.get("SOUND_ANALYSIS", "1") != "0":
     _sound.start()
 
+# Write down each track's tune (hum.py): find a song by humming it.
+import hum as _hum
+if __import__("os").environ.get("HUM_ANALYSIS", "1") != "0":
+    _hum.start()
+
 # Measure how loud each track is (loudness.py): players even the tracks out.
 import loudness as _loudness
 _loudness.start()
@@ -645,6 +650,39 @@ def api_sync():
         except Exception:
             logger.warning("Listen not kept", exc_info=True)
     return jsonify({"accepted": accepted, "new": len(fresh)})
+
+
+@app.route("/api/hum", methods=["POST"])
+def api_hum():
+    """Find a library track by its tune: the body is a recording (any format
+    ffmpeg reads, up to 30 s) of someone humming, singing or whistling.
+    {id, heard (seconds of tune heard), tracks: [track…, each with "fit" 0..1]}."""
+    data = request.get_data(cache=False)
+    if not data:
+        return _err("No recording")
+    if len(data) > 8 * 1024 * 1024:
+        return _err("The recording is too long", 413)
+    try:
+        found = _hum.find(data, _uid())
+    except Exception:
+        logger.warning("Hum search failed", exc_info=True)
+        return _err("Couldn't hear the recording")
+    tracks = []
+    for tid, dist in found["tracks"]:
+        song = _beets().get_song(tid)
+        if song:
+            song["fit"] = round(max(0.0, 1.0 - dist / 3.0), 2)
+            tracks.append(song)
+    return jsonify({"id": found["id"], "heard": found["heard"], "tracks": tracks})
+
+
+@app.route("/api/hum/<qid>/picked", methods=["POST"])
+def api_hum_picked(qid):
+    """The track the person took from a hum's answer: kept to learn from."""
+    tid = (request.get_json(silent=True) or {}).get("track_id")
+    if not isinstance(tid, int):
+        return _err("track_id must be a number")
+    return jsonify({"ok": _hum.picked(qid, tid, _uid())})
 
 
 @app.route("/api/stats")
