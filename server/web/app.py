@@ -1692,72 +1692,11 @@ def api_queue():
     return jsonify(items)
 
 
-_AUDIO_TYPES = {"flac": "audio/flac", "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac",
-                "ogg": "audio/ogg", "opus": "audio/ogg", "wav": "audio/wav", "aiff": "audio/aiff"}
-
-
 @app.route("/api/queue/<int:download_id>/listen")
 def api_listen_while_downloading(download_id: int):
+    # Lives with the player's stream (a speaker plays it by /api/stream/-id).
+    from player.routes import listen_while_downloading
     return listen_while_downloading(download_id)
-
-
-def listen_while_downloading(download_id: int):
-    """The file as it comes, for playing before it's all here. Byte ranges
-    as any stream (players ask for pieces); a piece not here yet is waited
-    for, as long as bytes keep coming. Content-Length is the whole file's.
-    Once it's in the library, the library's file."""
-    from downloader import live
-    size, done = live.size_of(download_id)
-    f = live.open_file(download_id) if size else None
-    if f is None:
-        landed = live.landed_id(download_id)
-        if landed:
-            return redirect(f"/api/stream/{landed}")
-        return _err("Not downloading now", 404)
-    live.reader(download_id, +1)
-    start, end = 0, size - 1
-    rng = request.headers.get("Range", "")
-    m = re.match(r"bytes=(\d*)-(\d*)", rng)
-    if m:
-        if m.group(1):
-            start = int(m.group(1))
-            if m.group(2):
-                end = min(int(m.group(2)), size - 1)
-        elif m.group(2):                         # the last N bytes
-            start = max(0, size - int(m.group(2)))
-    if start >= size:
-        f.close()
-        live.reader(download_id, -1)
-        return Response(status=416, headers={"Content-Range": f"bytes */{size}"})
-
-    def body():
-        pos, quiet = start, _time.monotonic()
-        try:
-            while pos <= end:
-                f.seek(pos)
-                chunk = f.read(min(64 * 1024, end - pos + 1))
-                if chunk:
-                    yield chunk
-                    pos += len(chunk)
-                    quiet = _time.monotonic()
-                    continue
-                total, all_here = live.size_of(download_id)
-                if (all_here and pos >= os.fstat(f.fileno()).st_size) or _time.monotonic() - quiet > 45:
-                    return                          # it stopped coming
-                _time.sleep(0.25)
-        finally:
-            f.close()
-            live.reader(download_id, -1)
-
-    ext = Path(getattr(f, "name", "")).suffix.lower().lstrip(".")
-    resp = Response(body(), status=206 if m else 200,
-                    mimetype=_AUDIO_TYPES.get(ext, "application/octet-stream"), direct_passthrough=True)
-    resp.headers["Accept-Ranges"] = "bytes"
-    resp.headers["Content-Length"] = str(end - start + 1)
-    if m:
-        resp.headers["Content-Range"] = f"bytes {start}-{end}/{size}"
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
 
 
 @app.route("/api/downloads/<int:download_id>", methods=["DELETE"])

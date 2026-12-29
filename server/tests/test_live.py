@@ -101,3 +101,38 @@ class Coming(unittest.TestCase):
     def test_finished_without_landing_is_nothing(self):
         self.rows[7]["status"] = "failed"
         self.assertIsNone(self.state.coming_song(7))
+
+
+class SpeakerStream(unittest.TestCase):
+    """A speaker asks /api/stream/-id for a track still downloading: it gets
+    the bytes that are here (without loading the whole app a second time)."""
+
+    def test_streams_the_part_here(self):
+        import os, sys, tempfile
+        from flask import Flask
+        import player.routes as routes
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "a.flac")
+        with open(path, "wb") as f:
+            f.write(b"x" * 1000)
+        app = Flask(__name__)
+        app.register_blueprint(routes.player_bp)
+        before = set(sys.modules)
+        with mock.patch.object(live, "landed_id", lambda i: None), \
+             mock.patch.object(live, "size_of", lambda i: (1000, True)), \
+             mock.patch.object(live, "open_file", lambda i: open(path, "rb")):
+            r = app.test_client().get("/api/stream/-9", headers={"Range": "bytes=0-99"})
+            self.assertEqual(r.status_code, 206)
+            self.assertEqual(r.data, b"x" * 100)
+        self.assertNotIn("web.app", set(sys.modules) - before)
+
+    def test_landed_plays_the_library_file(self):
+        from flask import Flask
+        import player.routes as routes
+        app = Flask(__name__)
+        app.register_blueprint(routes.player_bp)
+        with app.test_request_context("/"), \
+             mock.patch.object(live, "landed_id", lambda i: 55), \
+             mock.patch.object(live, "size_of", lambda i: (0, False)):
+            r = routes.listen_while_downloading(9)
+            self.assertEqual((r.status_code, r.headers["Location"]), (302, "/api/stream/55"))
