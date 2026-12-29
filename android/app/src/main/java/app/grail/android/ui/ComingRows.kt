@@ -76,8 +76,8 @@ private fun ComingRow(d: DownloadItem) {
         }
         if (ready) {
             GrailChip(if (playing) Icons.Filled.VolumeUp else Icons.Filled.PlayArrow, tr("Play"), {
-                if (player.remote != null) g.player.say(tr("Listening while it downloads plays on this phone only"))
-                else g.player.play(listOf(d.comingTrack()), 0)
+                // On a speaker or in a jam too: the server streams it as it comes.
+                g.player.play(listOf(d.comingTrack()), 0)
             }, active = true)
         }
     }

@@ -1698,15 +1698,21 @@ _AUDIO_TYPES = {"flac": "audio/flac", "mp3": "audio/mpeg", "m4a": "audio/mp4", "
 
 @app.route("/api/queue/<int:download_id>/listen")
 def api_listen_while_downloading(download_id: int):
+    return listen_while_downloading(download_id)
+
+
+def listen_while_downloading(download_id: int):
     """The file as it comes, for playing before it's all here. Byte ranges
     as any stream (players ask for pieces); a piece not here yet is waited
-    for, as long as bytes keep coming. Content-Length is the whole file's."""
+    for, as long as bytes keep coming. Content-Length is the whole file's.
+    Once it's in the library, the library's file."""
     from downloader import live
     size, done = live.size_of(download_id)
-    if not size:
-        return _err("Not downloading now", 404)
-    f = live.open_file(download_id)
+    f = live.open_file(download_id) if size else None
     if f is None:
+        landed = live.landed_id(download_id)
+        if landed:
+            return redirect(f"/api/stream/{landed}")
         return _err("Not downloading now", 404)
     live.reader(download_id, +1)
     start, end = 0, size - 1

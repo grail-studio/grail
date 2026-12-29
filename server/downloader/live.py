@@ -75,6 +75,26 @@ def finished(download_id: int) -> None:
             _live[download_id]["done"] = True
 
 
+def landed(download_id: int, beets_id: int) -> None:
+    """The download is the library's track `beets_id` now. Kept (not only in
+    memory) so a queue that still names it by the download plays the file."""
+    try:
+        from database import kv_set
+        kv_set(f"landed:{int(download_id)}", str(int(beets_id)))
+    except Exception:
+        pass
+
+
+def landed_id(download_id: int) -> int | None:
+    """The library track a download became, if it did."""
+    try:
+        from database import kv_get
+        v = kv_get(f"landed:{int(download_id)}")
+        return int(v) if v else None
+    except Exception:
+        return None
+
+
 def ended(download_id: int) -> None:
     """In the library, failed or cancelled: nothing to follow any more."""
     with _lock:

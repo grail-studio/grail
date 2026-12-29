@@ -318,6 +318,8 @@ class DownloadManager:
                 beets_id = get_item_id(library_path)
             except Exception:
                 beets_id = None
+            if beets_id:
+                live.landed(download_id, beets_id)
             if beets_id and item.get("user_id"):
                 try:
                     set_track_owner(beets_id, item["user_id"])

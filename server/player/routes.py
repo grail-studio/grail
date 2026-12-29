@@ -80,12 +80,22 @@ _AUDIO_MIME = {
 }
 
 
-@player_bp.route("/api/stream/<int:beets_id>")
+@player_bp.route("/api/stream/<int(signed=True):beets_id>")
 def api_stream(beets_id: int):
     """Raw file passthrough with HTTP Range support (via send_file's
     conditional=True) — the one place audio bytes actually leave the server,
     used identically by a browser's <audio> element and by mpv on a cast
-    client (which fetches this URL itself, same as any other client)."""
+    client (which fetches this URL itself, same as any other client).
+    Below zero: a track still downloading (minus its download id), played
+    as it comes — on a speaker as on a phone — and from the library once
+    it's there."""
+    if beets_id < 0:
+        from downloader import live
+        landed = live.landed_id(-beets_id)
+        if not landed:
+            from web.app import listen_while_downloading
+            return listen_while_downloading(-beets_id)
+        beets_id = landed
     path = get_beets().get_path(beets_id)
     if not path:
         return _err("Not found", 404)

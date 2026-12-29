@@ -1580,7 +1580,6 @@ extension LocalPlayer {
 
     /// A change made here (Play next, a drag, a removal) goes to the server.
     private func sendQueue() {
-        guard !queue.contains(where: \.isComing) else { return }
         let ids = mineIDs()
         sentIDs = ids
         let args: [String: Any] = ["track_ids": ids, "index": max(index, 0), "position": clock.position, "play": isPlaying]
@@ -1619,7 +1618,7 @@ extension LocalPlayer {
     /// server too.
     fileprivate func mirrorToServer() {
         // A track still downloading isn't in the library: the server can't name it.
-        guard hosting, remote == nil, connectivity.isOnline, !queue.contains(where: \.isComing) else { return }
+        guard hosting, remote == nil, connectivity.isOnline else { return }
         let now = Mirror(trackID: current?.id, playing: isPlaying)
         guard now != mirrored else { return }
         let before = mirrored

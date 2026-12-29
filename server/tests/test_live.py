@@ -55,3 +55,49 @@ class Following(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Coming(unittest.TestCase):
+    """A queue (a speaker's, a jam's) names a track still downloading by
+    minus its download id; once in the library it is the library's track."""
+
+    def setUp(self):
+        from player import state
+        self.state = state
+        self.rows = {7: {"status": "downloading", "title": None, "wanted_title": "Song",
+                         "artist": "Band", "wanted_artist": None, "album": "LP",
+                         "duration_seconds": 200, "format": "flac"}}
+        self.kv = {}
+        self.patches = [
+            mock.patch("database.get_download", lambda i: self.rows.get(i)),
+            mock.patch("database.kv_get", lambda k: self.kv.get(k)),
+            mock.patch("database.kv_set", lambda k, v: self.kv.__setitem__(k, v)),
+        ]
+        for p in self.patches:
+            p.start()
+        self.lib = mock.Mock()
+        self.lib.get_song.side_effect = lambda i: {"id": i, "title": "Song", "artist": "Band"} if i == 55 else None
+        self.patches.append(mock.patch.object(state, "get_beets", lambda: self.lib))
+        self.patches[-1].start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+
+    def test_downloading_is_a_queue_track(self):
+        t = self.state.coming_song(7)
+        self.assertEqual((t["id"], t["title"], t["artist"], t["duration"], t["format"]), (-7, "Song", "Band", 200, "FLAC"))
+        self.assertTrue(t["coming"])
+
+    def test_ids_below_zero_load(self):
+        with mock.patch.object(self.state.PlayerState, "_banned", staticmethod(lambda t: False)):
+            self.assertEqual([t["id"] for t in self.state.PlayerState._songs([-7, 55, -8])], [-7, 55])
+
+    def test_landed_is_the_library_track(self):
+        live.landed(7, 55)
+        self.assertEqual(live.landed_id(7), 55)
+        self.assertEqual(self.state.coming_song(7)["id"], 55)
+
+    def test_finished_without_landing_is_nothing(self):
+        self.rows[7]["status"] = "failed"
+        self.assertIsNone(self.state.coming_song(7))

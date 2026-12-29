@@ -34,6 +34,27 @@ _PLAYED_KEEP = 20000      # last-played times remembered (more than any realisti
 _beets_library: BeetsLibrary | None = None
 
 
+def coming_song(download_id: int) -> dict | None:
+    """A track still downloading, as a queue holds it: id is minus the
+    download's (the apps do the same). Once in the library it is the
+    library's track. None if it's neither."""
+    from downloader import live
+    bid = live.landed_id(download_id)
+    if bid:
+        song = get_beets().get_song(bid)
+        if song:
+            return song
+    from database import get_download
+    row = get_download(download_id)
+    if not row or row["status"] not in ("queued", "downloading"):
+        return None
+    row = dict(row)
+    return {"id": -int(download_id), "title": row.get("title") or row.get("wanted_title") or "",
+            "artist": row.get("artist") or row.get("wanted_artist") or "",
+            "album": row.get("album") or "", "duration": row.get("duration_seconds") or 0,
+            "format": (row.get("format") or "").upper(), "coming": True}
+
+
 def get_beets() -> BeetsLibrary:
     """Shared lazy singleton — also used by player/routes.py for the audio
     stream endpoint, so there's one BeetsLibrary instance for the whole
@@ -514,7 +535,8 @@ class PlayerState:
         beets = get_beets()
         for i in ids:
             try:
-                song = beets.get_song(int(i))
+                i = int(i)
+                song = coming_song(-i) if i < 0 else beets.get_song(i)
             except (TypeError, ValueError):
                 continue
             if song and not PlayerState._banned(song):
@@ -802,10 +824,17 @@ class PlayerState:
         user = int(self.room[2:]) if self.room[2:].isdigit() else None
         src = h["src"]
 
+        tid = h["id"]
+        if isinstance(tid, int) and tid < 0:
+            from downloader import live
+            tid = live.landed_id(-tid)
+            if not tid:
+                return      # not in the library (yet): nothing to count it for
+
         def write():
             try:
                 import listens
-                listens.record(user, h["id"], h["at"], h["max"], track_seconds=h["len"], source=src, device=device)
+                listens.record(user, tid, h["at"], h["max"], track_seconds=h["len"], source=src, device=device)
             except Exception:
                 logger.warning("Listen not kept", exc_info=True)
         threading.Thread(target=write, daemon=True).start()

@@ -51,11 +51,8 @@ private struct ComingRow: View {
             Spacer(minLength: 0)
             if ready {
                 Button {
-                    if player.remote != nil {
-                        player.message = L("Listening while it downloads plays on this phone only")
-                    } else {
-                        player.play([Track(coming: item)], startAt: 0)
-                    }
+                    // On a speaker or in a jam too: the server streams it as it comes.
+                    player.play([Track(coming: item)], startAt: 0)
                 } label: {
                     Image(systemName: playing ? "speaker.wave.2.fill" : "play.fill").grailChip(active: true)
                 }
