@@ -149,7 +149,10 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                         GrailChip(Icons.Filled.Speaker, tr("Play on a speaker"), { speakers = true }, active = st.remote != null)
                     }
                     if (showLyrics && t != null) LyricsPanel(t.id, clock.position, Modifier.fillMaxWidth())
-                    else Cassette(st.isPlaying, if (clock.duration > 0) (clock.position / clock.duration).toFloat() else 0f, Modifier.fillMaxWidth())
+                    else CassetteDeck(
+                        t, st.isPlaying, if (clock.duration > 0) (clock.position / clock.duration).toFloat() else 0f,
+                        onTap = { g.player.toggle() },
+                    )
                     Spacer(Modifier.height(12.dp))
                     if (t == null) {
                         Text(tr("Nothing playing"), style = MaterialTheme.typography.titleLarge)

@@ -271,14 +271,15 @@ fun AlbumScreen(key: String, nav: Nav, padding: PaddingValues, onAddToPlaylist: 
         }
         item {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Cover(coverOf(album.tracks.firstOrNull()), 220.dp, corner = 10.dp)
-                Spacer(Modifier.height(12.dp))
-                Text(album.title, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    album.artist, color = Grail.Pink,
-                    modifier = Modifier.clickable { nav.artist(album.artist) },
-                )
-                album.year?.let { Text("$it", style = MaterialTheme.typography.bodySmall) }
+                val clock by g.player.clock.collectAsState()
+                AlbumCassette(
+                    album.title, album.artist, coverOf(album.tracks.firstOrNull()), album.tracks,
+                    player.current?.id, player.isPlaying, clock.position,
+                ) { nav.artist(album.artist) }
+                album.year?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Text("$it", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
         item { PlayButtons(album.tracks) }

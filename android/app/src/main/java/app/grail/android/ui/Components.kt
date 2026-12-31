@@ -225,10 +225,10 @@ fun TrackRow(
  * Coordinates are those of the artwork (1082 × 702).
  */
 @Composable
-fun Cassette(playing: Boolean, progress: Float, modifier: Modifier = Modifier, blank: Boolean = false) {
+fun Cassette(playing: Boolean, progress: Float, modifier: Modifier = Modifier, blank: Boolean = false, angle: Float? = null) {
     // Only while it plays: an endless animation on every cassette in a list
-    // redrew each row every frame.
-    val angle = if (playing) {
+    // redrew each row every frame. A deck that eases its reels passes `angle`.
+    val turned = if (angle != null) angle else if (playing) {
         val spin = rememberInfiniteTransition(label = "reels")
         spin.animateFloat(
             0f, -360f,
@@ -251,7 +251,7 @@ fun Cassette(playing: Boolean, progress: Float, modifier: Modifier = Modifier, b
                 tape(763f, 318f, TAPE_MIN + (TAPE_MAX - TAPE_MIN) * p)
             },
         )
-        val a = angle
+        val a = turned
         Reel(R.drawable.reel_left, 322.8f, 320f, 109.4f, a, k)
         Reel(R.drawable.reel_right, 763f, 318f, 107.5f, a, k)
         Image(
