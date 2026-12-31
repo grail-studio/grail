@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import app.grail.android.core.Track
+import app.grail.android.core.tr
 import kotlin.math.exp
 
 // As on iOS (CassetteDeck.swift, Components.swift AlbumCassette): the cassette
