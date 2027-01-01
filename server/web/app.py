@@ -708,6 +708,61 @@ def api_stats_span():
     return jsonify(listens.span(_uid(), request.args.get("at", ""), tz_minutes=tz))
 
 
+@app.route("/api/artists/hidden")
+def api_artists_hidden():
+    """The artists this person hid, and (for the admin) the ones blocked for
+    everyone."""
+    import artist_blocks
+    admin = bool(g.user and g.user["is_admin"])
+    return jsonify({"hidden": artist_blocks.hidden(_uid()), "admin": admin,
+                    "blocked": artist_blocks.blocked() if admin else []})
+
+
+@app.route("/api/artists/hide", methods=["POST"])
+def api_artists_hide():
+    """{name, hidden: true|false}: out of (or back in) everything this person sees."""
+    import artist_blocks
+    if not g.user:
+        return _err("Not signed in", 401)
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return _err("name is required")
+    return jsonify({"hidden": artist_blocks.hide(g.user["id"], name, bool(data.get("hidden", True)))})
+
+
+@app.route("/api/artists/block", methods=["POST"])
+@_admin_only
+def api_artists_block():
+    """{name, blocked: true|false}: the admin's block, for everyone: never
+    downloaded, shown or played, like an artist from a blocked country."""
+    import artist_blocks
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return _err("name is required")
+    return jsonify({"blocked": artist_blocks.block(name, bool(data.get("blocked", True)))})
+
+
+@app.after_request
+def _leave_out_hidden_artists(resp):
+    """What this person hid is left out of every answer (library, search,
+    Discover, moods, similar…), except the list of them itself and the
+    player's own state (the queue stays as it was)."""
+    try:
+        if (not g.get("user") or resp.mimetype != "application/json" or resp.direct_passthrough
+                or not request.path.startswith("/api/") or request.path.startswith(("/api/artists/", "/api/player/"))):
+            return resp
+        import artist_blocks
+        folded = artist_blocks.hidden_set(g.user["id"])
+        if not folded:
+            return resp
+        resp.set_data(json.dumps(artist_blocks.strip(resp.get_json(), folded), ensure_ascii=False))
+    except Exception:
+        logger.warning("Leaving out hidden artists failed", exc_info=True)
+    return resp
+
+
 @app.route("/api/health")
 def api_health():
     """Answers instantly, signed in or not: clients check reachability

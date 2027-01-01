@@ -891,7 +891,9 @@ class PlayerState:
             index = [p for p in index if p[0] in allowed]
         try:
             from search import country_block
-            banned = country_block.blocked_ids(get_beets().get_similarity_index())
+            import artist_blocks
+            rows = get_beets().get_similarity_index()
+            banned = country_block.blocked_ids(rows) | artist_blocks.hidden_ids(self._radio_user, rows)
             index = [p for p in index if p[0] not in banned]
         except Exception:
             logger.warning("Radio: country check failed", exc_info=True)

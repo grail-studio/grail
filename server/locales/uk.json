@@ -1633,5 +1633,16 @@
  "Playable in about {0} min": "Можна слухати приблизно за {0} хв",
  "Playable in about {0} s": "Можна слухати приблизно за {0} с",
  "Measuring the speed…": "Міряю швидкість…",
- "Waiting for the peer": "Чекаю на піра"
+ "Waiting for the peer": "Чекаю на піра",
+ "name is required": "потрібне ім'я",
+ "Hide artist": "Приховати виконавця",
+ "Show this artist again": "Показувати знову",
+ "Block for everyone": "Заблокувати для всіх",
+ "Unblock": "Розблокувати",
+ "Hidden artists": "Приховані виконавці",
+ "Blocked for everyone": "Заблоковані для всіх",
+ "Hidden artists are left out of your library, search, Discover, moods and radio. Only for you.": "Прихованих виконавців не буде у твоїй бібліотеці, пошуку, огляді, настроях і радіо. Тільки для тебе.",
+ "Blocked artists are never downloaded, shown or played, for anyone.": "Заблокованих виконавців ніхто не завантажить, не побачить і не почує.",
+ "Hide {0}?": "Приховати {0}?",
+ "Block {0} for everyone?": "Заблокувати {0} для всіх?"
 }

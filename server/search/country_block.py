@@ -223,6 +223,9 @@ _CYRILLIC = re.compile(r"[а-яёіїєґ]", re.I)
 
 
 def _cached_verdict(name: str) -> bool | None:
+    import artist_blocks
+    if artist_blocks.is_blocked(name):
+        return True         # the admin blocked this one by hand
     countries = blocked_set()
     if _UA_ONLY.search(name) and "UA" not in countries:
         return False
