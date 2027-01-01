@@ -7,6 +7,8 @@ struct ListeningStats: Decodable {
         let name: String
         let plays: Int
         let trackID: Int?
+        /// What the server calls it, to open its tracks (/api/stats/tracks).
+        var key: String = ""
     }
     struct TopTrack: Decodable, Hashable { let id: Int; let plays: Int }
     struct Point: Decodable, Hashable { let at: String; let minutes: Int }
@@ -49,7 +51,8 @@ struct ListeningStats: Decodable {
         tracks = (try? c.decode([TopTrack].self, forKey: .tracks)) ?? []
         func counts(_ key: Keys, _ name: (Row) -> String?) -> [Count] {
             ((try? c.decode([Row].self, forKey: key)) ?? []).compactMap { r in
-                name(r).map { Count(name: $0, plays: r.plays, trackID: r.track_id) }
+                let raw = r.artist ?? r.genre ?? r.country ?? r.theme ?? r.decade.map(String.init) ?? ""
+                return name(r).map { Count(name: $0, plays: r.plays, trackID: r.track_id, key: raw) }
             }
         }
         artists = counts(.artists) { $0.artist }
@@ -63,7 +66,7 @@ struct ListeningStats: Decodable {
 /// One bar of the timeline, opened: what was heard that day (month, year).
 struct StatsSpan: Decodable {
     struct Play: Decodable, Hashable { let id: Int; let at: Double; let plays: Int }
-    let at: String
+    var at: String = ""
     let minutes: Int
     let plays: [Play]
 }
@@ -91,7 +94,23 @@ func themeName(_ id: String) -> String {
     }
 }
 
+/// What a page of heard tracks shows: one day ("day", "2026-12-28") or one
+/// stats row ("genre", "Rock"; "theme", "love"; "decade", "1990"…).
+struct HeardQuery: Hashable {
+    let kind: String
+    let value: String
+    let period: String
+    let title: String
+}
+
 extension APIClient {
+    func statsTracks(_ q: HeardQuery) async throws -> StatsSpan {
+        var c = URLComponents()
+        c.queryItems = [.init(name: "kind", value: q.kind), .init(name: "value", value: q.value),
+                        .init(name: "period", value: q.period)]
+        return try await get("/api/stats/tracks?\(c.percentEncodedQuery ?? "")", as: StatsSpan.self, timeout: 30)
+    }
+
     func statsSpan(_ at: String) async throws -> StatsSpan {
         let tz = TimeZone.current.secondsFromGMT() / 60
         return try await get("/api/stats/span?at=\(at)&tz=\(tz)", as: StatsSpan.self, timeout: 30)
@@ -346,17 +365,17 @@ struct StatsView: View {
 
         if !s.genres.isEmpty {
             PageSection(title: L("Genres"), subtitle: nil) {
-                StatCard { shares(Array(s.genres.prefix(6))) }
+                StatCard { shares(Array(s.genres.prefix(6)), kind: "genre", period: s.period) }
             }
         }
         if !s.themes.isEmpty {
             PageSection(title: L("What the songs are about"), subtitle: L("From the lyrics")) {
-                StatCard { shares(Array(s.themes.prefix(6))) }
+                StatCard { shares(Array(s.themes.prefix(6)), kind: "theme", period: s.period) }
             }
         }
         if !s.decades.isEmpty {
             PageSection(title: L("Decades"), subtitle: nil) {
-                StatCard { shares(Array(s.decades.prefix(6))) }
+                StatCard { shares(Array(s.decades.prefix(6)), kind: "decade", period: s.period) }
             }
         }
         if !s.countries.isEmpty {
@@ -364,8 +383,8 @@ struct StatsView: View {
                 StatCard {
                     shares(Array(s.countries.prefix(6)).map {
                         .init(name: "\(flag($0.name)) \(Locale.current.localizedString(forRegionCode: $0.name) ?? $0.name)",
-                              plays: $0.plays, trackID: nil)
-                    })
+                              plays: $0.plays, trackID: nil, key: $0.key)
+                    }, kind: "country", period: s.period)
                 }
             }
         }
@@ -388,7 +407,7 @@ struct StatsView: View {
             if rows.isEmpty {
                 Text(L("Nothing heard then")).font(.callout).foregroundStyle(.secondary).listRowSeparator(.hidden)
             }
-            ForEach(rows, id: \.0) { _, track, p in
+            ForEach(rows.prefix(Self.firstOfADay), id: \.0) { _, track, p in
                 HStack(spacing: 6) {
                     TrackRow(track: track)
                     Text(at.count == 10 ? Date(timeIntervalSince1970: p.at).formatted(date: .omitted, time: .shortened)
@@ -400,6 +419,18 @@ struct StatsView: View {
                     let playable = rows.map(\.1).filter { player.canPlay($0) }
                     if let i = playable.firstIndex(of: track) { player.play(playable, startAt: i) }
                 }
+            }
+            if !rows.isEmpty {
+                Button {
+                    router.go(.heard(HeardQuery(kind: "day", value: at, period: period, title: label(at, period))))
+                } label: {
+                    Label(rows.count > Self.firstOfADay ? L("All {0} as a playlist", rows.count) : L("Open as a playlist"),
+                          systemImage: "music.note.list")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(GrailButtonStyle(prominent: false))
+                .padding(.vertical, 4)
+                .listRowSeparator(.hidden)
             }
         } else {
             HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 12).listRowSeparator(.hidden)
@@ -413,8 +444,10 @@ struct StatsView: View {
         }
     }
 
-    /// Bars as long as their share of the biggest.
-    private func shares(_ rows: [ListeningStats.Count]) -> some View {
+    private static let firstOfADay = 5
+
+    /// Bars as long as their share of the biggest; a tap opens its tracks.
+    private func shares(_ rows: [ListeningStats.Count], kind: String, period: String) -> some View {
         let top = max(rows.first?.plays ?? 1, 1)
         return VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
@@ -423,6 +456,7 @@ struct StatsView: View {
                         Text(r.name).font(.callout.weight(.semibold)).lineLimit(1)
                         Spacer()
                         Text("\(r.plays)").font(.grailHand(17))
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     }
                     GeometryReader { g in
                         Capsule().fill(statColors[i % statColors.count])
@@ -430,6 +464,11 @@ struct StatsView: View {
                             .frame(width: max(14, g.size.width * CGFloat(r.plays) / CGFloat(top)))
                     }
                     .frame(height: 12)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard !r.key.isEmpty else { return }
+                    router.go(.heard(HeardQuery(kind: kind, value: r.key, period: period, title: r.name)))
                 }
             }
         }
@@ -448,6 +487,80 @@ struct StatsView: View {
         guard let d = f.date(from: at) else { return at }
         return d.formatted(at.count == 10 ? .dateTime.day().month(.abbreviated)
                            : at.count == 7 ? .dateTime.month(.abbreviated).year() : .dateTime.year())
+    }
+}
+
+/// The tracks behind a day or a stats row, as a playlist: play, shuffle,
+/// and how often (or when) each was heard.
+struct HeardTracksView: View {
+    let query: HeardQuery
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: LocalPlayer
+    @Environment(\.dismiss) private var dismiss
+    @State private var span: StatsSpan?
+    @State private var failed = false
+
+    var body: some View {
+        let rows = (span?.plays ?? []).compactMap { p in library.track(p.id).map { ($0, p) } }
+        let tracks = rows.map(\.0)
+        let playable = tracks.filter { player.canPlay($0) }
+        List {
+            Group {
+                if span == nil {
+                    if failed {
+                        Note(title: L("Statistics need the server"), text: L("Connect to the server to see them."))
+                    } else {
+                        HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 40)
+                    }
+                } else {
+                    VStack(spacing: 10) {
+                        TrackListCard(name: query.title, tracks: tracks).padding(.bottom, 8)
+                        Text(L("{0} tracks · {1} min", tracks.count, span?.minutes ?? 0))
+                            .font(.callout).foregroundStyle(.secondary)
+                        HStack(spacing: 12) {
+                            Button { player.play(playable, startAt: 0, whole: true) } label: {
+                                Label(L("Play"), systemImage: "play.fill").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(GrailButtonStyle(prominent: true))
+                            Button { player.playShuffled(tracks) } label: {
+                                Label(L("Shuffle"), systemImage: "shuffle").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(GrailButtonStyle(prominent: false))
+                        }
+                        .disabled(playable.isEmpty)
+                    }
+                    .frame(maxWidth: .infinity)
+                    ForEach(rows, id: \.1) { track, p in
+                        HStack(spacing: 6) {
+                            TrackRow(track: track)
+                            Text(query.kind == "day"
+                                 ? Date(timeIntervalSince1970: p.at).formatted(date: .omitted, time: .shortened)
+                                 : "×\(p.plays)")
+                                .font(.grailHand(18)).foregroundStyle(.secondary)
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            if let i = playable.firstIndex(of: track) { player.play(playable, startAt: i, whole: true) }
+                        }
+                    }
+                }
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+        .listStyle(.plain)
+        .grailHeader(query.title, leading: {
+            Button { dismiss() } label: { Image(systemName: "chevron.left").grailChip() }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("Back"))
+        }, trailing: { EmptyView() })
+        .task {
+            do {
+                span = query.kind == "day" ? try await APIClient.shared.statsSpan(query.value)
+                                           : try await APIClient.shared.statsTracks(query)
+            } catch { failed = true }
+        }
+        .withMiniPlayer()
     }
 }
 

@@ -73,6 +73,7 @@ class Nav(
     val catalogAlbum: (app.grail.android.core.CatalogAlbum) -> Unit = {},
     val similar: (Int) -> Unit = {},
     val stats: () -> Unit = {},
+    val heard: (kind: String, value: String, period: String, title: String) -> Unit = { _, _, _, _ -> },
 ) {
     @androidx.compose.runtime.Composable
     fun actions(onAddToPlaylist: (Track) -> Unit, removeFrom: Int? = null): TrackActions {

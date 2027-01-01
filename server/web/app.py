@@ -721,6 +721,15 @@ def api_stats_span():
     return jsonify(listens.span(_uid(), request.args.get("at", ""), tz_minutes=tz))
 
 
+@app.route("/api/stats/tracks")
+def api_stats_tracks():
+    """The tracks behind one stats row: ?kind=genre|style|theme|artist|country|decade
+    &value=…&period=week|month|year|all."""
+    import listens
+    return jsonify(listens.heard_of(_uid(), request.args.get("kind", ""), request.args.get("value", ""),
+                                    request.args.get("period", "month")))
+
+
 @app.route("/api/artists/hidden")
 def api_artists_hidden():
     """The artists this person hid, and (for the admin) the ones blocked for

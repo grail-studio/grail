@@ -1663,5 +1663,8 @@
  "Nature": "Природа",
  "What the songs are about": "Про що пісні",
  "From the lyrics": "За текстами",
- "Romance": "Кохання"
+ "Romance": "Кохання",
+ "All {0} as a playlist": "Усі {0} як плейлист",
+ "Open as a playlist": "Відкрити як плейлист",
+ "{0} tracks · {1} min": "{0} треків · {1} хв"
 }

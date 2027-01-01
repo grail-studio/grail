@@ -3,6 +3,8 @@ package app.grail.android.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,6 +90,14 @@ suspend fun loadSpan(at: String): StatsSpan {
     return GrailApp.graph.api.get("/api/stats/span?at=$at&tz=$tz", StatsSpan.serializer(), 30)
 }
 
+/** The tracks behind one stats row (genre, theme, decade, country). */
+suspend fun loadHeard(kind: String, value: String, period: String): StatsSpan {
+    val q = "kind=${android.net.Uri.encode(kind)}&value=${android.net.Uri.encode(value)}&period=${android.net.Uri.encode(period)}"
+    return GrailApp.graph.api.get("/api/stats/tracks?$q", StatsSpan.serializer(), 30)
+}
+
+private const val FIRST_OF_A_DAY = 5
+
 suspend fun loadStats(period: String): ListeningStats {
     val tz = ZonedDateTime.now().offset.totalSeconds / 60
     return GrailApp.graph.api.get("/api/stats?period=$period&tz=$tz", ListeningStats.serializer(), 30)
@@ -96,6 +106,42 @@ suspend fun loadStats(period: String): ListeningStats {
 private val statColors = listOf(
     Grail.Pink, Grail.Yellow, Color(0xFF7FB8C9), Color(0xFFF2A65A), Color(0xFF9AA9C4), Grail.Window,
 )
+
+/** The tracks behind a day ("day", "2026-12-28") or a stats row, as a playlist. */
+@Composable
+fun HeardScreen(kind: String, value: String, period: String, title: String, nav: Nav, padding: PaddingValues,
+                onAddToPlaylist: (Track) -> Unit) {
+    val g = GrailApp.graph
+    val player by g.player.state.collectAsState()
+    var span by remember { mutableStateOf<StatsSpan?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(kind, value, period) {
+        runCatching { if (kind == "day") loadSpan(value) else loadHeard(kind, value, period) }
+            .onSuccess { span = it }.onFailure { error = it.message ?: tr("Connect to the server to see them.") }
+    }
+    val actions = nav.actions(onAddToPlaylist)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+        val sp = span
+        val rows = sp?.plays.orEmpty().mapNotNull { p -> g.library.track(p.id)?.let { it to p } }
+        item { PageSection(title, sp?.let { tr("{0} tracks · {1} min", rows.size, it.minutes) }) }
+        if (sp == null && error == null) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp)) }
+        error?.let { item { Empty(tr("Statistics need the server"), it) } }
+        if (rows.isEmpty()) return@LazyColumn
+        val tracks = rows.map { it.first }
+        item { PlayButtons(tracks) }
+        itemsIndexed(rows, key = { i, r -> "h$i|${r.first.id}" }) { i, (t, p) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { TrackRow(t, player.current?.id == t.id, actions) { g.player.play(tracks, i) } }
+                val note = if (kind == "day")
+                    java.time.Instant.ofEpochMilli((p.at * 1000).toLong()).atZone(java.time.ZoneId.systemDefault())
+                        .toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+                else "×${p.plays}"
+                Text(note, fontFamily = Grail.Hand, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 16.dp))
+            }
+        }
+    }
+}
 
 /** An ink-outlined card with a hard shadow, like the mood cards. */
 @Composable
@@ -145,15 +191,17 @@ private fun Bars(values: List<Int>, highlight: Int = values.size - 1, height: In
 private fun Small(text: String) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = Grail.Ink.copy(alpha = 0.7f))
 
-/** Bars as long as their share of the biggest. */
+/** Bars as long as their share of the biggest; a tap opens its tracks. */
 @Composable
-private fun Shares(rows: List<Pair<String, Int>>) {
+private fun Shares(rows: List<Triple<String, Int, String>>, open: ((key: String, name: String) -> Unit)? = null) {
     val top = (rows.firstOrNull()?.second ?: 1).coerceAtLeast(1)
-    rows.forEachIndexed { i, (name, plays) ->
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    rows.forEachIndexed { i, (name, plays, key) ->
+        Column(Modifier.clickable(enabled = open != null) { open?.invoke(key, name) },
+            verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text("$plays", fontFamily = Grail.Hand, fontSize = 17.sp)
+                if (open != null) Text("  ›", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box(
                 Modifier.fillMaxWidth(plays.toFloat() / top).height(12.dp)
@@ -291,7 +339,7 @@ fun StatsScreen(nav: Nav, padding: PaddingValues) {
                         }
                     }
                     if (rows.isEmpty()) item { Box(Modifier.padding(horizontal = 16.dp)) { Small(tr("Nothing heard then")) } }
-                    itemsIndexed(rows, key = { i, r -> "s$i|${r.first.id}" }) { i, (t, p) ->
+                    itemsIndexed(rows.take(FIRST_OF_A_DAY), key = { i, r -> "s$i|${r.first.id}" }) { i, (t, p) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) {
                                 TrackRow(t, player.current?.id == t.id, actions) { g.player.play(rows.map { it.first }, i) }
@@ -303,6 +351,14 @@ fun StatsScreen(nav: Nav, padding: PaddingValues) {
                             Text(note, fontFamily = Grail.Hand, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(end = 16.dp))
                         }
+                    }
+                    if (rows.isNotEmpty()) item {
+                        GrailButton(
+                            if (rows.size > FIRST_OF_A_DAY) tr("All {0} as a playlist", rows.size) else tr("Open as a playlist"),
+                            { nav.heard("day", at, s.period, label(at)) },
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        )
                     }
                 }
             }
@@ -381,27 +437,28 @@ fun StatsScreen(nav: Nav, padding: PaddingValues) {
             }
         }
 
-        val genres = s.genres.mapNotNull { r -> r.genre?.let { it to r.plays } }.take(6)
+        fun opener(kind: String) = { key: String, name: String -> nav.heard(kind, key, s.period, name) }
+        val genres = s.genres.mapNotNull { r -> r.genre?.let { Triple(it, r.plays, it) } }.take(6)
         if (genres.isNotEmpty()) {
             item { PageSection(tr("Genres")) }
-            item { StatCard { Shares(genres) } }
+            item { StatCard { Shares(genres, opener("genre")) } }
         }
-        val themes = s.themes.mapNotNull { r -> r.theme?.let { themeName(it) to r.plays } }.take(6)
+        val themes = s.themes.mapNotNull { r -> r.theme?.let { Triple(themeName(it), r.plays, it) } }.take(6)
         if (themes.isNotEmpty()) {
             item { PageSection(tr("What the songs are about"), tr("From the lyrics")) }
-            item { StatCard { Shares(themes) } }
+            item { StatCard { Shares(themes, opener("theme")) } }
         }
-        val decades = s.decades.mapNotNull { r -> r.decade?.let { tr("{0}s", it) to r.plays } }.take(6)
+        val decades = s.decades.mapNotNull { r -> r.decade?.let { Triple(tr("{0}s", it), r.plays, "$it") } }.take(6)
         if (decades.isNotEmpty()) {
             item { PageSection(tr("Decades")) }
-            item { StatCard { Shares(decades) } }
+            item { StatCard { Shares(decades, opener("decade")) } }
         }
         val countries = s.countries.mapNotNull { r ->
-            r.country?.let { "${flag(it)} ${Locale("", it).getDisplayCountry().ifBlank { it }}" to r.plays }
+            r.country?.let { Triple("${flag(it)} ${Locale("", it).getDisplayCountry().ifBlank { it }}", r.plays, it) }
         }.take(6)
         if (countries.isNotEmpty()) {
             item { PageSection(tr("Countries")) }
-            item { StatCard { Shares(countries) } }
+            item { StatCard { Shares(countries, opener("country")) } }
         }
         item { Spacer(Modifier.height(20.dp)) }
     }

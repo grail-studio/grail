@@ -207,6 +207,9 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
         catalogAlbum = { GrailApp.graph.discover.shownAlbum = it; nav.navigate("catalog-album") },
         similar = { nav.navigate("similar/$it") },
         stats = { nav.navigate("stats") },
+        heard = { kind, value, period, title ->
+            nav.navigate("heard?kind=${Uri.encode(kind)}&value=${Uri.encode(value)}&period=${Uri.encode(period)}&title=${Uri.encode(title)}")
+        },
     )
     val settingsButton: @Composable () -> Unit = {
         GrailChip(Icons.Filled.Settings, tr("Settings"), { nav.navigate("settings") })
@@ -261,6 +264,12 @@ private fun Root(theme: String, onTheme: (String) -> Unit) {
                 SimilarScreen(e.arguments?.getInt("id") ?: 0, navs, pad) { addTo = it }
             }
             composable("stats") { StatsScreen(navs, pad) }
+            composable("heard?kind={kind}&value={value}&period={period}&title={title}",
+                listOf("kind", "value", "period", "title").map { k -> navArgument(k) { type = NavType.StringType; defaultValue = "" } }) { e ->
+                val a = e.arguments
+                HeardScreen(a?.getString("kind").orEmpty(), a?.getString("value").orEmpty(), a?.getString("period").orEmpty(),
+                    a?.getString("title").orEmpty(), navs, pad) { addTo = it }
+            }
             composable("catalog-album") {
                 GrailApp.graph.discover.shownAlbum?.let { CatalogAlbumScreen(it, navs, pad) }
             }

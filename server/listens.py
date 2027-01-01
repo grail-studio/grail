@@ -258,6 +258,53 @@ def span(user_id: int, at: str, tz_minutes: int = 0, limit: int = 100) -> dict:
                       for r in rows]}
 
 
+# What a stats row is, as track_facts has it: (column, a JSON list?).
+_KINDS = {"genre": ("genres", True), "style": ("styles", True), "theme": ("themes", True),
+          "artist": ("lead_artist", False), "country": ("country", False), "decade": (None, False)}
+
+
+def heard_of(user_id: int, kind: str, value: str, period: str = "month", limit: int = 200) -> dict:
+    """The tracks behind one stats row (a genre, a theme, a decade…) in the
+    period, most played first: {minutes, plays: [{id, at, plays, seconds}]},
+    the shape of span()."""
+    from database import get_conn
+    if kind not in _KINDS:
+        return {"minutes": 0, "plays": []}
+    col, listed = _KINDS[kind]
+    days = _PERIODS.get(period, 30)
+    since = time.time() - days * 86400 if days else 0
+    base = ("FROM listens l JOIN track_facts f ON f.track_id = l.track_id "
+            "WHERE l.user_id = ? AND l.played_at >= ? AND l.skipped = 0")
+    args: tuple = (user_id, since)
+    if kind == "decade":
+        try:
+            base += " AND (COALESCE(f.original_year, f.year) / 10) * 10 = ?"
+            args += (int(value),)
+        except ValueError:
+            return {"minutes": 0, "plays": []}
+    elif listed:
+        base += f" AND f.{col} LIKE ?"       # a rough cut; the exact check below
+        args += ("%" + json.dumps(value)[1:-1] + "%",)
+    else:
+        base += f" AND f.{col} = ?"
+        args += (value,)
+    with get_conn() as conn:
+        _ensure(conn)
+        rows = conn.execute(f"SELECT l.track_id AS id, MAX(l.played_at) AS at, COUNT(*) AS plays, "
+                            f"SUM(l.seconds) AS seconds, MAX(f.{col or 'year'}) AS v {base} "
+                            f"GROUP BY l.track_id ORDER BY plays DESC, seconds DESC", args).fetchall()
+    out = []
+    for r in rows:
+        if listed:
+            try:
+                if value not in json.loads(r["v"] or "[]"):
+                    continue
+            except ValueError:
+                continue
+        out.append({"id": r["id"], "at": r["at"], "plays": r["plays"], "seconds": round(r["seconds"] or 0)})
+    return {"minutes": round(sum(p["seconds"] for p in out) / 60), "plays": out[:limit]}
+
+
 def stats(user_id: int, period: str = "month", limit: int = 10, tz_minutes: int = 0) -> dict:
     """{period, hours, plays, skips, tracks, artists, genres, styles, decades,
     countries}: what this person listened to most in the period (plays that

@@ -74,6 +74,10 @@ class Listens(unittest.TestCase):
         self.assertEqual(len(s["timeline"]), 7)
         self.assertEqual(s["timeline"][-1]["minutes"], 6)          # 3 × 2 minutes, today
         self.assertEqual(len(listens.stats(7, "year")["timeline"]), 12)
+        self.assertEqual([p["id"] for p in listens.heard_of(7, "genre", "Hip Hop", "week")["plays"]], [50])
+        self.assertEqual(listens.heard_of(7, "genre", "Hip", "week")["plays"], [])
+        self.assertEqual(listens.heard_of(7, "decade", "1990", "week")["plays"][0]["plays"], 3)
+        self.assertEqual(listens.heard_of(7, "country", "US", "week")["minutes"], 6)
 
     def test_one_day_one_month(self):
         import datetime as dt
