@@ -34,3 +34,16 @@ class LyricsSense(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WordsInSimilar(unittest.TestCase):
+    def test_a_song_about_the_same_ranks_higher(self):
+        import numpy as np
+        import library_similar as ls
+        seed = {"id": 1, "artist": "a", "genres": "rock", "year": 2000}
+        items = [seed] + [{"id": i, "artist": f"b{i}", "genres": "rock", "year": 2000} for i in (2, 3)]
+        v = lambda *x: (np.array(x, np.float32), np.zeros(16, np.float32))
+        words = {1: v(1, 0), 2: v(0, 1), 3: v(1, 0)}
+        import random
+        for s in range(5):
+            self.assertEqual(ls.rank(seed, items, {}, 2, rng=random.Random(s), words=words)[0], 3)

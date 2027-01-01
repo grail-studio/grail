@@ -28,6 +28,7 @@ FALL = 0.7         # heard: the list ends this far below its fifth best...
 MIN_KEEP = 20      # another mood or genre only while the list is shorter than this
 OTHER_TONGUE = 0.4 # sung in another alphabet (by names and titles)
 FLOW = 0.5         # how much the next track leans on the one just before
+WORDS_PULL = 0.6   # how much songs about the same count (lyrics_sense.py), next to 2.0 for sound
 
 _SPLIT = re.compile(r"\\?␀|[;,:/|]|\x00")
 # Broad tags: sharing one of these alone says little.
@@ -95,7 +96,8 @@ def _song_key(it: dict) -> tuple[str, str]:
 
 
 def rank(seed: dict, items: list[dict], related: dict[str, float], limit: int,
-         rng: random.Random | None = None, sound: dict | None = None) -> list[int]:
+         rng: random.Random | None = None, sound: dict | None = None,
+         words: dict | None = None) -> list[int]:
     """Ids of the tracks most like `seed`, best first, the same artist never
     twice in a row where it can be helped.
 
@@ -105,6 +107,12 @@ def rank(seed: dict, items: list[dict], related: dict[str, float], limit: int,
     rng = rng or random.Random()
     sound = sound or {}
     heard = sound.get(seed["id"])
+    words = words or {}
+    said = words.get(seed["id"])
+
+    def about_same(tid: int) -> float:
+        """-1..1 how alike the words are; 0 when either has no lyrics."""
+        return float(said[0] @ words[tid][0]) if said is not None and tid in words else 0.0
     # Tags are patchy track by track: a track counts with its artist's too.
     by_artist: dict[str, set[str]] = {}
     for it in items:
@@ -156,7 +164,8 @@ def rank(seed: dict, items: list[dict], related: dict[str, float], limit: int,
             vec, moods = sound[it["id"]]
             alike = float(heard[0] @ vec)                # -1..1, against the library's average
             gap = mood_gap(heard[1], moods)              # library standard deviations
-            score = 2.0 * alike + 0.8 * a + 0.4 * g + y - MOOD_PULL * gap + rng.random() * 0.1
+            score = (2.0 * alike + 0.8 * a + 0.4 * g + y - MOOD_PULL * gap
+                     + WORDS_PULL * about_same(it["id"]) + rng.random() * 0.1)
             off = False
             if gap > MOOD_EDGE:
                 score -= 1.0                             # another mood: last, if at all
@@ -172,7 +181,7 @@ def rank(seed: dict, items: list[dict], related: dict[str, float], limit: int,
             continue
         if artist != seed_artist and g < 0.15:
             a *= 0.3            # "listened to by the same people", yet nothing alike
-        score = a + 0.8 * g + y + rng.random() * 0.2
+        score = a + 0.8 * g + y + 0.5 * WORDS_PULL * about_same(it["id"]) + rng.random() * 0.2
         if heard:
             score = 0.5 * score - 0.5                    # not heard yet: after those that were
         scored.append((score, it["id"], artist))

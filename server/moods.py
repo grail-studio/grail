@@ -11,7 +11,13 @@ a chain: every next track the closest to the one before. A track is in one
 mood only, the one it is most clearly. Interludes, skits and spoken pieces
 are not songs and stay out.
 
-All of it is plain arithmetic on what sound.py stored: no model runs here.
+The words count too where the lyrics were read (lyrics_sense.py): a song
+about heartbreak leans a little to Sad whatever its beat, and a song whose
+words clearly say the opposite of a mood stays out of it (a party song on a
+sad beat is not Sad, a song about grief is not Party).
+
+All of it is plain arithmetic on what sound.py and lyrics_sense.py stored:
+no model runs here.
 """
 from __future__ import annotations
 
@@ -48,6 +54,18 @@ _GATES = {
     "sad": [("valence", -1, 0.3), ("happy", -1, 0.0)],
     "happy": [("valence", 1, 0.3), ("sad", -1, 0.0)],
 }
+# What the words of each mood are about: lyrics_sense THEMES and their weight.
+_WORDS = {
+    "calm": {"nature": 1.0, "nostalgia": 0.6, "faith": 0.5, "party": -0.6, "war": -0.6},
+    "happy": {"love": 0.8, "party": 0.8, "freedom": 0.5, "sadness": -1.0, "death": -0.8, "heartbreak": -0.6},
+    "sad": {"sadness": 1.0, "heartbreak": 0.9, "loneliness": 0.8, "death": 0.6, "party": -0.8},
+    "energy": {"freedom": 0.8, "money": 0.6, "party": 0.5, "sadness": -0.5},
+    "party": {"party": 1.0, "desire": 0.6, "night": 0.6, "money": 0.4, "sadness": -1.0, "death": -0.8},
+    "dark": {"war": 1.0, "death": 0.9, "loneliness": 0.4, "love": -0.6, "party": -0.6},
+}
+WORDS_PULL = 0.3   # the words' share next to the sound's (standard scores both)
+WORDS_VETO = -1.0  # words this clearly against the mood: not in it
+
 SIZE = 30          # tracks in a list
 MIN_TRACKS = 10    # fewer: no such list
 MIN_ARTISTS = 4
@@ -232,11 +250,35 @@ def playlists(items: dict[int, dict], played: dict[str, float] | None = None) ->
     return ([mine] if mine else []) + _moods(items)
 
 
+def _words_fit(ids: list[int]) -> np.ndarray | None:
+    """[mood, track]: how much each track's words are about each mood, in
+    standard scores (NaN where the lyrics weren't read). None without lyrics."""
+    try:
+        import lyrics_sense
+        words = lyrics_sense.profiles()
+    except Exception:
+        return None
+    if not words:
+        return None
+    keys = list(lyrics_sense.THEMES)
+    out = np.full((len(_MOODS), len(ids)), np.nan, np.float32)
+    for n, (mid, *_r) in enumerate(_MOODS):
+        w = np.array([_WORDS[mid].get(k, 0.0) for k in keys], np.float32)
+        w /= np.abs(w).sum()
+        for j, tid in enumerate(ids):
+            if tid in words:
+                out[n, j] = float(words[tid][1] @ w)
+    # Back to standard scores, so a veto reads the same for every mood.
+    mu, sd = np.nanmean(out, 1, keepdims=True), np.nanstd(out, 1, keepdims=True)
+    return (out - mu) / (sd + 1e-6)
+
+
 def _moods(items: dict[int, dict]) -> list[dict]:
     global _cache
     import sound
     profiles = sound.profiles()
-    key = (sound.stamp(), len(items))
+    import lyrics_sense
+    key = (sound.stamp(), lyrics_sense.stamp(), len(items))
     if _cache and _cache[0] == key and time.time() - _cache[1] < 86400:
         return _cache[2]
     spoken = _spoken()
@@ -252,6 +294,7 @@ def _moods(items: dict[int, dict]) -> list[dict]:
     mood = np.stack([profiles[tid][1] for tid in ids])
     vecs = np.stack([profiles[tid][0] for tid in ids])
     at = {m: i for i, m in enumerate(MOODS)}
+    words = _words_fit(ids)
     # Each track goes to the one mood it is most clearly: the moods share
     # their scores (sad and calm, party and energy), lists that share tracks
     # are the same list twice.
@@ -259,7 +302,12 @@ def _moods(items: dict[int, dict]) -> list[dict]:
     for n, (mid, _t, _s, weights) in enumerate(_MOODS):
         w = np.array([weights.get(m, 0.0) for m in MOODS], np.float32)
         sc = mood @ w / np.abs(w).sum()
+        if words is not None:
+            said = words[n]
+            sc = sc + WORDS_PULL * np.nan_to_num(said)
         ok = sc >= _MIN_SCORE
+        if words is not None:
+            ok &= ~(words[n] <= WORDS_VETO)
         for name, way, least in _GATES[mid]:
             ok &= way * mood[:, at[name]] >= least
         scores[n, ok] = sc[ok]

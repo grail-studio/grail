@@ -206,6 +206,45 @@ def stamp() -> tuple:
         return ()
 
 
+_prof: tuple[tuple, dict] | None = None
+_prof_lock = threading.Lock()
+
+
+def profiles() -> dict[int, tuple[np.ndarray, np.ndarray]]:
+    """{track id: (words vector, themes)} for every song read. Like
+    sound.profiles(): the vectors centred on the library's average lyrics and
+    of unit length, so a dot product says how alike two songs' words are
+    compared with the rest of this library (about -1..1); the themes are
+    THEMES in standard scores against the library. Empty under 10 songs."""
+    global _prof
+    from database import get_conn
+    try:
+        with get_conn() as conn:
+            key = tuple(conn.execute("SELECT COUNT(*), MAX(analyzed_at) FROM track_lyrics").fetchone())
+            with _prof_lock:
+                if _prof and _prof[0] == key:
+                    return _prof[1]
+            rows = conn.execute("SELECT beets_id, vec, themes FROM track_lyrics "
+                                "WHERE vec IS NOT NULL AND themes IS NOT NULL").fetchall()
+    except Exception:
+        return {}
+    out: dict = {}
+    if len(rows) >= 10:
+        m = np.stack([np.frombuffer(r["vec"], np.float16).astype(np.float32) for r in rows])
+        m -= m.mean(0)
+        m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-6)
+        t = np.array([[json.loads(r["themes"]).get(k, 0.0) for k in THEMES] for r in rows], np.float32)
+        t = (t - t.mean(0)) / (t.std(0) + 1e-6)
+        out = {r["beets_id"]: (m[i], t[i]) for i, r in enumerate(rows)}
+    with _prof_lock:
+        _prof = (key, out)
+    return out
+
+
+def theme(z: np.ndarray, name: str) -> float:
+    return float(z[list(THEMES).index(name)])
+
+
 def track_themes(top: int = 2, lift: float = 0.8) -> dict[int, list[str]]:
     """{track id: its themes}: those it is nearest to compared with the rest
     of the library (at least `lift` standard deviations above the library's

@@ -2196,7 +2196,8 @@ def api_library_similar(track_id: int):
     from search import country_block
     banned = country_block.blocked_ids(rows)
     items = [i for i in items if i["id"] not in banned or i["id"] == track_id]
-    ids = ls.rank(seed, items, related, limit, sound=sound.profiles())
+    import lyrics_sense
+    ids = ls.rank(seed, items, related, limit, sound=sound.profiles(), words=lyrics_sense.profiles())
     if deezer_ok:     # a list made without Deezer is asked again next time
         if len(_similar_cache) > 300:
             _similar_cache.clear()
