@@ -205,6 +205,26 @@ class DownloadManager:
 
         raise ValueError(f"Unknown source: {source}")
 
+    async def _another_song(self, item: dict, path: Path, key: tuple[str, str]) -> bool:
+        """The file is held against Deezer's preview of the song asked for
+        (downloader/verify.py): another song is thrown away and the next
+        copy tried. Can't tell (no preview, say): kept, as before."""
+        from downloader import verify
+        artist = item.get("wanted_artist") or item.get("artist") or ""
+        title = item.get("wanted_title") or item.get("title") or ""
+        try:
+            same, why = await verify.is_the_song(path, artist, title)
+        except Exception:
+            logger.warning("Checking download %d against the preview failed", item["id"], exc_info=True)
+            return False
+        logger.info("Download %d: %s (%s)", item["id"],
+                    {True: "the song asked for", False: "another song", None: "can't tell"}[same], why)
+        if same is not False:
+            return False
+        self._soulseek.reasons[key] = "another song"
+        path.unlink(missing_ok=True)
+        return True
+
     def _failure_text(self, item: dict) -> str:
         """Why the last person asked didn't send it, in plain words."""
         fallbacks = json.loads(item.get("candidates_json") or "[]")
@@ -223,6 +243,7 @@ class DownloadManager:
             (("not shared", "not available"), "no longer shares this file"),
             (("no answer in their queue",), "kept us waiting in the queue too long"),
             (("offline", "failed to connect", "unreachable"), "is offline"),
+            (("another song",), "had another song under that name"),
             (("closed", "timed out", "stalled", "timeout"), "lost the connection"),
         ):
             if any(w in why for w in words):
@@ -256,6 +277,8 @@ class DownloadManager:
             )
             if result is not None:
                 live.finished(item["id"])
+                if await self._another_song(item, Path(result), (username, remote_path)):
+                    continue
                 return result, username, self._soulseek.last_speed_kbps
             if self._was_cancelled(item["id"]):
                 return None, "", 0.0
