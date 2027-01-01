@@ -61,6 +61,7 @@ import app.grail.android.ui.AddToPlaylistDialog
 import app.grail.android.ui.AdminScreen
 import app.grail.android.ui.AlbumScreen
 import app.grail.android.ui.StatsScreen
+import app.grail.android.ui.HeardScreen
 import app.grail.android.ui.AlbumsScreen
 import app.grail.android.ui.ArtistScreen
 import app.grail.android.ui.ArtistsScreen
