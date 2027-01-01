@@ -112,6 +112,39 @@ def is_named(r, title: str, artist: str = "") -> bool:
     return len(extra) <= max(1, len(wanted) // 2)
 
 
+_CYR = str.maketrans({"а": "a", "б": "b", "в": "v", "г": "g", "ґ": "g", "д": "d", "е": "e", "є": "ie", "ё": "e",
+                      "ж": "zh", "з": "z", "и": "i", "і": "i", "ї": "i", "й": "i", "к": "k", "л": "l", "м": "m",
+                      "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h",
+                      "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sch", "ъ": "", "ы": "y", "ь": "", "э": "e",
+                      "ю": "iu", "я": "ia"})
+_NOT_NAMES = {"the", "and", "feat", "band", "with", "des", "les", "los", "der", "die"}
+
+
+def by_artist(r, artist: str) -> bool:
+    """The artist is somewhere in the copy's path (folders or file name),
+    in either script: "Odyn v Kanoe" is Один в каное. A file named like the
+    song in someone else's folder ("Вячеслав Мясников - Небо Италии" for
+    Один в каное's "Небо") is another song. No artist known: any."""
+    from difflib import SequenceMatcher
+    from search.soulseek import _words
+
+    def latin(words):
+        return [w.translate(_CYR).replace("y", "i") for w in words]
+
+    names = [w for w in _words(artist, 3) if w not in _NOT_NAMES] or _words(artist, 2)
+    if not names:
+        return True
+    path = (r.extra.get("remote_path") or r.title or "").replace("_", " ")
+    have = set(latin(_words(path, 2)))
+    for w in latin(names):
+        # A letter off, spelled another way ("kanoie"/"kanoe"); not any word
+        # that merely shares letters ("rodina" is not "odin").
+        if w in have or (len(w) >= 5 and any(h[0] == w[0] and abs(len(h) - len(w)) <= 1
+                                             and SequenceMatcher(None, w, h).ratio() >= 0.8 for h in have)):
+            return True
+    return False
+
+
 _VINYL = re.compile(r"vinyl|\b\d?lp\b|needle\s?drop|[\\/][a-d]\d-", re.I)
 
 
@@ -148,7 +181,7 @@ def rank(engine, results, ref, artist: str, title: str, youtube: bool = False) -
     def right_song(s, r) -> bool:
         name = " ".join(re.split(r"[\\/]", r.extra.get("remote_path") or r.title)[-2:]).replace("_", " ")
         other = {m.group(0).lower() for m in _OTHER_VERSION.finditer(name)} - asked
-        return is_named(r, title, artist) and not s.is_transcoded and not other and s.total >= top - 25
+        return is_named(r, title, artist) and by_artist(r, artist) and not s.is_transcoded and not other and s.total >= top - 25
 
     return sorted(scored, key=lambda x: (
         not right_song(*x), -_sound(x[1]), not x[1].extra.get("free_slot", True),
@@ -205,7 +238,7 @@ async def elsewhere(job_id: str, engine, manager, item: dict) -> None:
                                            filters=SearchFilters(sources=["soulseek"], flac_only=False))
     fresh = []
     for r in results:
-        if not is_named(r, title, artist):
+        if not is_named(r, title, artist) or not by_artist(r, artist):
             continue
         # A copy whose first owner failed may still be had from another one.
         if r.extra.get("username") in failed:
@@ -269,7 +302,7 @@ async def track(job_id: str, engine, manager, beets, artist: str, title: str, al
                 filters=SearchFilters(sources=sources, flac_only=False),
             )
         if not youtube:
-            results = [r for r in results if is_named(r, title, artist)]
+            results = [r for r in results if is_named(r, title, artist) and by_artist(r, artist)]
         if results:
             break
     if not results:

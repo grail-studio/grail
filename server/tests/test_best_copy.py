@@ -13,7 +13,7 @@ def copy(user, path, fmt="FLAC", kbps=None, rate=44100, depth=16, score=80, tran
         rate = depth = None
     r = SearchResult(source="soulseek", source_id=f"{user}/{path}", title="Lost", format=fmt, bitrate_kbps=kbps,
                      quality_rating=rate_quality(fmt, kbps, rate, depth), download_url=f"soulseek://{user}/{path}",
-                     extra={"username": user, "remote_path": path, "others": list(others)})
+                     extra={"username": user, "remote_path": "Swimming Paul\\" + path, "others": list(others)})
     r.score = types.SimpleNamespace(total=score, is_transcoded=transcoded)
     return r
 

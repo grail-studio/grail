@@ -27,5 +27,26 @@ class IsNamedTest(unittest.TestCase):
             self.assertTrue(is_named(_copy(path), title, artist), path)
 
 
+class ByArtistTest(unittest.TestCase):
+    def test_someone_elses_song_of_that_name_is_not_it(self):
+        from downloader.best import by_artist
+        other = _copy(r"L2jLiga/music\Вячеслав Мясников\Родина моя (2021) [FLAC Lossless]"
+                      r"\Вячеслав Мясников - Родина моя - 07 - Небо Италии.flac")
+        self.assertFalse(by_artist(other, "Один в каное"))
+        self.assertFalse(by_artist(_copy(r"CD\VA - 1995\05. Ю. Гуляев - Обнимая небо.flac"), "Один в каное"))
+
+    def test_the_artist_in_any_script_is(self):
+        from downloader.best import by_artist
+        for path, artist in [
+            (r"m\Один в каное\2016 - Один в каное\01 - Небо.flac", "Один в каное"),
+            (r"m\Odyn v Kanoe - Odyn v Kanoe (2016)\01 Nebo.flac", "Один в каное"),
+            (r"m\Massive Attack\Mezzanine\01 Angel.flac", "Massive Attack"),
+            (r"m\Kendrick\GNX\man at the garden.flac", "Kendrick Lamar"),
+            (r"m\U2\Boy\01 I Will Follow.flac", "U2"),
+        ]:
+            self.assertTrue(by_artist(_copy(path), artist), path)
+        self.assertTrue(by_artist(_copy(r"x\01 Song.flac"), ""))
+
+
 if __name__ == "__main__":
     unittest.main()
