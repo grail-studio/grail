@@ -85,6 +85,8 @@ def fresh_ids(ids, db_path: Path | None = None) -> dict[int, int]:
         conn.close()
     if moved:
         logger.info("New tracks given fresh ids (theirs were used before): %s", moved)
+    import song_keys
+    song_keys.carry([moved.get(i, i) for i in ids if i], db_path)
     return moved
 
 
@@ -196,6 +198,8 @@ def remove_item_by_path(path: Path | str, db_path: Path | None = None) -> bool:
         conn.close()
         return False
     item_id = row[0]
+    import song_keys
+    song_keys.forget(item_id, db_path)
     conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
     conn.execute("DELETE FROM item_attributes WHERE entity_id = ?", (item_id,))
     conn.commit()
@@ -524,6 +528,8 @@ class BeetsLibrary:
             return _item_to_dict(row, quality)
 
     def remove_item(self, item_id: int) -> bool:
+        import song_keys
+        song_keys.forget(item_id)
         with _conn() as conn:
             cur = conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
             conn.commit()
