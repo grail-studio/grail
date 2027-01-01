@@ -128,6 +128,8 @@ data class PlayerSnapshot(
     val radioMode: Boolean,
     val shuffle: Boolean = false,
     val radioSource: String? = null,
+    /** Queue tracks the radio lined up (`_qsrc` "radio"), not the person. */
+    val radioIds: Set<Int> = emptySet(),
 ) {
     val current: Track? get() = queue.getOrNull(currentIdx)
     val isPlaying: Boolean get() = status == "playing"
@@ -149,6 +151,11 @@ data class PlayerSnapshot(
                 radioMode = prim("radio_mode")?.booleanOrNull ?: false,
                 shuffle = prim("shuffle")?.booleanOrNull ?: false,
                 radioSource = prim("radio_source")?.takeIf { it.isString }?.content,
+                radioIds = (o["queue"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: emptyList())
+                    .mapNotNull { q ->
+                        val t = q as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                        if ((t["_qsrc"] as? JsonPrimitive)?.content == "radio") (t["id"] as? JsonPrimitive)?.intOrNull else null
+                    }.toSet(),
             )
         }
     }

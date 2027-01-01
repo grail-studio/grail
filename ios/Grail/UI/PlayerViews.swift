@@ -180,56 +180,75 @@ private struct QueueList: View {
     }
 
     var body: some View {
+        let rows = keyed(player.upNext)
+        let mine = rows.filter { !player.isRadioPick($0.track) }
+        let radio = rows.filter { player.isRadioPick($0.track) }
         List {
             Group {
                 // A row, not a Section: a plain list's header sticks over the rows behind it.
                 HStack {
-                    Text(L("Up next")).font(.headline)
+                    Text(L("Next in queue")).font(.headline)
                     Spacer()
-                    if !player.upNext.isEmpty {
+                    if !mine.isEmpty {
                         Button(L("Clear"), role: .destructive) { player.clearUpNext() }
                             .buttonStyle(.borderless)
                     }
                 }
                 .listRowSeparator(.hidden)
-                if player.upNext.isEmpty {
+                if mine.isEmpty {
                     Text(L("Nothing queued")).foregroundStyle(.secondary)
                 }
                 // Each row is known by its track (and which copy of it), not by its
                 // place: keyed by place, a row being dragged didn't move on screen
                 // (only the order changed once it was let go).
-                ForEach(keyed(player.upNext), id: \.key) { row in
-                    let offset = row.offset, track = row.track
-                    let queueIndex = player.index + 1 + offset
-                    // Not TrackRow: its own swipe actions would clash with "Remove".
-                    HStack(spacing: 12) {
-                        CoverView(track: track, size: 40, corner: 6)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(track.displayTitle).lineLimit(1)
-                            Text(line(track)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
+                ForEach(mine, id: \.key) { row in queueRow(row) }
+                    // Hold a row and drag it to change the order.
+                    .onMove { from, to in move(mine, from, to) }
+                if !radio.isEmpty {
+                    HStack(spacing: 6) {
+                        Image(systemName: "dot.radiowaves.left.and.right")
+                        Text(L("Next from the radio")).font(.headline)
                     }
-                    .opacity(player.canPlay(track) ? 1 : 0.4)
-                    .contentShape(Rectangle())
-                    .onTapGesture { player.jump(to: queueIndex) }
-                        .swipeActions {
-                            Button(role: .destructive) { player.removeFromQueue(at: queueIndex) } label: {
-                                Label(L("Remove"), systemImage: "minus.circle")
-                            }
-                        }
-                }
-                // Hold a row and drag it to change the order.
-                .onMove { from, to in
-                    guard let f = from.first else { return }
-                    let base = player.index + 1
-                    player.moveInQueue(from: base + f, to: base + (to > f ? to - 1 : to))
+                    .padding(.top, 10)
+                    .listRowSeparator(.hidden)
+                    ForEach(radio, id: \.key) { row in queueRow(row) }
+                        .onMove { from, to in move(radio, from, to) }
                 }
             }
             // Rows sit on the cream page, not on white.
             .listRowBackground(Color.clear)
         }
         .listStyle(.plain)
+    }
+
+    private func queueRow(_ row: Keyed) -> some View {
+        let track = row.track
+        let queueIndex = player.index + 1 + row.offset
+        // Not TrackRow: its own swipe actions would clash with "Remove".
+        return HStack(spacing: 12) {
+            CoverView(track: track, size: 40, corner: 6)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(track.displayTitle).lineLimit(1)
+                Text(line(track)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .opacity(player.canPlay(track) ? 1 : 0.4)
+        .contentShape(Rectangle())
+        .onTapGesture { player.jump(to: queueIndex) }
+        .swipeActions {
+            Button(role: .destructive) { player.removeFromQueue(at: queueIndex) } label: {
+                Label(L("Remove"), systemImage: "minus.circle")
+            }
+        }
+    }
+
+    /// A drag within one part: its rows' places in the whole queue.
+    private func move(_ part: [Keyed], _ from: IndexSet, _ to: Int) {
+        guard let f = from.first, f < part.count else { return }
+        let base = player.index + 1
+        let target = to > f ? part[min(to, part.count) - 1].offset : part[min(to, part.count - 1)].offset
+        player.moveInQueue(from: base + part[f].offset, to: base + target)
     }
 }
 

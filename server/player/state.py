@@ -445,7 +445,12 @@ class PlayerState:
                 self._cmd_reorder(self._find(kwargs.get("from_idx"), kwargs.get("track_id")), kwargs.get("to_idx"))
             elif cmd == "clear":
                 keep = self._queue[self._current_idx] if 0 <= self._current_idx < len(self._queue) else None
-                self._queue = [keep] if keep else []
+                # With the radio on, what it lined up stays: Clear takes
+                # what the person queued (and the album going on), and the
+                # radio goes on as it was.
+                radio = ([t for t in self._queue[self._current_idx + 1:] if t.get("_qsrc") == "radio"]
+                         if self._radio_mode and keep else [])
+                self._queue = ([keep] + radio) if keep else []
                 self._current_idx = 0 if keep else -1
                 self._shuffle_order = None
             elif cmd == "volume":

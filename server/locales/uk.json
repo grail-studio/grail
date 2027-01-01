@@ -1644,5 +1644,7 @@
  "Hidden artists are left out of your library, search, Discover, moods and radio. Only for you.": "Прихованих виконавців не буде у твоїй бібліотеці, пошуку, огляді, настроях і радіо. Тільки для тебе.",
  "Blocked artists are never downloaded, shown or played, for anyone.": "Заблокованих виконавців ніхто не завантажить, не побачить і не почує.",
  "Hide {0}?": "Приховати {0}?",
- "Block {0} for everyone?": "Заблокувати {0} для всіх?"
+ "Block {0} for everyone?": "Заблокувати {0} для всіх?",
+ "Next in queue": "Далі в черзі",
+ "Next from the radio": "Далі з радіо"
 }

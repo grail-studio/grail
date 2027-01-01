@@ -572,14 +572,24 @@ class PlayerController(
         _message.value = if (list.size == 1) tr("Added to the queue") else tr("Added {0} tracks to the queue", list.size)
     }
 
-    /** Everything after the current track goes. */
+    /** Lined up by the radio, not by the person (here, or on the speaker controlled). */
+    fun isRadioPick(id: Int): Boolean =
+        remote?.let { id in it.snapshot.value.radioIds } ?: (id in radioQueued)
+
+    /** Everything after the current track goes; with the radio on, what it
+     *  lined up stays and it goes on. */
     fun clearUpNext() {
         remote?.let { it.send("clear"); return }
         userQueued.clear()
+        val keepRadio = _state.value.radio != null
         withController { c ->
             val from = c.currentMediaItemIndex + 1
-            if (from < c.mediaItemCount) c.removeMediaItems(from, c.mediaItemCount)
+            for (i in c.mediaItemCount - 1 downTo from) {
+                val id = c.getMediaItemAt(i).mediaId.toIntOrNull()
+                if (!(keepRadio && id != null && id in radioQueued)) c.removeMediaItem(i)
+            }
         }
+        if (!keepRadio) radioQueued.clear()
     }
 
     /** Move a queued track from [from] to [to] (both queue indices). */

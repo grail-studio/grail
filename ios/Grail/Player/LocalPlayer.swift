@@ -77,6 +77,11 @@ final class LocalPlayer: ObservableObject {
 
     var current: Track? { queue.indices.contains(index) ? queue[index] : nil }
     var upNext: ArraySlice<Track> { index + 1 < queue.count ? queue[(index + 1)...] : [] }
+    /// Lined up by the radio, not by the person (here, or on the speaker
+    /// this phone controls).
+    func isRadioPick(_ track: Track) -> Bool {
+        remote != nil ? remoteRadio.contains(track.id) : radioQueued.contains(track.id)
+    }
 
     private let player = AVPlayer()
     private let downloads: DownloadStore
@@ -321,8 +326,10 @@ final class LocalPlayer: ObservableObject {
         }
         guard index >= 0 else { return }
         userQueued = []
-        queue = Array(queue.prefix(index + 1))
-        radioQueued = []
+        // With the radio on, what it lined up stays and it goes on.
+        let keep = radio != nil ? upNext.filter { radioQueued.contains($0.id) } : []
+        queue = Array(queue.prefix(index + 1)) + keep
+        radioQueued = Set(keep.map(\.id))
         unshuffled = nil
         shuffleOn = false
         topUpRadio()

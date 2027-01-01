@@ -234,11 +234,17 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
             if (st.upNext.isNotEmpty()) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PageSection(tr("Up next"), modifier = Modifier.weight(1f))
-                        GrailChip(tr("Clear"), { g.player.clearUpNext() })
+                        PageSection(tr("Next in queue"), modifier = Modifier.weight(1f))
+                        if (st.upNext.any { !g.player.isRadioPick(it.id) }) GrailChip(tr("Clear"), { g.player.clearUpNext() })
                     }
                 }
                 itemsIndexed(st.upNext, key = { i, q -> "n$i-${q.id}" }) { i, q ->
+                    Column {
+                    // Where the radio's picks begin (they come last): a heading over them.
+                    if (g.player.isRadioPick(q.id) && (i == 0 || !g.player.isRadioPick(st.upNext[i - 1].id))) {
+                        Text(tr("Next from the radio"), style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+                    }
                     val index = st.index + 1 + i
                     val count = st.upNext.size
                     // Where the held row would land, and how the others make room for it.
@@ -287,6 +293,7 @@ fun NowPlayingSheet(nav: Nav, onDismiss: () -> Unit) {
                             },
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
                     }
                 }
             }
