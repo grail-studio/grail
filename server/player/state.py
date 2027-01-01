@@ -839,7 +839,8 @@ class PlayerState:
         def write():
             try:
                 import listens
-                listens.record(user, tid, h["at"], h["max"], track_seconds=h["len"], source=src, device=device)
+                listens.record_with_jam(user, tid, h["at"], h["max"], track_seconds=h["len"], source=src,
+                                        device=device)
             except Exception:
                 logger.warning("Listen not kept", exc_info=True)
         threading.Thread(target=write, daemon=True).start()

@@ -658,7 +658,7 @@ def api_sync():
         try:
             src = p.get("source") if isinstance(p.get("source"), str) else None
             ended = p.get("finished")
-            listens.record(uid, tid, at, secs, track_seconds=length, source=src, device="phone",
+            listens.record_with_jam(uid, tid, at, secs, track_seconds=length, source=src, device="phone",
                            offline=bool(p.get("offline")), listen_id=str(p["id"])[:64],
                            ended=ended if isinstance(ended, bool) else None)
         except Exception:

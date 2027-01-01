@@ -100,3 +100,16 @@ class Listens(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JamListens(unittest.TestCase):
+    def test_a_guest_hears_the_hosts_music(self):
+        with database.get_conn() as c:
+            c.execute("INSERT OR IGNORE INTO jam_members (host_id, user_id, status) VALUES (41, 42, 'joined')")
+            c.execute("INSERT OR IGNORE INTO jam_members (host_id, user_id, status) VALUES (41, 43, 'invited')")
+        self.assertTrue(listens.record_with_jam(41, 70, time.time(), 120, track_seconds=200, listen_id="p1"))
+        self.assertFalse(listens.record_with_jam(41, 70, time.time(), 120, track_seconds=200, listen_id="p1"))
+        with database.get_conn() as c:
+            got = {r["user_id"]: r["n"] for r in c.execute(
+                "SELECT user_id, COUNT(*) AS n FROM listens WHERE track_id = 70 GROUP BY user_id")}
+        self.assertEqual(got, {41: 1, 42: 1})

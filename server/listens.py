@@ -119,6 +119,25 @@ def record(user_id: int | None, track_id: int, played_at: float, seconds: float,
         return cur.rowcount > 0
 
 
+def record_with_jam(host_id: int | None, track_id: int, played_at: float, seconds: float, **kw) -> bool:
+    """One play for the person whose music it was, and the same play for
+    everyone in their jam: a guest hears the host's music (on the host's
+    speaker or alongside), and their phone sends nothing for it."""
+    new = record(host_id, track_id, played_at, seconds, **kw)
+    if not new or host_id is None:
+        return new
+    try:
+        import accounts
+        guests = accounts.jam_guest_ids(host_id)
+    except Exception:
+        guests = []
+    lid = kw.pop("listen_id", None)
+    for g in guests:
+        if g != host_id:
+            record(g, track_id, played_at, seconds, listen_id=f"{lid}:jam:{g}" if lid else None, **kw)
+    return new
+
+
 # ── Track facts ───────────────────────────────────────────────────────────
 
 _facts_stamp: tuple | None = None
