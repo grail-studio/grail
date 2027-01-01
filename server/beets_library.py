@@ -36,6 +36,58 @@ def _artist_overlap(want: str, have: str | None) -> bool:
     return bool(have) and (f" {want} " in f" {have} " or f" {have} " in f" {want} ")
 
 
+def _high(conn) -> int:
+    """The highest track id ever given out. SQLite gives a new row the
+    highest id there is + 1, so deleting the newest track handed its id to
+    the next one: phones keep covers, likes, plays and saved files by id, and
+    showed the deleted track's cover on the new one. Kept in the library's
+    own database, set to today's highest the first time."""
+    conn.execute("CREATE TABLE IF NOT EXISTS grail_ids (k TEXT PRIMARY KEY, high INTEGER)")
+    row = conn.execute("SELECT high FROM grail_ids WHERE k = 'items'").fetchone()
+    if row is None:
+        top = conn.execute("SELECT COALESCE(MAX(id), 0) FROM items").fetchone()[0]
+        conn.execute("INSERT INTO grail_ids VALUES ('items', ?)", (top,))
+        conn.commit()
+        return top
+    return row[0]
+
+
+def note_ids(db_path: Path | None = None) -> None:
+    """Remember today's highest id (at start, before anything is deleted)."""
+    conn = sqlite3.connect(str(db_path or config.beets.db_path))
+    try:
+        top = conn.execute("SELECT COALESCE(MAX(id), 0) FROM items").fetchone()[0]
+        if top > _high(conn):
+            conn.execute("UPDATE grail_ids SET high = ? WHERE k = 'items'", (top,))
+            conn.commit()
+    finally:
+        conn.close()
+
+
+def fresh_ids(ids, db_path: Path | None = None) -> dict[int, int]:
+    """Tracks just added that got an id given out before: moved to new ones
+    (their extra attributes too). {old: new} for those moved."""
+    moved: dict[int, int] = {}
+    conn = sqlite3.connect(str(db_path or config.beets.db_path))
+    try:
+        high = _high(conn)
+        for old in sorted(i for i in ids if i):
+            if old <= high:
+                high += 1
+                conn.execute("UPDATE items SET id = ? WHERE id = ?", (high, old))
+                conn.execute("UPDATE item_attributes SET entity_id = ? WHERE entity_id = ?", (high, old))
+                moved[old] = high
+            else:
+                high = old
+        conn.execute("UPDATE grail_ids SET high = ? WHERE k = 'items'", (high,))
+        conn.commit()
+    finally:
+        conn.close()
+    if moved:
+        logger.info("New tracks given fresh ids (theirs were used before): %s", moved)
+    return moved
+
+
 def add_file_to_db(file_path: Path, db_path: Path | None = None) -> bool:
     """Add a single audio file to the beets SQLite DB using existing tags.
 
@@ -56,12 +108,14 @@ def add_file_to_db(file_path: Path, db_path: Path | None = None) -> bool:
             except Exception:
                 pass
             return False
+        note_ids(db_path)
         item = _BItem.from_path(str(file_path))
         lib.add(item)
         try:
             lib.close()
         except Exception:
             pass
+        fresh_ids([item.id], db_path)
         return True
     except Exception as e:
         logger.debug("beets API add_file failed for %s: %s", file_path.name, e)
@@ -78,6 +132,7 @@ def add_file_to_db(file_path: Path, db_path: Path | None = None) -> bool:
                 v = v[0] if v else default
             return str(v).strip() if v else default
 
+        note_ids(db_path)
         conn = sqlite3.connect(str(db_path))
         # Skip if already present
         existing = conn.execute("SELECT id FROM items WHERE path = ?",
@@ -114,8 +169,11 @@ def add_file_to_db(file_path: Path, db_path: Path | None = None) -> bool:
                 now, file_path.stat().st_mtime,
             ),
         )
+        new_id = conn.execute("SELECT id FROM items WHERE path = ?", (str(file_path).encode("utf-8"),)).fetchone()
         conn.commit()
         conn.close()
+        if new_id:
+            fresh_ids([new_id[0]], db_path)
         return True
     except Exception as e:
         logger.warning("Direct SQLite add_file failed for %s: %s", file_path.name, e)

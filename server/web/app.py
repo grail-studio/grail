@@ -145,6 +145,14 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 90,
 )
 
+# Remember the highest track id before anything can be deleted: it is never
+# given out again (beets_library.fresh_ids).
+try:
+    from beets_library import note_ids as _note_ids
+    _note_ids()
+except Exception:
+    logger.warning("Could not note the highest track id", exc_info=True)
+
 # On startup: reset any downloads that were mid-flight when the process last died
 _stuck = reset_stuck_downloads()
 if _stuck:
@@ -2519,6 +2527,8 @@ def _scan_files_into_beets_db(music_dir: Path, db_path: Path) -> int:
             key = (str(fpath.parent), (item.albumartist or "").lower(), (item.album or "").lower())
             groups.setdefault(key, []).append(item)
         inserted = 0
+        from beets_library import fresh_ids, note_ids
+        note_ids()
         for (_, _, album), items in groups.items():
             try:
                 if album:
@@ -2527,6 +2537,7 @@ def _scan_files_into_beets_db(music_dir: Path, db_path: Path) -> int:
                     for item in items:
                         lib.add(item)
                 inserted += len(items)
+                fresh_ids([getattr(i, "id", None) for i in items])
             except Exception as e:
                 logger.debug("beets API skip a group of %d: %s", len(items), e)
 
