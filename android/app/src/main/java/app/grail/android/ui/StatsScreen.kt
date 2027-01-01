@@ -56,6 +56,7 @@ import java.util.Locale
 @Serializable
 data class StatRow(
     val artist: String? = null, val genre: String? = null, val country: String? = null, val decade: Int? = null,
+    val theme: String? = null,
     val plays: Int = 0, @SerialName("track_id") val trackId: Int? = null,
 )
 
@@ -71,6 +72,7 @@ data class ListeningStats(
     val hours: Double = 0.0, val how: Map<String, Int> = emptyMap(), val clock: List<Int> = emptyList(),
     val timeline: List<StatPoint> = emptyList(), val tracks: List<StatTrack> = emptyList(),
     val artists: List<StatRow> = emptyList(), val genres: List<StatRow> = emptyList(),
+    val themes: List<StatRow> = emptyList(),
     val decades: List<StatRow> = emptyList(), val countries: List<StatRow> = emptyList(),
 )
 
@@ -160,6 +162,27 @@ private fun Shares(rows: List<Pair<String, Int>>) {
             )
         }
     }
+}
+
+/** What the lyrics are about (lyrics_sense.py THEMES), in words. */
+fun themeName(id: String): String = when (id) {
+    "love" -> tr("Romance")
+    "heartbreak" -> tr("Heartbreak")
+    "party" -> tr("Party")
+    "sadness" -> tr("Sadness")
+    "war" -> tr("War")
+    "money" -> tr("Money and success")
+    "road" -> tr("The road")
+    "nostalgia" -> tr("Memories")
+    "loneliness" -> tr("Loneliness")
+    "freedom" -> tr("Freedom")
+    "faith" -> tr("Faith")
+    "night" -> tr("Night and the city")
+    "self" -> tr("Finding yourself")
+    "death" -> tr("Loss and death")
+    "desire" -> tr("Desire")
+    "nature" -> tr("Nature")
+    else -> id
 }
 
 private fun flag(code: String): String =
@@ -362,6 +385,11 @@ fun StatsScreen(nav: Nav, padding: PaddingValues) {
         if (genres.isNotEmpty()) {
             item { PageSection(tr("Genres")) }
             item { StatCard { Shares(genres) } }
+        }
+        val themes = s.themes.mapNotNull { r -> r.theme?.let { themeName(it) to r.plays } }.take(6)
+        if (themes.isNotEmpty()) {
+            item { PageSection(tr("What the songs are about"), tr("From the lyrics")) }
+            item { StatCard { Shares(themes) } }
         }
         val decades = s.decades.mapNotNull { r -> r.decade?.let { tr("{0}s", it) to r.plays } }.take(6)
         if (decades.isNotEmpty()) {

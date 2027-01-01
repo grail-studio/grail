@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS track_facts (
     bpm INTEGER, musical_key TEXT, language TEXT, label TEXT,
     length REAL,
     mb_trackid TEXT, mb_artistid TEXT, mb_albumid TEXT,
-    updated_at REAL
+    updated_at REAL,
+    themes TEXT         -- JSON list, what the lyrics are about (lyrics_sense.py)
 );
 """
 _ready = False
@@ -72,6 +73,8 @@ def _ensure(conn) -> None:
     conn.executescript(_SCHEMA)
     if "finished" not in {r["name"] for r in conn.execute("PRAGMA table_info(listens)")}:
         conn.execute("ALTER TABLE listens ADD COLUMN finished INTEGER NOT NULL DEFAULT 0")
+    if "themes" not in {r["name"] for r in conn.execute("PRAGMA table_info(track_facts)")}:
+        conn.execute("ALTER TABLE track_facts ADD COLUMN themes TEXT")
     # The phones' plays from before (synced_plays), once.
     try:
         conn.execute("""INSERT OR IGNORE INTO listens (id, user_id, track_id, played_at, seconds, device)
@@ -127,6 +130,7 @@ def refresh_facts(force: bool = False) -> int:
     written (0 when nothing changed)."""
     global _facts_stamp
     import config
+    import lyrics_sense
     import sound
     from database import get_conn, mb_cache_get
     from search import country_block
@@ -135,7 +139,7 @@ def refresh_facts(force: bool = False) -> int:
     beets.row_factory = sqlite3.Row
     try:
         lib_stamp = beets.execute("SELECT COUNT(*), MAX(mtime), MAX(added) FROM items").fetchone()
-        stamp = (tuple(lib_stamp), sound.stamp())
+        stamp = (tuple(lib_stamp), sound.stamp(), lyrics_sense.stamp())
         if not force and stamp == _facts_stamp:
             return 0
         rows = beets.execute(
@@ -149,6 +153,7 @@ def refresh_facts(force: bool = False) -> int:
         styles = {r["beets_id"]: r["styles"] for r in
                   conn.execute("SELECT beets_id, styles FROM track_sound WHERE styles IS NOT NULL")} \
             if conn.execute("SELECT 1 FROM sqlite_master WHERE name='track_sound'").fetchone() else {}
+        themes = lyrics_sense.track_themes()
         now = time.time()
         out = []
         for r in rows:
@@ -164,9 +169,10 @@ def refresh_facts(force: bool = False) -> int:
                         json.dumps(list(dict.fromkeys(tags)), ensure_ascii=False),
                         styles.get(r["id"]), country, r["bpm"] or None, r["initial_key"] or None,
                         r["language"] or None, r["label"] or None, r["length"] or None,
-                        r["mb_trackid"] or None, r["mb_artistid"] or None, r["mb_albumid"] or None, now))
+                        r["mb_trackid"] or None, r["mb_artistid"] or None, r["mb_albumid"] or None, now,
+                        json.dumps(themes[r["id"]]) if r["id"] in themes else None))
         conn.execute("DELETE FROM track_facts")
-        conn.executemany("INSERT INTO track_facts VALUES (" + ",".join("?" * 20) + ")", out)
+        conn.executemany("INSERT INTO track_facts VALUES (" + ",".join("?" * 21) + ")", out)
     _facts_stamp = stamp
     return len(out)
 
@@ -312,6 +318,7 @@ def stats(user_id: int, period: str = "month", limit: int = 10, tz_minutes: int 
             "artists": top("f.lead_artist", "artist"),
             "genres": top_json("genres", "genre"),
             "styles": top_json("styles", "style"),
+            "themes": top_json("themes", "theme"),
             "decades": top("(COALESCE(f.original_year, f.year) / 10) * 10", "decade"),
             "countries": top("f.country", "country"),
         }

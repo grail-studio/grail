@@ -22,14 +22,15 @@ struct ListeningStats: Decodable {
     let tracks: [TopTrack]
     let artists: [Count]
     let genres: [Count]
+    let themes: [Count]
     let decades: [Count]
     let countries: [Count]
 
     private enum Keys: String, CodingKey {
-        case period, plays, skips, finished, hours, how, clock, timeline, tracks, artists, genres, decades, countries
+        case period, plays, skips, finished, hours, how, clock, timeline, tracks, artists, genres, themes, decades, countries
     }
     private struct Row: Decodable {
-        let artist: String?, genre: String?, country: String?
+        let artist: String?, genre: String?, country: String?, theme: String?
         let decade: Int?
         let plays: Int
         let track_id: Int?
@@ -53,6 +54,7 @@ struct ListeningStats: Decodable {
         }
         artists = counts(.artists) { $0.artist }
         genres = counts(.genres) { $0.genre }
+        themes = counts(.themes) { $0.theme.map(themeName) }
         decades = counts(.decades) { $0.decade.map { L("{0}s", $0) } }
         countries = counts(.countries) { $0.country }
     }
@@ -64,6 +66,29 @@ struct StatsSpan: Decodable {
     let at: String
     let minutes: Int
     let plays: [Play]
+}
+
+/// What the lyrics are about (lyrics_sense.py THEMES), in words.
+func themeName(_ id: String) -> String {
+    switch id {
+    case "love": L("Romance")
+    case "heartbreak": L("Heartbreak")
+    case "party": L("Party")
+    case "sadness": L("Sadness")
+    case "war": L("War")
+    case "money": L("Money and success")
+    case "road": L("The road")
+    case "nostalgia": L("Memories")
+    case "loneliness": L("Loneliness")
+    case "freedom": L("Freedom")
+    case "faith": L("Faith")
+    case "night": L("Night and the city")
+    case "self": L("Finding yourself")
+    case "death": L("Loss and death")
+    case "desire": L("Desire")
+    case "nature": L("Nature")
+    default: id
+    }
 }
 
 extension APIClient {
@@ -322,6 +347,11 @@ struct StatsView: View {
         if !s.genres.isEmpty {
             PageSection(title: L("Genres"), subtitle: nil) {
                 StatCard { shares(Array(s.genres.prefix(6))) }
+            }
+        }
+        if !s.themes.isEmpty {
+            PageSection(title: L("What the songs are about"), subtitle: L("From the lyrics")) {
+                StatCard { shares(Array(s.themes.prefix(6))) }
             }
         }
         if !s.decades.isEmpty {

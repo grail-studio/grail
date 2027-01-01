@@ -234,6 +234,11 @@ import sound as _sound
 if __import__("os").environ.get("SOUND_ANALYSIS", "1") != "0":
     _sound.start()
 
+# Read each track's lyrics (lyrics_sense.py): what the songs are about.
+import lyrics_sense as _lyrics_sense
+if __import__("os").environ.get("LYRICS_ANALYSIS", "1") != "0":
+    _lyrics_sense.start()
+
 # Write down each track's tune (hum.py): find a song by humming it.
 import hum as _hum
 if __import__("os").environ.get("HUM_ANALYSIS", "1") != "0":

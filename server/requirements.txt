@@ -18,3 +18,5 @@ waitress>=3.0
 playwright>=1.40.0
 dbus-fast>=2.0
 onnxruntime>=1.17
+# Cuts lyrics into the words the lyrics model knows (lyrics_sense.py).
+sentencepiece>=0.2
