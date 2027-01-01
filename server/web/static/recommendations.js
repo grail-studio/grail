@@ -441,9 +441,36 @@ async function discoverShowArtist(name) {
   try {
     entry.data = await _fetchJson(`/api/artist/${encodeURIComponent(name)}`);
     _renderInfoView(entry);
+    _artistBlockButtons(entry.data?.info?.name || name);
   } catch {
     document.getElementById('view-info-body').innerHTML = '<div class="disc-msg">' + tr('Failed to load artist') + '</div>';
   }
+}
+
+// At the foot of an artist's page: hide for me, and for the admin block for
+// everyone (artist_blocks.py). Undone from the list on the phone's Settings.
+function _artistBlockButtons(name) {
+  const body = document.getElementById('view-info-body');
+  if (!body) return;
+  const row = document.createElement('div');
+  row.className = 'disc-block-row';
+  row.style.cssText = 'display:flex;gap:8px;justify-content:center;margin:24px 0';
+  const add = (label, url, key) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn-sm';
+    b.textContent = label;
+    b.onclick = async () => {
+      if (!confirm(key === 'blocked' ? tr('Block {0} for everyone?', name) : tr('Hide {0}?', name))) return;
+      await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({name, [key]: true})});
+      history.back();
+    };
+    row.appendChild(b);
+  };
+  add(tr('Hide artist'), '/api/artists/hide', 'hidden');
+  if (document.body.dataset.admin === '1') add(tr('Block for everyone'), '/api/artists/block', 'blocked');
+  body.appendChild(row);
 }
 
 // ── Album view ────────────────────────────────────────────────────────────────

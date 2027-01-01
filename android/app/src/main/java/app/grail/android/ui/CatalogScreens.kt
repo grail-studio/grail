@@ -125,6 +125,7 @@ fun CatalogArtistScreen(name: String, nav: Nav, padding: PaddingValues) {
             item { PageSection(tr("Similar artists")) }
             item { ArtistShelf(similar, nav) }
         }
+        item { ArtistBlockRow(p?.info?.name?.ifEmpty { null } ?: name) }
         item { Spacer(Modifier.padding(16.dp)) }
     }
 }

@@ -258,6 +258,7 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
         }
 
         if (state == Connectivity.State.Online) AddMusic()
+        if (state == Connectivity.State.Online) HiddenArtists(user?.isAdmin == true)
 
         Group(tr("Updates")) {
             Line(tr("Grail {0} ({1})", g.updates.currentVersion, BuildConfig.VERSION_CODE), tr("From github.com/{0}", g.updates.repo))
@@ -314,6 +315,40 @@ fun SettingsScreen(padding: PaddingValues, theme: String, onTheme: (String) -> U
 }
 
 /** Settings → Add music: files or a folder from the phone go to the server's inbox. */
+@Composable
+private fun HiddenArtists(admin: Boolean) {
+    val lists by ArtistBlocks.lists.collectAsState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { ArtistBlocks.load() }
+    Group(tr("Hidden artists")) {
+        Text(tr("Hidden artists are left out of your library, search, Discover, moods and radio. Only for you."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (lists.hidden.isEmpty()) Text(tr("Nothing yet."), style = MaterialTheme.typography.bodySmall)
+        lists.hidden.forEach { name ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f), maxLines = 1)
+                androidx.compose.material3.TextButton({ scope.launch { ArtistBlocks.hide(name, false) } }) {
+                    Text(tr("Show this artist again"), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+    if (admin && lists.blocked.isNotEmpty()) {
+        Group(tr("Blocked for everyone")) {
+            Text(tr("Blocked artists are never downloaded, shown or played, for anyone."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            lists.blocked.forEach { name ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, Modifier.weight(1f), maxLines = 1)
+                    androidx.compose.material3.TextButton({ scope.launch { ArtistBlocks.block(name, false) } }) {
+                        Text(tr("Unblock"), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AddMusic() {
     val g = GrailApp.graph

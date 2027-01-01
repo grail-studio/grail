@@ -177,6 +177,7 @@ struct LibraryArtistView: View {
                     }
                     Button { player.enqueue(playable) } label: { Label(L("Add to queue"), systemImage: "text.append") }
                     AddToPlaylistMenu(tracks: tracks)
+                    ArtistBlockButtons(name: name)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }

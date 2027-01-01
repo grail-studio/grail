@@ -1107,6 +1107,15 @@ struct ArtistPageView: View {
             await load()
         }
         .refreshable { await load() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if connectivity.isOnline {
+                    Menu { ArtistBlockButtons(name: page?.info.name ?? name) } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
+            }
+        }
         .withMiniPlayer()
     }
 

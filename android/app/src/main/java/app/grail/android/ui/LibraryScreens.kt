@@ -351,6 +351,7 @@ fun ArtistScreen(name: String, nav: Nav, padding: PaddingValues, onAddToPlaylist
         itemsIndexed(artist.tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
             TrackRow(t, player.current?.id == t.id, actions) { g.player.play(artist.tracks, i) }
         }
+        item { ArtistBlockRow(name) }
     }
 }
 

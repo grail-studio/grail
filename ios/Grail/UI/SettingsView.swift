@@ -166,6 +166,8 @@ struct SettingsView: View {
                     }
                 }
 
+                if connectivity.isOnline { ArtistBlocksSection() }
+
                 Section {
                     Toggle(L("Even out loudness"), isOn: $levelLoudness)
                         .onChange(of: levelLoudness) { player.applyLevel() }
