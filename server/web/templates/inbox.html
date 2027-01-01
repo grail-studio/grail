@@ -53,6 +53,7 @@
     <h2>{{ _("Recently") }}</h2>
     <div class="ib-now" id="ib-now"></div>
     <ul class="ib-list" id="ib-log"></ul>
+    <button type="button" class="btn btn-sm" id="ib-clear" hidden>{{ _("Clear list") }}</button>
   </div>
 </div>
 
@@ -158,6 +159,7 @@
       h.innerHTML = `${tr('Or copy music straight into the inbox folder on the server (')}<code>${esc(st.folder)}</code>${tr('; with Docker, the')} <code>inbox</code> ${tr('folder next to')} <code>docker-compose.yml</code>${tr('). What can\'t be added is moved to its')} <code>_Not added</code> ${tr('folder, never deleted.')}`;
     }
     const log = document.getElementById('ib-log');
+    document.getElementById('ib-clear').hidden = !st.log.length;
     if (!st.log.length) { log.innerHTML = '<li class="ib-sub" style="display:block">' + tr('Nothing yet.') + '</li>'; return; }
     log.innerHTML = st.log.map(e => {
       const what = e.title ? `${esc(e.artist)} — ${esc(e.title)}` : esc(e.file);
@@ -169,6 +171,10 @@
         <span class="ib-sub">${sub}${when}${e.by ? ' · ' + esc(e.by) : ''}</span></li>`;
     }).join('');
   }
+  document.getElementById('ib-clear').onclick = async () => {
+    await fetch('/api/inbox/clear', {method: 'POST'});
+    refresh();
+  };
   refresh();
   setInterval(refresh, 4000);
 })();

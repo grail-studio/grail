@@ -233,6 +233,12 @@ final class UploadStore: ObservableObject {
         }
     }
 
+    /// Forgets the list of what happened (one's own lines; the admin's all).
+    func clear() async {
+        _ = try? await APIClient.shared.request("/api/inbox/clear", method: "POST")
+        await refresh()
+    }
+
     /// While the server is still filing what was sent, look again now and then.
     private func follow() async {
         for _ in 0..<60 {

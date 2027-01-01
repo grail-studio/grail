@@ -103,11 +103,29 @@ class Inbox:
             except Exception:
                 logger.warning("Inbox log not saved", exc_info=True)
 
-    def status(self, limit: int = 60) -> dict:
+    def status(self, limit: int = 60, user_id: int | None = None, admin: bool = True) -> dict:
+        """What happened to the files: for the admin all of them (the inbox
+        folder's too), for anyone else only what they sent."""
         with self._lock:
-            log = list(reversed(self._log[-limit:]))
+            mine = [e for e in self._log if admin or (user_id and e.get("user_id") == user_id)]
+            log = [dict(e) for e in reversed(mine[-limit:])]
         return {"folder": str(inbox_dir()), "current": self.current,
                 "waiting": self.waiting, "log": log}
+
+    def clear(self, user_id: int | None, admin: bool = False) -> int:
+        """Forgets the lines this person sees (the files stay where they went).
+        Returns how many."""
+        with self._lock:
+            keep = [] if admin else [e for e in self._log if not user_id or e.get("user_id") != user_id]
+            gone = len(self._log) - len(keep)
+            self._log = keep
+            try:
+                tmp = self._log_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(self._log))
+                tmp.replace(self._log_path)
+            except Exception:
+                logger.warning("Inbox log not saved", exc_info=True)
+        return gone
 
     # ── uploads ──────────────────────────────────────────────────────────
 

@@ -2624,13 +2624,23 @@ def inbox_page():
 
 @app.route("/api/inbox")
 def api_inbox():
-    st = _inbox.status()
+    admin = bool(g.user and g.user["is_admin"])
+    st = _inbox.status(user_id=g.user["id"] if g.user else None, admin=admin)
     names = {u["id"]: u["username"] for u in accounts.list_users()} if g.user else {}
     for e in st["log"]:
         e["by"] = names.get(e.get("user_id")) if e.get("user_id") else None
     if not (g.user and g.user["is_admin"]):
         st["folder"] = None
     return jsonify(st)
+
+
+@app.route("/api/inbox/clear", methods=["POST"])
+def api_inbox_clear():
+    """Clears the list of what happened to the files: one's own lines, the
+    admin's whole list."""
+    if not g.user:
+        return _err("Not signed in", 401)
+    return jsonify({"ok": True, "cleared": _inbox.clear(g.user["id"], bool(g.user["is_admin"]))})
 
 
 @app.route("/api/inbox/upload", methods=["POST"])

@@ -236,6 +236,12 @@ class Uploads(private val context: Context, private val api: Api, private val sc
         runCatching { api.get("/api/inbox", Status.serializer()) }.onSuccess { _status.value = it }
     }
 
+    /** Forgets the list of what happened (one's own lines; the admin's all). */
+    suspend fun clear() {
+        runCatching { api.raw("/api/inbox/clear", "POST") }
+        refresh()
+    }
+
     /** While the server is still filing what was sent, look again now and then. */
     private suspend fun follow() {
         repeat(60) {

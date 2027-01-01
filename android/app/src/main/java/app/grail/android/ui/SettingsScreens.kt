@@ -325,6 +325,7 @@ private fun AddMusic() {
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) g.uploads.sendFolder(uri)
     }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(Unit) { g.uploads.refresh() }
     Group(tr("Add music")) {
         Text(
@@ -346,6 +347,11 @@ private fun AddMusic() {
         }
         progress.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         status?.current?.let { Text(tr("Filing: {0}", it.substringAfterLast('/')), style = MaterialTheme.typography.bodySmall) }
+        if (!status?.log.isNullOrEmpty()) {
+            androidx.compose.material3.TextButton({ scope.launch { g.uploads.clear() } }) {
+                Text(tr("Clear list"), style = MaterialTheme.typography.bodySmall)
+            }
+        }
         status?.log?.take(6)?.forEach { e ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 Text(e.label, color = tint(e.status), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(84.dp))

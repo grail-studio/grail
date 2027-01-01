@@ -44,3 +44,25 @@ class InLibrary(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OwnLog(unittest.TestCase):
+    def test_each_sees_and_clears_their_own(self):
+        import tempfile
+        from pathlib import Path
+        import inbox as ib
+        box = ib.Inbox.__new__(ib.Inbox)
+        import threading
+        box._lock = threading.Lock()
+        box._log_path = Path(tempfile.mkdtemp()) / "log.json"
+        box._log = []
+        box.current, box.waiting = None, 0
+        box._record({"file": "a.mp3", "status": "added", "user_id": 1})
+        box._record({"file": "b.mp3", "status": "failed", "user_id": 2})
+        box._record({"file": "c.mp3", "status": "added", "user_id": None})   # dropped in the folder
+        self.assertEqual([e["file"] for e in box.status(user_id=2, admin=False)["log"]], ["b.mp3"])
+        self.assertEqual(len(box.status(user_id=1, admin=True)["log"]), 3)
+        self.assertEqual(box.clear(2), 1)
+        self.assertEqual([e["file"] for e in box.status()["log"]], ["c.mp3", "a.mp3"])
+        self.assertEqual(box.clear(1, admin=True), 2)
+        self.assertEqual(box.status()["log"], [])

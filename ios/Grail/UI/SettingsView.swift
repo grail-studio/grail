@@ -126,6 +126,10 @@ struct SettingsView: View {
                                 Text(L("Filing {0}", (now as NSString).lastPathComponent) + (s.waiting > 1 ? L(" · {0} more waiting", s.waiting - 1) : ""))
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
+                            if !s.log.isEmpty {
+                                Button(L("Clear list")) { Task { await uploads.clear() } }
+                                    .font(.footnote)
+                            }
                             ForEach(s.log.prefix(6)) { e in
                                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                                     Text(e.label)
