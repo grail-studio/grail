@@ -301,10 +301,14 @@ class DownloadManager:
         # (open, so it stays readable even once it is removed).
         if live.reading(download_id):
             local_path = await asyncio.to_thread(_private_copy, local_path)
+        # Who the file itself says it is by, before tagging writes over it
+        # with what was asked for: a file picked by hand (or mislabelled) can
+        # be someone else's, and the tags written after would hide that.
+        came_as = self._tag_artists(local_path)
         library_path, quality = await self._postprocess.tag_and_move(local_path, item)
         # The tags can name an artist the search didn't (a mislabelled
         # Soulseek file): a blocked one is taken out again.
-        tagged = self._tag_artists(library_path or local_path)
+        tagged = list(dict.fromkeys(came_as + self._tag_artists(library_path or local_path)))
         if tagged and await self._refuse_blocked(download_id, item, *tagged):
             if library_path:
                 self._discard(Path(library_path))
