@@ -213,6 +213,45 @@ def _timeline(heard: list, period: str, tz_minutes: int) -> list[dict]:
     return [{"at": k, "minutes": round(v)} for k, v in sums.items()]
 
 
+def span(user_id: int, at: str, tz_minutes: int = 0, limit: int = 100) -> dict:
+    """What this person heard on one bar of the timeline: at is a day
+    ("2026-12-28"), a month ("2026-12") or a year ("2026"), their own clock.
+    {at, minutes, plays: [{id, at, plays, seconds}]}: a day's plays one by one
+    as they came (at is when), a month's or a year's by track, most played
+    first (at is the last time)."""
+    import datetime as dt
+    from database import get_conn
+    tz = dt.timezone(dt.timedelta(minutes=tz_minutes))
+    try:
+        if len(at) == 10:
+            start = dt.datetime.fromisoformat(at).replace(tzinfo=tz)
+            end = start + dt.timedelta(days=1)
+        elif len(at) == 7:
+            y, m = int(at[:4]), int(at[5:])
+            start = dt.datetime(y, m, 1, tzinfo=tz)
+            end = dt.datetime(y + (m == 12), m % 12 + 1, 1, tzinfo=tz)
+        else:
+            start = dt.datetime(int(at), 1, 1, tzinfo=tz)
+            end = dt.datetime(int(at) + 1, 1, 1, tzinfo=tz)
+    except (ValueError, IndexError):
+        return {"at": at, "minutes": 0, "plays": []}
+    args = (user_id, start.timestamp(), end.timestamp())
+    where = "FROM listens WHERE user_id = ? AND played_at >= ? AND played_at < ? AND skipped = 0"
+    with get_conn() as conn:
+        _ensure(conn)
+        secs = conn.execute(f"SELECT SUM(seconds) AS s {where}", args).fetchone()["s"] or 0
+        if len(at) == 10:
+            rows = conn.execute(f"SELECT track_id AS id, played_at AS at, 1 AS plays, seconds {where} "
+                                f"ORDER BY played_at LIMIT ?", (*args, limit)).fetchall()
+        else:
+            rows = conn.execute(f"SELECT track_id AS id, MAX(played_at) AS at, COUNT(*) AS plays, "
+                                f"SUM(seconds) AS seconds {where} GROUP BY track_id "
+                                f"ORDER BY plays DESC, seconds DESC LIMIT ?", (*args, limit)).fetchall()
+    return {"at": at, "minutes": round(secs / 60),
+            "plays": [{"id": r["id"], "at": r["at"], "plays": r["plays"], "seconds": round(r["seconds"] or 0)}
+                      for r in rows]}
+
+
 def stats(user_id: int, period: str = "month", limit: int = 10, tz_minutes: int = 0) -> dict:
     """{period, hours, plays, skips, tracks, artists, genres, styles, decades,
     countries}: what this person listened to most in the period (plays that

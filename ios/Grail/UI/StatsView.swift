@@ -58,7 +58,20 @@ struct ListeningStats: Decodable {
     }
 }
 
+/// One bar of the timeline, opened: what was heard that day (month, year).
+struct StatsSpan: Decodable {
+    struct Play: Decodable, Hashable { let id: Int; let at: Double; let plays: Int }
+    let at: String
+    let minutes: Int
+    let plays: [Play]
+}
+
 extension APIClient {
+    func statsSpan(_ at: String) async throws -> StatsSpan {
+        let tz = TimeZone.current.secondsFromGMT() / 60
+        return try await get("/api/stats/span?at=\(at)&tz=\(tz)", as: StatsSpan.self, timeout: 30)
+    }
+
     func stats(_ period: String) async throws -> ListeningStats {
         let tz = TimeZone.current.secondsFromGMT() / 60
         return try await get("/api/stats?period=\(period)&tz=\(tz)", as: ListeningStats.self, timeout: 30)
@@ -94,11 +107,13 @@ private struct StatCard<Content: View>: View {
     }
 }
 
-/// Bars standing on a line: the last one (now) in pink.
+/// Bars standing on a line: the last one (now) in pink. With onPick, a tap
+/// on a bar (anywhere in its column) picks it.
 private struct Bars: View {
     let values: [Int]
     var highlight: Int? = nil
     var height: CGFloat = 90
+    var onPick: ((Int) -> Void)? = nil
 
     var body: some View {
         let top = max(values.max() ?? 0, 1)
@@ -107,7 +122,9 @@ private struct Bars: View {
                 RoundedRectangle(cornerRadius: 3)
                     .fill(i == (highlight ?? values.count - 1) ? Color.grailPink : Color.grailInk)
                     .frame(height: max(v > 0 ? 4 : 1, height * CGFloat(v) / CGFloat(top)))
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onPick?(i) }
             }
         }
         .frame(height: height, alignment: .bottom)
@@ -123,6 +140,8 @@ struct StatsView: View {
     @AppStorage("stats.period") private var period = "month"
     @State private var stats: ListeningStats?
     @State private var failed = false
+    @State private var picked: String?
+    @State private var span: StatsSpan?
 
     private static let periods = [("week", L("Week")), ("month", L("Month")), ("year", L("Year")), ("all", L("All time"))]
 
@@ -149,7 +168,12 @@ struct StatsView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(L("Back"))
         }, trailing: { EmptyView() })
-        .task(id: "\(period)\(connectivity.isOnline)") { await load() }
+        .task(id: "\(period)\(connectivity.isOnline)") { picked = nil; span = nil; await load() }
+        .task(id: picked) {
+            span = nil
+            guard let at = picked else { return }
+            span = try? await APIClient.shared.statsSpan(at)
+        }
         .refreshable { await load() }
         .withMiniPlayer()
     }
@@ -188,16 +212,25 @@ struct StatsView: View {
 
         if s.timeline.count > 1 {
             PageSection(title: s.period == "year" ? L("By month") : s.period == "all" ? L("By year") : L("By day"),
-                        subtitle: L("Minutes of music")) {
+                        subtitle: L("Tap a bar to see what you heard")) {
                 StatCard {
-                    Bars(values: s.timeline.map(\.minutes))
+                    let sel = picked.flatMap { p in s.timeline.firstIndex { $0.at == p } }
+                    Bars(values: s.timeline.map(\.minutes), highlight: sel) { i in
+                        let at = s.timeline[i].at
+                        withAnimation(.easeOut(duration: 0.2)) { picked = picked == at ? nil : at }
+                    }
                     HStack {
                         Text(label(s.timeline.first?.at ?? "", s.period))
                         Spacer()
+                        if let p = picked {
+                            Text(label(p, s.period)).foregroundStyle(Color.grailInk).fontWeight(.semibold)
+                            Spacer()
+                        }
                         Text(label(s.timeline.last?.at ?? "", s.period))
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
+                if let p = picked { spanRows(p, s.period) }
             }
         }
 
@@ -307,6 +340,40 @@ struct StatsView: View {
             }
         }
         Color.clear.frame(height: 20).listRowSeparator(.hidden)
+    }
+
+    /// The picked bar: what was heard then, a day's plays with their time,
+    /// a month's or a year's tracks with how often.
+    @ViewBuilder private func spanRows(_ at: String, _ period: String) -> some View {
+        if let sp = span, sp.at == at {
+            let rows = sp.plays.enumerated().compactMap { i, p in library.track(p.id).map { (i, $0, p) } }
+            HStack {
+                Text(label(at, period)).font(.grailHand(24))
+                Spacer()
+                Text(L("{0} min", sp.minutes)).font(.grailHand(20)).foregroundStyle(.secondary)
+            }
+            .foregroundStyle(Color.grailText)
+            .padding(.top, 6)
+            .listRowSeparator(.hidden)
+            if rows.isEmpty {
+                Text(L("Nothing heard then")).font(.callout).foregroundStyle(.secondary).listRowSeparator(.hidden)
+            }
+            ForEach(rows, id: \.0) { _, track, p in
+                HStack(spacing: 6) {
+                    TrackRow(track: track)
+                    Text(at.count == 10 ? Date(timeIntervalSince1970: p.at).formatted(date: .omitted, time: .shortened)
+                                        : "×\(p.plays)")
+                        .font(.grailHand(18)).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    let playable = rows.map(\.1).filter { player.canPlay($0) }
+                    if let i = playable.firstIndex(of: track) { player.play(playable, startAt: i) }
+                }
+            }
+        } else {
+            HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 12).listRowSeparator(.hidden)
+        }
     }
 
     private func figure(_ n: Int, _ what: String) -> some View {

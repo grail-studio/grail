@@ -75,6 +75,23 @@ class Listens(unittest.TestCase):
         self.assertEqual(s["timeline"][-1]["minutes"], 6)          # 3 × 2 minutes, today
         self.assertEqual(len(listens.stats(7, "year")["timeline"]), 12)
 
+    def test_one_day_one_month(self):
+        import datetime as dt
+        day = dt.datetime(2026, 12, 28, 10, 0, tzinfo=dt.timezone(dt.timedelta(hours=2)))
+        t = day.timestamp()
+        listens.record(9, 60, t, 180, track_seconds=200)
+        listens.record(9, 61, t + 600, 120, track_seconds=200)
+        listens.record(9, 60, t + 1200, 180, track_seconds=200)
+        listens.record(9, 62, t + 1800, 4, track_seconds=200)          # a skip: left out
+        listens.record(9, 60, t + 86400, 180, track_seconds=200)       # the next day
+        d = listens.span(9, "2026-12-28", tz_minutes=120)
+        self.assertEqual([p["id"] for p in d["plays"]], [60, 61, 60])  # as they came
+        self.assertEqual(d["minutes"], 8)
+        m = listens.span(9, "2026-12", tz_minutes=120)
+        self.assertEqual([(p["id"], p["plays"]) for p in m["plays"]], [(60, 3), (61, 1)])
+        self.assertEqual(listens.span(9, "2026", tz_minutes=120)["minutes"], 11)
+        self.assertEqual(listens.span(9, "nonsense")["plays"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

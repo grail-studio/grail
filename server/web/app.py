@@ -699,6 +699,15 @@ def api_stats():
     return jsonify(listens.stats(_uid(), request.args.get("period", "month"), tz_minutes=tz))
 
 
+@app.route("/api/stats/span")
+def api_stats_span():
+    """What the signed-in person heard on one bar of the timeline:
+    ?at=2026-12-28 | 2026-12 | 2026, &tz=minutes east of UTC."""
+    import listens
+    tz = max(-900, min(900, request.args.get("tz", 0, type=int)))
+    return jsonify(listens.span(_uid(), request.args.get("at", ""), tz_minutes=tz))
+
+
 @app.route("/api/health")
 def api_health():
     """Answers instantly, signed in or not: clients check reachability

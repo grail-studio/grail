@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,6 +74,18 @@ data class ListeningStats(
     val decades: List<StatRow> = emptyList(), val countries: List<StatRow> = emptyList(),
 )
 
+/** One bar of the timeline, opened: what was heard that day (month, year). */
+@Serializable
+data class StatsSpan(val at: String = "", val minutes: Int = 0, val plays: List<SpanPlay> = emptyList())
+
+@Serializable
+data class SpanPlay(val id: Int, val at: Double = 0.0, val plays: Int = 1)
+
+suspend fun loadSpan(at: String): StatsSpan {
+    val tz = ZonedDateTime.now().offset.totalSeconds / 60
+    return GrailApp.graph.api.get("/api/stats/span?at=$at&tz=$tz", StatsSpan.serializer(), 30)
+}
+
 suspend fun loadStats(period: String): ListeningStats {
     val tz = ZonedDateTime.now().offset.totalSeconds / 60
     return GrailApp.graph.api.get("/api/stats?period=$period&tz=$tz", ListeningStats.serializer(), 30)
@@ -100,9 +113,10 @@ private fun StatCard(fill: Color = Grail.Window, modifier: Modifier = Modifier, 
     }
 }
 
-/** Bars standing on a line: the [highlight] one (by default the last, now) in pink. */
+/** Bars standing on a line: the [highlight] one (by default the last, now) in pink.
+ *  With [onPick], a tap on a bar (anywhere in its column) picks it. */
 @Composable
-private fun Bars(values: List<Int>, highlight: Int = values.size - 1, height: Int = 90) {
+private fun Bars(values: List<Int>, highlight: Int = values.size - 1, height: Int = 90, onPick: ((Int) -> Unit)? = null) {
     val top = (values.maxOrNull() ?: 0).coerceAtLeast(1)
     Row(
         Modifier.fillMaxWidth().height(height.dp),
@@ -112,9 +126,15 @@ private fun Bars(values: List<Int>, highlight: Int = values.size - 1, height: In
         values.forEachIndexed { i, v ->
             val h = (height * v.toFloat() / top).coerceAtLeast(if (v > 0) 4f else 1f)
             Box(
-                Modifier.weight(1f).height(h.dp)
-                    .background(if (i == highlight) Grail.Pink else Grail.Ink, RoundedCornerShape(3.dp)),
-            )
+                Modifier.weight(1f).fillMaxHeight()
+                    .then(if (onPick != null) Modifier.clickable { onPick(i) } else Modifier),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().height(h.dp)
+                        .background(if (i == highlight) Grail.Pink else Grail.Ink, RoundedCornerShape(3.dp)),
+                )
+            }
         }
     }
 }
@@ -161,8 +181,14 @@ fun StatsScreen(nav: Nav, padding: PaddingValues) {
     var period by rememberSaveable { mutableStateOf("month") }
     var stats by remember { mutableStateOf<ListeningStats?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var picked by remember { mutableStateOf<String?>(null) }
+    var span by remember { mutableStateOf<StatsSpan?>(null) }
+    LaunchedEffect(picked) {
+        span = null
+        picked?.let { at -> runCatching { loadSpan(at) }.onSuccess { span = it } }
+    }
     LaunchedEffect(period) {
-        stats = null; error = null
+        stats = null; error = null; picked = null
         runCatching { loadStats(period) }.onSuccess { stats = it }
             .onFailure { error = it.message ?: tr("Connect to the server to see them.") }
     }
@@ -207,13 +233,54 @@ fun StatsScreen(nav: Nav, padding: PaddingValues) {
             item {
                 PageSection(
                     when (s.period) { "year" -> tr("By month"); "all" -> tr("By year"); else -> tr("By day") },
-                    tr("Minutes of music"),
+                    tr("Tap a bar to see what you heard"),
                 )
             }
             item {
                 StatCard {
-                    Bars(s.timeline.map { it.minutes })
-                    Row { Small(label(s.timeline.first().at)); Spacer(Modifier.weight(1f)); Small(label(s.timeline.last().at)) }
+                    val sel = s.timeline.indexOfFirst { it.at == picked }
+                    Bars(s.timeline.map { it.minutes }, if (sel >= 0) sel else s.timeline.size - 1) { i ->
+                        val at = s.timeline[i].at
+                        picked = if (picked == at) null else at
+                    }
+                    Row {
+                        Small(label(s.timeline.first().at)); Spacer(Modifier.weight(1f))
+                        picked?.let {
+                            Text(label(it), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.weight(1f))
+                        }
+                        Small(label(s.timeline.last().at))
+                    }
+                }
+            }
+            picked?.let { at ->
+                val sp = span
+                if (sp == null || sp.at != at) {
+                    item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp)) }
+                } else {
+                    val rows = sp.plays.mapNotNull { p -> g.library.track(p.id)?.let { it to p } }
+                    item {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
+                            Text(label(at), fontFamily = Grail.Hand, fontSize = 24.sp, color = LocalGrail.current.text)
+                            Spacer(Modifier.weight(1f))
+                            Text(tr("{0} min", sp.minutes), fontFamily = Grail.Hand, fontSize = 20.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (rows.isEmpty()) item { Box(Modifier.padding(horizontal = 16.dp)) { Small(tr("Nothing heard then")) } }
+                    itemsIndexed(rows, key = { i, r -> "s$i|${r.first.id}" }) { i, (t, p) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                TrackRow(t, player.current?.id == t.id, actions) { g.player.play(rows.map { it.first }, i) }
+                            }
+                            val note = if (at.length == 10)
+                                java.time.Instant.ofEpochMilli((p.at * 1000).toLong()).atZone(java.time.ZoneId.systemDefault())
+                                    .toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+                            else "×${p.plays}"
+                            Text(note, fontFamily = Grail.Hand, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(end = 16.dp))
+                        }
+                    }
                 }
             }
         }
