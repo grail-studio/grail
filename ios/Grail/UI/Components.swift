@@ -7,15 +7,16 @@ struct CoverView: View {
     var corner: CGFloat? = nil
 
     /// With the id it is for: a view moved on to another track doesn't show the last one's.
-    @State private var loaded: (id: Int, image: UIImage)?
+    @State private var loaded: (id: String, image: UIImage)?
     @Environment(\.displayScale) private var scale
 
     var body: some View {
         let radius = corner ?? size * 0.1
         let px = size * scale
         // Already decoded at this size: no placeholder flash while scrolling.
-        let mine = loaded.flatMap { $0.id == track?.id ? $0.image : nil }
-        let shown = mine ?? track.flatMap { ImageCache.shared.thumbnail(cached: $0.id, px: px) }
+        let which = track.map { "\($0.id)|\($0.coverPath ?? "")" }
+        let mine = loaded.flatMap { $0.id == which ? $0.image : nil }
+        let shown = mine ?? track.flatMap { ImageCache.shared.thumbnail(cached: $0, px: px) }
         ZStack {
             RoundedRectangle(cornerRadius: radius).fill(Color.secondary.opacity(0.15))
             if let image = shown {
@@ -28,9 +29,9 @@ struct CoverView: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: radius))
-        .task(id: track?.id) {
-            guard let track else { loaded = nil; return }
-            if let img = await ImageCache.shared.thumbnail(track, px: px) { loaded = (track.id, img) }
+        .task(id: which) {
+            guard let track, let which else { loaded = nil; return }
+            if let img = await ImageCache.shared.thumbnail(track, px: px) { loaded = (which, img) }
         }
     }
 }

@@ -1380,7 +1380,7 @@ final class LocalPlayer: ObservableObject {
             MPNowPlayingInfoPropertyElapsedPlaybackTime: clock.position,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
         ]
-        if let img = ImageCache.shared.cached(t.id) {
+        if let img = ImageCache.shared.cached(t) {
             info[MPMediaItemPropertyArtwork] = Self.artwork(img)
         } else {
             let id = t.id
