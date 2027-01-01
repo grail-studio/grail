@@ -228,14 +228,20 @@ struct TrackListCard: View {
                         .font(.grailHand(12))
                         .foregroundStyle(Color.grailPink)
                         .frame(width: 15, alignment: .trailing)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(i < songs.count ? Self.short(songs[i].displayTitle) : " ").font(.grailHand(15))
-                            .foregroundStyle(Color.grailInk)
-                            .minimumScaleFactor(0.8)
-                        Text(i < songs.count ? Self.short(songs[i].artist) : " ").font(.grailHand(11))
-                            .foregroundStyle(Self.quiet)
+                    let title = i < songs.count ? Self.short(songs[i].displayTitle, by: songs[i].artist) : " "
+                    let artist = i < songs.count ? Self.short(songs[i].artist) : " "
+                    // A long title goes on two smaller lines instead of losing its end.
+                    ViewThatFits(in: .horizontal) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(title).font(.grailHand(15)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                            Text(artist).font(.grailHand(11)).foregroundStyle(Self.quiet).lineLimit(1)
+                        }
+                        VStack(alignment: .leading, spacing: -2) {
+                            Text(title).font(.grailHand(12)).lineLimit(2).minimumScaleFactor(0.85)
+                            Text(artist).font(.grailHand(10)).foregroundStyle(Self.quiet).lineLimit(1)
+                        }
                     }
-                    .lineLimit(1)
+                    .foregroundStyle(Color.grailInk)
                     Spacer(minLength: 0)
                 }
                 .opacity(i < songs.count ? 1 : 0)
@@ -268,9 +274,16 @@ struct TrackListCard: View {
     }
 
     /// Without "(feat. …)" and YouTube's " - Topic": there's little room.
-    private static func short(_ text: String) -> String {
-        let cut = text.replacingOccurrences(of: #"\s*[\(\[](feat|ft)\.?\s[^\)\]]*[\)\]]|\s+-\s+Topic$"#, with: "",
+    /// Without "(feat. …)", and for a title without what a file name left in
+    /// it: "04 - Moderat - Ghostmother" by Moderat is "Ghostmother".
+    private static func short(_ text: String, by artist: String = "") -> String {
+        var cut = text.replacingOccurrences(of: #"\s*[\(\[](feat|ft)\.?\s[^\)\]]*[\)\]]|\s+-\s+Topic$"#, with: "",
                                             options: [.regularExpression, .caseInsensitive])
+        if !artist.isEmpty {
+            let bare = cut.replacingOccurrences(of: #"^\d{1,3}\s*[-.]\s*"#, with: "", options: .regularExpression)
+            let prefix = artist + " - "
+            if bare.lowercased().hasPrefix(prefix.lowercased()) { cut = String(bare.dropFirst(prefix.count)) }
+        }
         return cut.isEmpty ? text : cut
     }
 
