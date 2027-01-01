@@ -269,7 +269,7 @@ def heard_of(user_id: int, kind: str, value: str, period: str = "month", limit: 
     the shape of span()."""
     from database import get_conn
     if kind not in _KINDS:
-        return {"minutes": 0, "plays": []}
+        return {"at": value, "minutes": 0, "plays": []}
     col, listed = _KINDS[kind]
     days = _PERIODS.get(period, 30)
     since = time.time() - days * 86400 if days else 0
@@ -281,7 +281,7 @@ def heard_of(user_id: int, kind: str, value: str, period: str = "month", limit: 
             base += " AND (COALESCE(f.original_year, f.year) / 10) * 10 = ?"
             args += (int(value),)
         except ValueError:
-            return {"minutes": 0, "plays": []}
+            return {"at": value, "minutes": 0, "plays": []}
     elif listed:
         base += f" AND f.{col} LIKE ?"       # a rough cut; the exact check below
         args += ("%" + json.dumps(value)[1:-1] + "%",)
@@ -302,7 +302,8 @@ def heard_of(user_id: int, kind: str, value: str, period: str = "month", limit: 
             except ValueError:
                 continue
         out.append({"id": r["id"], "at": r["at"], "plays": r["plays"], "seconds": round(r["seconds"] or 0)})
-    return {"minutes": round(sum(p["seconds"] for p in out) / 60), "plays": out[:limit]}
+    # "at" too: the apps read this as a day's span, which has one.
+    return {"at": value, "minutes": round(sum(p["seconds"] for p in out) / 60), "plays": out[:limit]}
 
 
 def stats(user_id: int, period: str = "month", limit: int = 10, tz_minutes: int = 0) -> dict:

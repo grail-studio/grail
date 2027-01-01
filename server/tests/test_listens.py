@@ -78,6 +78,7 @@ class Listens(unittest.TestCase):
         self.assertEqual(listens.heard_of(7, "genre", "Hip", "week")["plays"], [])
         self.assertEqual(listens.heard_of(7, "decade", "1990", "week")["plays"][0]["plays"], 3)
         self.assertEqual(listens.heard_of(7, "country", "US", "week")["minutes"], 6)
+        self.assertEqual(listens.heard_of(7, "genre", "Hip Hop", "week")["at"], "Hip Hop")   # the apps need it
 
     def test_one_day_one_month(self):
         import datetime as dt
