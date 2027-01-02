@@ -4700,6 +4700,38 @@ function openAbout() {
   document.getElementById('user-menu')?.classList.add('hidden');
   document.getElementById('about-modal')?.classList.remove('hidden');
 }
+// Hidden artists (artist_blocks.py): this person's own, and for the admin
+// the ones blocked for everyone. Each can be brought back from here.
+function closeArtistBlocks() { document.getElementById('blocks-modal')?.classList.add('hidden'); }
+async function openArtistBlocks() {
+  document.getElementById('user-menu')?.classList.add('hidden');
+  document.getElementById('blocks-modal')?.classList.remove('hidden');
+  const body = document.getElementById('blocks-body');
+  body.innerHTML = '<div class="spinner"></div>';
+  let d;
+  try { d = await (await fetch('/api/artists/hidden')).json(); }
+  catch { body.innerHTML = '<div class="storage-note">' + escHtml(tr('Failed')) + '</div>'; return; }
+  const section = (title, names, note, action, url, key) => {
+    const rows = names.length ? names.map(n =>
+      `<div class="blocks-row" style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)">
+         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(n)}</span>
+         <button class="btn btn-ghost btn-sm" data-name="${escHtml(n)}" data-url="${url}" data-key="${key}">${escHtml(action)}</button>
+       </div>`).join('') : `<div class="storage-note">${escHtml(tr('Nothing yet.'))}</div>`;
+    return `<h3 class="storage-h">${escHtml(title)}</h3>${rows}<div class="storage-note" style="margin:8px 0 16px">${escHtml(note)}</div>`;
+  };
+  body.innerHTML = section(tr('Hidden artists'), d.hidden || [],
+      tr('Hidden artists are left out of your library, search, Discover, moods and radio. Only for you.'),
+      tr('Show this artist again'), '/api/artists/hide', 'hidden')
+    + (d.admin && (d.blocked || []).length ? section(tr('Blocked for everyone'), d.blocked,
+      tr('Blocked artists are never downloaded, shown or played, for anyone.'),
+      tr('Unblock'), '/api/artists/block', 'blocked') : '');
+  body.querySelectorAll('button[data-name]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const r = await fetch(b.dataset.url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                          body: JSON.stringify({name: b.dataset.name, [b.dataset.key]: false})});
+    if (r.ok) openArtistBlocks(); else { b.disabled = false; showToast(tr('Failed'), 'error'); }
+  });
+}
 function closeAbout() { document.getElementById('about-modal')?.classList.add('hidden'); }
 function closePlaybackLog() { document.getElementById('pblog-modal')?.classList.add('hidden'); }
 async function copyPlaybackLog() {

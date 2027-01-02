@@ -448,7 +448,7 @@ async function discoverShowArtist(name) {
 }
 
 // At the foot of an artist's page: hide for me, and for the admin block for
-// everyone (artist_blocks.py). Undone from the list on the phone's Settings.
+// everyone (artist_blocks.py). Undone from Hidden artists in the account menu.
 function _artistBlockButtons(name) {
   const body = document.getElementById('view-info-body');
   if (!body) return;

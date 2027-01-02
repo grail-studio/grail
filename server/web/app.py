@@ -890,6 +890,25 @@ def api_cover():
     return _cover_placeholder()
 
 
+def _search_leave_out():
+    """For file searches (Soulseek, YouTube): a cleaner for result lists that
+    drops what this person hid, what the admin blocked and what is by an
+    artist from a blocked country (as far as already known: no waiting)."""
+    import artist_blocks
+    from search import country_block
+    folded = artist_blocks.hidden_set(g.user["id"] if g.get("user") else None) | {artist_blocks._fold(n) for n in artist_blocks.blocked()}
+
+    def clean(results: list[dict]) -> list[dict]:
+        names = list({p for r in results for p in country_block.split_artists(r.get("artist") or "")})
+        try:
+            known, _ = _run(country_block.blocked(names, wait=0), timeout=3) if names else (set(), set())
+        except Exception:
+            known = set()
+        out = folded | {artist_blocks._fold(n) for n in known}
+        return artist_blocks.strip(results, out) if out else results
+    return clean
+
+
 @app.route("/api/search")
 def api_search():
     artist = _search_arg("artist")
@@ -911,6 +930,9 @@ def api_search():
 
     if not any([artist, album, track, label, year]):
         return _err("Provide at least one search term")
+    if _artist_blocked(artist):
+        return jsonify([])
+    clean = _search_leave_out()
 
     try:
         results, reference = _run(_engine().search(
@@ -948,7 +970,7 @@ def api_search():
                 "cover_art_url": reference.cover_art_url,
             }
         output.append(d)
-    return jsonify(output)
+    return jsonify(clean(output))
 
 
 @app.route("/api/search/stream")
@@ -976,6 +998,7 @@ def api_search_stream():
 
     result_q: _queue_mod.Queue = _queue_mod.Queue()
     scorer = _enricher()
+    clean = _search_leave_out()
 
     def _enrich_batch(results, reference):
         out = []
@@ -1097,12 +1120,17 @@ def api_search_stream():
         # Immediate ping so client/proxy knows the stream is alive
         yield ": ping\n\n"
         try:
+            if _artist_blocked(artist):
+                yield f"data: {json.dumps({'type': 'done'})}\n\n"
+                return
             while _time.time() < deadline:
                 try:
                     msg = result_q.get(timeout=5)
                 except _queue_mod.Empty:
                     yield ": keepalive\n\n"
                     continue
+                if msg.get("type") == "results":
+                    msg["results"] = clean(msg.get("results") or [])
                 yield f"data: {json.dumps(msg)}\n\n"
                 if msg.get("type") in ("done", "error"):
                     break

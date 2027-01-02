@@ -201,11 +201,13 @@ class DownloadManager:
 
         if source in ("youtube", "bandcamp"):
             path, error = await self._youtube.download(item["download_url"], dest_dir, on_progress=_progress)
+            if path and await self._another_song(item, Path(path)):
+                return None, "", 0.0, "The video has another song under that name"
             return path, "", 0.0, error
 
         raise ValueError(f"Unknown source: {source}")
 
-    async def _another_song(self, item: dict, path: Path, key: tuple[str, str]) -> bool:
+    async def _another_song(self, item: dict, path: Path, key: tuple[str, str] | None = None) -> bool:
         """The file is held against Deezer's preview of the song asked for
         (downloader/verify.py): another song is thrown away and the next
         copy tried. Can't tell (no preview, say): kept, as before."""
@@ -221,7 +223,8 @@ class DownloadManager:
                     {True: "the song asked for", False: "another song", None: "can't tell"}[same], why)
         if same is not False:
             return False
-        self._soulseek.reasons[key] = "another song"
+        if key:
+            self._soulseek.reasons[key] = "another song"
         path.unlink(missing_ok=True)
         return True
 

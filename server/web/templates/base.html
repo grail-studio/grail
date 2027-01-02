@@ -100,6 +100,7 @@
   <button class="user-menu-item" id="lang-menu-item" onclick="cycleLang()">{{ _("Language") }}: <span id="lang-menu-value"></span></button>
   <button class="user-menu-item" onclick="openStorage()">{{ _("Storage & offline") }}</button>
   <button class="user-menu-item" onclick="clearDownloadedMusic()">{{ _("Clear downloaded music") }}</button>
+  <button class="user-menu-item" onclick="openArtistBlocks()">{{ _("Hidden artists") }}</button>
   <button class="user-menu-item" onclick="openPlaybackLog()">{{ _("Playback log") }}</button>
   <button class="user-menu-item" onclick="clearCacheAndReload()">{{ _("Clear cache & reload") }}</button>
   <button class="user-menu-item" onclick="changePassword()">{{ _("Change password") }}</button>
@@ -171,6 +172,14 @@
       <a class="btn btn-ghost btn-sm" href="https://github.com/grail-studio/grail" target="_blank" rel="noopener">{{ _("Source code") }}</a>
     </div>
     <div class="storage-note" style="margin-top:12px">{{ _("Grail is free and open source (AGPL-3.0). Ideas, bugs and questions are welcome by email or on GitHub.") }}</div>
+  </div>
+</div>
+
+<!-- Hidden (and, for the admin, blocked) artists, each with a way back -->
+<div id="blocks-modal" class="track-info-modal hidden" onclick="if(event.target===this)closeArtistBlocks()">
+  <div class="track-info-box storage-box">
+    <button class="btn-icon track-info-close" onclick="closeArtistBlocks()">×</button>
+    <div id="blocks-body"><div class="spinner"></div></div>
   </div>
 </div>
 
